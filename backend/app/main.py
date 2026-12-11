@@ -1,0 +1,68 @@
+"""FastAPI application: the API under /api/v1 and the built UI (one folder of static files)."""
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse
+
+from app import __version__
+from app.config import Settings, get_settings
+from app.health import overall_status, run_all
+
+# Strict browser rules: only files from THADAM itself, no inline or injected script, no framing.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
+        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+
+def create_app(static_dir: str | None) -> FastAPI:
+    app = FastAPI(title="THADAM", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    @app.get("/api/v1/health")
+    def health(response: Response, settings: Settings = Depends(get_settings)) -> dict:
+        components = run_all(settings)
+        status = overall_status(components)
+        response.status_code = 200 if status == "ok" else 503
+        response.headers["Cache-Control"] = "no-store"
+        return {
+            "status": status,
+            "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "version": __version__,
+            "network_mode": settings.network_mode,
+            "components": [c.model_dump() for c in components],
+        }
+
+    root = Path(static_dir).resolve() if static_dir else None
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def ui(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status_code=404)
+        if root is None or not (root / "index.html").is_file():
+            return HTMLResponse("THADAM: the screen is not built. Run scripts\\start.ps1 again.", status_code=503)
+        if path:
+            candidate = (root / path).resolve()
+            if candidate.is_relative_to(root) and candidate.is_file():
+                cache = "public, max-age=31536000, immutable" if candidate.parent.name == "assets" else "no-cache"
+                return FileResponse(candidate, headers={"Cache-Control": cache})
+        # Any other path is a screen inside the UI; the UI decides what to show.
+        return FileResponse(root / "index.html", headers={"Cache-Control": "no-store"})
+
+    return app
+
+
+app = create_app(get_settings().static_dir)

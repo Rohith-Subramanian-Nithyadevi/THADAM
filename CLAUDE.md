@@ -1,0 +1,38 @@
+# CLAUDE.md — Cyber Patrol Workbench (THADAM)
+
+Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agentic AI for Cyber Patrolling & Digital Intelligence". Full rules: the owner's MASTER_PROMPT.md (in the owner's Downloads folder). This file is the short version.
+
+## Rules (short)
+- **Phase gates.** Phase 0 ask → Phase 1 design docs → Phase 2 one feature at a time (explain → tests first → build → run → docs → report) → stop until the owner says "next" → Phase 3 verify/package.
+- **Source order:** official PS > government samples > PRD (none; PS + dossier act as PRD) > dossier > own knowledge. Report every conflict.
+- **Government formats:** use exact PS names, order and value sets. Anything not in the PS (NCRP columns, notice template, s.63 certificate text, legal mapping, fraud-type list) is a PLACEHOLDER from owner input, labelled `PLACEHOLDER - NOT THE OFFICIAL SCHEMA` in code, seed, screen and README. Internal tables live in `app`/`cfg`; government shapes live in `gov`, mapped in one place.
+- **No faking:** no mock results or random scores in app code; no button for a feature that does not work; synthetic data only in the scam lab and test fixtures, labelled SYNTHETIC; failed or offline lookups = **Unknown**, never "Not Found"/"safe"; tag every number MEASURED / DERIVED / ESTIMATED; claim no NCRP/I4C/CFCFRMS/Suspect Registry/Sahyog integration; say PARTIAL when partial. Never say it works without running it and showing the output.
+- **Local only:** no cloud DB/LLM/telemetry. Internet functions are switchable and listed in docs/ARCHITECTURE.md §6. Dev visits only the scam lab. Never ask for real complainant data.
+- **Security:** TOTP local accounts; roles Analyst/Reviewer/Admin/Auditor; server-side checks; maker ≠ checker (also enforced in DB); Argon2id; upload limits; spreadsheet formula-injection protection; SSRF egress proxy re-checking each redirect; capture sidecar has no secrets and no DB access; all complaint text and pages are untrusted (prompt injection); complainant identifiers removed before model calls and logs; the model never computes the score or final label; no secrets in the repo.
+- **Real-data gate:** synthetic data only until (1) disk encryption is confirmed on the target machine, (2) the Wing has set the narrative retention period, (3) access roles are reviewed. Narratives can still contain other people's personal data even after redaction; never claim full anonymisation (DATABASE_DESIGN §13).
+- **Stop and ask** for: missing official formats, legal interpretation, real personal data, touching live suspect sites, licence doubts, new technology/paid service/API key/admin permission, deleting data or breaking an applied migration, a test failing after 3 honest attempts, deadline slip.
+- **UI:** plain government-office look per DECISIONS D13 (navy header band, warm sand neutrals, dark text, flat 2–4 px corners, one dotted-trail motif on Home only, Noto Sans + Noto Serif titles; red/amber/green only for risk/status with text labels; text contrast at least 4.5:1); no gradients/glow/emoji/chat bubbles; plain words; English/Tamil switch; 1366x768; keyboard friendly; wireframe approved before each screen.
+- Every Phase 2 feature report uses: 1 Feature and status, 2 What now works, 3 How to try it, 4 Test results (real output), 5 Not done / not verified, 6 Assumptions, 7 Questions.
+
+## Environment
+- Dev laptop: Windows 11, Core Ultra 7 258V, 32 GB RAM, Intel Arc 140V (no NVIDIA), Docker Desktop on WSL2 (disk image to be moved to E:). Demo GPU: a team member's RTX 3050 (VRAM to confirm).
+- Python 3.12 in containers (host has 3.14 — do not use it for the app).
+- LLM runs natively on the host: Ollama (dev), llama.cpp `llama-server` CUDA (demo), via one OpenAI-compatible adapter.
+
+## Key documents
+- FEATURES.md — feature table, PS traceability, calendar.
+- docs/DECISIONS.md — every decision; PROPOSED ones await approval.
+- docs/ARCHITECTURE.md — components, data flow, trust boundaries, API list, network egress table, tools table.
+- docs/DATABASE_DESIGN.md — schemas, ER, data dictionary, indexes, audit chain, ingest recovery, backup.
+
+## Dates
+- Abstract deadline: 25 Dec 2026 (owner). Event: 29 Jan 2027, Chennai (third-party listing; confirm).
+
+## Current status (12 Dec 2026)
+- Phase 1 approved 12 Dec. Phase 2 started. Git repo initialised (no commits yet).
+- F00 PARTIAL: compose (db, redis, api, worker, beat; `tests` profile), `scripts/start.ps1` / `stop.ps1` / `test.ps1` / `init-env.ps1`, `GET /api/v1/health` with reason codes, UI shell + System health screen (React, EN/Tamil, bundled Noto fonts) served at http://127.0.0.1:8080. UI 17 tests, backend 52 tests pass. Left: clean-clone run (needs a first commit).
+- Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
+- Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
+
+## Next step
+After the owner says "next" (and a first commit for the clean-clone check): F01 database, migrations, roles, audit chain.

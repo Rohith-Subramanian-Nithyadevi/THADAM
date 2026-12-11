@@ -1,0 +1,13 @@
+[project]
+name = "thadam-backend"
+version = "0.1.0"
+description = "Cyber Patrol Workbench backend (TN Police Hackathon 2026)"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["integration: needs the real compose services (db, redis, worker, beat)"]
+# The test image runs as a non-root user in a read-only app folder, so pytest's cache is switched off.
+addopts = "-ra -p no:cacheprovider"

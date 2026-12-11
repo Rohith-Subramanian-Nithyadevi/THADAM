@@ -1,0 +1,63 @@
+"""All settings come from environment variables (filled from the .env file by docker compose).
+
+Secrets are SecretStr so they never appear in logs or error messages.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SECRET_LENGTH = 20
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", frozen=False)
+
+    # offline: nothing goes to the internet; lab: only the local scam lab; online: switchable lookups allowed.
+    network_mode: Literal["offline", "lab", "online"] = "offline"
+
+    postgres_host: str = "db"
+    postgres_port: int = 5432
+    postgres_db: str = "thadam"
+    thadam_app_db_user: str = "thadam_app"
+    thadam_app_db_password: SecretStr = Field(min_length=MIN_SECRET_LENGTH)
+
+    redis_host: str = "redis"
+    redis_port: int = 6379
+    redis_password: SecretStr = Field(min_length=MIN_SECRET_LENGTH)
+
+    # Local language model runtime on the host (Ollama in development, llama-server for the demo).
+    llm_base_url: str = "http://host.docker.internal:11434/v1"
+
+    blob_root: str = "/data/blobs"
+    # Built UI (frontend/dist copied in by the Dockerfile).
+    static_dir: str = "/srv/static"
+    heartbeat_prefix: str = "thadam:heartbeat:"
+
+    # Health thresholds, in seconds.
+    heartbeat_interval: int = 30
+    heartbeat_stale_after: int = 90
+    llm_report_stale_after: int = 120
+    check_timeout: float = 2.0
+
+    def redis_url(self) -> str:
+        pw = self.redis_password.get_secret_value()
+        return f"redis://:{pw}@{self.redis_host}:{self.redis_port}/0"
+
+    def postgres_conninfo(self) -> dict:
+        return {
+            "host": self.postgres_host,
+            "port": self.postgres_port,
+            "dbname": self.postgres_db,
+            "user": self.thadam_app_db_user,
+            "password": self.thadam_app_db_password.get_secret_value(),
+            "connect_timeout": max(1, int(self.check_timeout)),
+            "application_name": "thadam-health",
+        }
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

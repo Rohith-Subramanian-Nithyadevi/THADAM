@@ -1,0 +1,86 @@
+{
+  "_meta": {
+    "status": "English source text"
+  },
+  "app": {
+    "name": "THADAM",
+    "tagline": "Cyber Patrol Workbench · Tamil Nadu Police, Cyber Crime Wing"
+  },
+  "lang": {
+    "label": "Language",
+    "en": "English",
+    "ta": "தமிழ்"
+  },
+  "nav": {
+    "label": "Main menu",
+    "admin": "Administration",
+    "health": "System health"
+  },
+  "lab": {
+    "title": "LAB MODE.",
+    "text": "Practice data only: every complaint and website here is SYNTHETIC. Only the local scam lab is reached; no real website is visited."
+  },
+  "footer": {
+    "local": "Runs on this computer only",
+    "internet_offline": "Internet: off",
+    "internet_lab": "Internet: lab only (synthetic sites)",
+    "internet_online": "Internet: on",
+    "human": "Decision support only: an officer verifies every result"
+  },
+  "status": {
+    "ok": "Working",
+    "down": "Not working",
+    "unknown": "Could not check"
+  },
+  "health": {
+    "title": "System health",
+    "what": "Shows whether each part of THADAM is running right now.",
+    "next": "If a part still shows Not working after you press Check again, tell your system administrator.",
+    "overall_label": "Overall",
+    "overall_ok": "All parts needed for daily work are working.",
+    "overall_degraded": "One or more parts needed for daily work are not working. See the table below.",
+    "overall_unreachable": "THADAM is not answering. Tell your system administrator.",
+    "loading": "Checking each part… this takes about 3 seconds.",
+    "checked_at": "Checked at {{time}}",
+    "check_again": "Check again",
+    "checking": "Checking…",
+    "col_part": "Part",
+    "col_status": "Status",
+    "col_meaning": "What this means",
+    "legend": "Working: checked just now and fine. Not working: checked and failed. Could not check: the check itself could not run; treat it as Not working.",
+    "part": {
+      "database": "Database",
+      "job_queue": "Job queue",
+      "worker": "Background worker",
+      "scheduler": "Scheduler",
+      "language_model": "Local AI model",
+      "file_storage": "Evidence file storage",
+      "other": "Other part"
+    },
+    "reason": {
+      "db_ok": "Records can be saved and read.",
+      "db_unreachable": "The database is not answering. Nothing can be saved.",
+      "queue_ok": "Background jobs can be started.",
+      "queue_unreachable": "The job queue is not answering. Background jobs cannot start.",
+      "queue_down": "Cannot be checked while the job queue is not answering.",
+      "worker_ok_one": "{{count}} background worker answered.",
+      "worker_ok_other": "{{count}} background workers answered.",
+      "worker_no_answer": "No background worker answered. Jobs will wait and not run.",
+      "worker_ping_failed": "Could not ask the background workers.",
+      "scheduler_ok": "Timed jobs last ran {{seconds}} seconds ago.",
+      "scheduler_stale": "Timed jobs last ran {{seconds}} seconds ago; they should run every {{interval}} seconds.",
+      "scheduler_never": "No timed job has run yet. Wait one minute, then press Check again.",
+      "scheduler_unreadable": "Could not read when timed jobs last ran.",
+      "llm_ok": "Running. AI suggestions are available.",
+      "llm_down": "Not running. AI suggestions are off; the rest of THADAM still works.",
+      "llm_no_models": "Running, but no AI model is loaded. AI suggestions are off; the rest of THADAM still works.",
+      "llm_stale": "The last check is {{seconds}} seconds old, so the current state is not known.",
+      "llm_never": "Not checked yet. Wait one minute, then press Check again.",
+      "llm_unreadable": "Could not read the last check.",
+      "storage_ok": "Evidence files can be saved.",
+      "storage_missing": "The evidence folder is missing. Evidence cannot be saved.",
+      "storage_readonly": "The evidence folder cannot be written to. Evidence cannot be saved.",
+      "unknown_code": "No plain explanation is available for this result."
+    }
+  }
+}

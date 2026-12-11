@@ -1,0 +1,8 @@
+# Build context is the repository root. Keep secrets and local build output out of images.
+.env
+.git
+**/node_modules
+frontend/dist
+**/__pycache__
+**/.pytest_cache
+docs

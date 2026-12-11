@@ -1,0 +1,974 @@
+# Database design
+
+Status: Phase 1 design, waiting for approval. No migration exists yet. Every table below will be created by an Alembic migration (master prompt §10: "Alembic migrations only").
+
+Engine: PostgreSQL 16 (pinned 16.x in P0). Extensions: `pg_trgm` (look-alike search), `pgcrypto` (SHA-256 in triggers), `citext` (case-insensitive user names). pgvector is deferred (DECISIONS C3).
+
+---
+
+## 1. The big picture in plain words
+
+- **Four schemas** (a schema is a named folder of tables inside one database):
+  - `app`: our own working data (complaints, indicators, captures, scores, reviews…).
+  - `cfg`: settings the Wing can change (rules, weights, sources, gateways). Every version is kept and hash-stamped.
+  - `gov`: everything shaped by a **government format**: the NCRP column-mapping profiles, the official website-type list, the notice and certificate templates, the legal mapping, and the **24-field output view**. Real government formats are dropped in here without touching `app`.
+  - `audit`: the append-only, hash-chained log of everything that happened.
+- **One row per real thing.** An indicator (for example a domain) is stored once, however many complaints mention it. Each mention is a "sighting".
+- **Nothing important is overwritten.** Decisions, status changes, scores and evidence are new rows; the "current" value is the latest row. That gives history for free and makes court questions answerable.
+- **Files live on disk, named by their SHA-256** ("content-addressed"). Rows point to files by that hash.
+- **Personal data is minimised and the remainder is stated honestly** (§13): the original file is not kept, complainant columns are hashed, and narrative text is redacted for the complainant's own details and then encrypted. It may still contain other people's details.
+- **Unknown is a real value.** Flags are TRUE, FALSE or UNKNOWN; lookups record `unknown_offline` / `error`; nothing turns Unknown into "Not Found".
+
+---
+
+## 2. ER diagram
+
+Split into four parts so each fits on a screen. Arrows read "many → one".
+
+### 2.1 Intake, complaints and indicators
+
+```mermaid
+erDiagram
+  APP_USER ||--o{ SESSION : has
+  APP_USER ||--o{ BATCH : uploads
+  MAPPING_PROFILE ||--o{ BATCH : "maps columns of"
+  BATCH ||--o{ BATCH_ROW : contains
+  COMPLAINT ||--o{ COMPLAINT_REVISION : "versions"
+  BATCH_ROW ||--o| COMPLAINT_REVISION : "produces"
+  COMPLAINT_REVISION ||--o{ SIGHTING : "mentions"
+  INDICATOR ||--o{ SIGHTING : "seen in"
+  INDICATOR ||--o| DOMAIN : "detail (type=domain)"
+  INDICATOR ||--o| URL : "detail (type=url)"
+  DOMAIN ||--o{ URL : "hosts"
+  INDICATOR ||--o{ INDICATOR_STATUS_FACT : "status facts"
+  INDICATOR ||--o{ LOOKALIKE_MATCH : "similar to"
+  LLM_CALL ||--o{ SIGHTING : "labelled by"
+  WORK_ITEM }o--|| BATCH_ROW : "tracks (polymorphic)"
+```
+
+### 2.2 Capture, enrichment, intelligence, payments
+
+```mermaid
+erDiagram
+  URL ||--o{ CAPTURE_JOB : "queued for"
+  PERSONA ||--o{ CAPTURE_JOB : uses
+  CAPTURE_JOB ||--o| CAPTURE : "result"
+  CAPTURE ||--o{ CAPTURE_HOP : "redirect chain"
+  CAPTURE ||--o{ CAPTURE_ARTIFACT : "files"
+  ARTIFACT_BLOB ||--o{ CAPTURE_ARTIFACT : "stored as"
+  CAPTURE ||--o{ BLOCKED_REQUEST : "blocked"
+  CAPTURE ||--o{ PAYMENT_FINDING : "shows"
+  PAYMENT_MODE ||--o{ PAYMENT_FINDING : "mode"
+  GATEWAY ||--o{ PAYMENT_FINDING : "gateway"
+  INDICATOR ||--o{ PAYMENT_FINDING : "payment id"
+  DOMAIN ||--o{ DNS_SNAPSHOT : ""
+  DOMAIN ||--o{ REGISTRATION_SNAPSHOT : ""
+  DOMAIN ||--o{ TLS_SNAPSHOT : ""
+  INDICATOR ||--o{ IP_SNAPSHOT : "type=ip"
+  INTEL_SOURCE ||--o{ INTEL_FEED_ENTRY : mirrors
+  INTEL_SOURCE ||--o{ INTEL_SOURCE_REFRESH : refreshes
+  INDICATOR ||--o{ INTEL_CHECK : checked
+  INTEL_CHECK ||--o{ INTEL_HIT : hits
+  INTEL_FEED_ENTRY ||--o{ INTEL_HIT : ""
+```
+
+### 2.3 Scoring, classification, review, campaigns
+
+```mermaid
+erDiagram
+  RULE_CONFIG ||--o{ RULE : defines
+  RULE_CONFIG ||--o{ SCORE_RUN : "scored with"
+  URL ||--o{ SCORE_RUN : scored
+  SCORE_RUN ||--o{ FLAG_RESULT : "one per rule"
+  FLAG_RESULT ||--o{ FLAG_CONFIRMATION : "human check"
+  URL ||--o{ CLASSIFICATION_PROPOSAL : "AI proposal"
+  WEBSITE_TYPE ||--o{ REVIEW_DECISION : ""
+  FRAUD_TYPE ||--o{ REVIEW_DECISION : ""
+  COMPLAINT ||--o{ RECORD : ""
+  URL ||--o{ RECORD : ""
+  RECORD ||--o{ REVIEW_DECISION : decisions
+  RECORD ||--o{ ACTION_SUGGESTION : suggestions
+  APPROVAL }o--|| APP_USER : "maker / checker"
+  INDICATOR ||--o{ EDGE : "src / dst"
+  EDGE_TYPE ||--o{ EDGE : typed
+  CAMPAIGN ||--o{ CAMPAIGN_MEMBER : has
+  INDICATOR ||--o{ CAMPAIGN_MEMBER : "in"
+  CAMPAIGN ||--o{ CAMPAIGN_EVENT : "split/merge log"
+```
+
+### 2.4 Outputs, monitoring, audit
+
+```mermaid
+erDiagram
+  NOTICE_TEMPLATE ||--o{ NOTICE : "rendered from"
+  CAMPAIGN ||--o{ NOTICE : "one notice per campaign"
+  NOTICE ||--o{ NOTICE_ITEM : "URL annex"
+  RECORD ||--o{ NOTICE_ITEM : ""
+  RECORD ||--o{ EVIDENCE_BUNDLE : ""
+  EVIDENCE_BUNDLE ||--o{ BUNDLE_FILE : contains
+  ARTIFACT_BLOB ||--o{ BUNDLE_FILE : ""
+  FRAUD_TYPE ||--o{ LEGAL_MAPPING : "PLACEHOLDER provisions"
+  INDICATOR ||--o| MONITOR_TARGET : watched
+  MONITOR_TARGET ||--o{ MONITOR_RUN : runs
+  MONITOR_RUN ||--o{ CHANGE_EVENT : detects
+  CHANGE_EVENT ||--o| ALERT : raises
+  AUDIT_EVENT ||--|| AUDIT_EVENT : "prev_hash chain"
+```
+
+---
+
+## 3. Enums (fixed system states) vs lookup tables (Wing-extensible vocabularies)
+
+Rule (DECISIONS C13): if the **Wing must be able to add a value without a code change**, it is a lookup table. If a value is a **state the code itself acts on**, it is a Postgres enum (adding one needs a migration, which is right, because code must handle it).
+
+### 3.1 Enums
+
+| Enum | Values | Source |
+|---|---|---|
+| `user_role` | analyst, reviewer, admin, auditor | Master prompt §16 |
+| `batch_state` | received, mapping_required, queued, processing, completed, completed_with_errors, failed | Design |
+| `row_state` | pending, quarantined, parsed, extracted, done, error | Design |
+| `work_state` | queued, leased, done, failed, dead | Design (C8) |
+| `indicator_type` | url, domain, ip, email, phone, social_profile_url, instagram_handle, facebook_profile, telegram_handle, whatsapp, upi_vpa, bank_account, ifsc, crypto_wallet, payment_link, other_identifier, **infrastructure:** asn, nameserver, certificate, registrar, gateway, page_fingerprint, favicon_hash, analytics_id | PS (b) list + graph node kinds (dossier F10) |
+| `extractor_kind` | structured_field, regex, ner, llm, capture, enrichment, analyst | Design |
+| `indicator_role` | scam_site, scam_contact, payment_destination, victim_own, legitimate_reference, evidence_link, unknown | Dossier F2 |
+| `correlation_status` | new, previously_reported, blacklisted, under_monitoring, previously_actioned, whitelisted_benign | PS (c), verbatim set |
+| `lookalike_method` | tld_variant, edit_distance, jaro_winkler, confusable_skeleton, brand_lure, permutation, html_tlsh, screenshot_phash | Dossier F3 |
+| `capture_outcome` | success, **PS (d) failures:** page_unavailable, login_required, private_profile, account_suspended, access_denied, captcha_bot_protection, geo_blocked, timeout, domain_expired, dns_resolution_failure; **system:** blocked_by_safety_guard, skipped_allow_listed, not_attempted_offline, error_other | PS (d) 10 failure types + 4 honest system outcomes. `geo_blocked` is always stored with `outcome_confidence = 'suspected'` and shown as "Geo-blocked (suspected)" |
+| `artifact_kind` | screenshot, dom_html, visible_text, har, warc, wacz, qr_image, favicon, image_crop, raw_rdap, raw_whois, score_input, docx, pdf, manifest | Design (no `upload` kind: original files are not kept, C5) |
+| `lookup_status` | ok, not_found, error, unknown_offline, disabled | Design (Unknown ≠ Not Found) |
+| `tri_state` | true, false, unknown | Dossier §3 hidden requirement |
+| `blacklist_state` | confirmed_blacklisted, reported, suspected, not_found, unknown | PS (f), verbatim set |
+| `review_state` | ai_proposed, under_review, confirmed, rejected, modified, needs_examination, benign_false_positive | PS (l) + dossier F9 |
+| `review_action` | accept, reject, modify, select_other_category, requires_further_examination, mark_benign_false_positive, add_remark, record_evidence | PS (l), 8 actions (+ "confirm individual red flags" lives in `flag_confirmation`) = all 9 |
+| `flag_human_state` | pending, confirmed, rejected | PS (h) "Human Verification" values |
+| `risk_level` | low, medium, high, critical | PS section C |
+| `action_recommended` | monitor, verify, block, notice, other | PS section C, verbatim |
+| `change_type` | ip_change, dns_change, hosting_change, registrar_change, ssl_certificate_change, website_content_change, payment_gateway_change, payment_identifier_change, new_related_domain, blacklist_status_change, availability_status_change | PS (p), 11 verbatim |
+| `alert_state` | open, acknowledged, closed | Design |
+| `config_state` | draft, active, retired | Design |
+| `notice_state` | draft, approved_draft, superseded | Design (the tool never "issues") |
+| `campaign_status` | open, actioned, closed | Dossier A1 |
+
+### 3.2 Lookup tables (seeded, editable through Admin, versioned through audit)
+
+`gov.website_type` (21 PS classes), `gov.fraud_type` (PLACEHOLDER 21 + abstain), `gov.classification_signal` (12 PS signals), `gov.classification_signal_feature`, `gov.ncrp_canonical_field`, `gov.mapping_profile`, `gov.notice_template`, `gov.legal_mapping`, `gov.legal_setting`, `gov.output_value_map`, `cfg.payment_mode` (14 PS modes), `cfg.rule_family`, `cfg.rule_config`, `cfg.rule`, `cfg.status_precedence`, `cfg.action_rule`, `cfg.intel_source`, `cfg.gateway`, `cfg.psp_handle`, `cfg.ifsc_bank`, `cfg.brand`, `cfg.allow_list_entry`, `cfg.persona`, `cfg.edge_type`, `cfg.network_switch`.
+
+---
+
+## 4. Data dictionary
+
+Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS IDENTITY` primary key; times are `timestamptz` stored in UTC (screens show IST, Asia/Kolkata); `created_at timestamptz NOT NULL DEFAULT now()`; hashes are `bytea` of exactly 32 bytes (`CHECK (octet_length(x)=32)`); `is_synthetic boolean NOT NULL DEFAULT false` on rows that can originate from test data.
+
+### 4.1 Schema `app` — users and sessions
+
+**app.app_user**: one local officer account.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | uuid PK default gen_random_uuid() | no | Account id |
+| username | citext UNIQUE | no | Login name, case-insensitive |
+| display_name | text | no | Name shown on screens and documents |
+| role | user_role | no | One role per account (keeps permission checks simple) |
+| password_hash | text | no | Argon2id hash string |
+| totp_secret_enc | bytea | yes | TOTP secret encrypted with the app key (Fernet); null until enrolled |
+| totp_enabled | boolean | no | Login refused without TOTP when true (forced true for reviewer/admin) |
+| failed_logins | smallint | no | Consecutive failures |
+| locked_until | timestamptz | yes | Lockout end after 5 failures |
+| is_active | boolean | no | Disabled accounts cannot log in (never deleted: audit references them) |
+| created_by | uuid FK app_user | yes | Admin who created it |
+| created_at | timestamptz | no | |
+
+**app.session**: one login session.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | uuid PK | no | |
+| user_id | uuid FK app_user | no | |
+| token_sha256 | bytea UNIQUE | no | Hash of the cookie token (the token itself is never stored) |
+| totp_passed | boolean | no | Second factor completed |
+| created_at, last_seen_at, expires_at | timestamptz | no | Idle timeout 30 min, absolute 12 h (config) |
+| revoked_at | timestamptz | yes | Logout or admin revoke |
+| client_ip, user_agent | text | yes | For audit |
+
+### 4.2 Schema `app` — intake
+
+**app.batch**: one uploaded daily file.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| file_name | text | no | Original name (display only) |
+| file_sha256 | bytea UNIQUE | no | Hash of the uploaded bytes; **same file twice → same batch** (idempotency) |
+| file_size | bigint CHECK ≤ upload limit | no | |
+| header_list | text[] | no | Column headers as received (no personal data). **The original file itself is not kept** (DECISIONS C5): it contains complainant details. The file hash proves which file was received; NCRP remains the system of record. |
+| mapping_profile_id | bigint FK gov.mapping_profile | yes | Null while waiting for the officer to map columns |
+| state | batch_state | no | |
+| row_count, ok_count, quarantined_count, error_count | integer | no | Counters for the Intake screen |
+| uploaded_by | uuid FK app_user | no | |
+| uploaded_at, completed_at | timestamptz | no / yes | |
+| is_synthetic | boolean | no | True for generator output |
+
+**app.batch_row**: one spreadsheet row.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| batch_id | bigint FK batch | no | |
+| row_no | integer | no | Row number in the file (UNIQUE with batch_id) |
+| row_sha256 | bytea | no | Keyed HMAC-SHA256 (same key as the PII HMACs) of the canonicalised **original** row. Keyed, so it cannot be used to guess phone numbers by brute force |
+| cells | jsonb | no | Non-personal cell values keyed by **canonical** field name. The complainant columns are already replaced by HMAC + mask, and the **narrative is not in here** (it goes only to the encrypted column in `complaint_revision`). JSONB because the file layout is the one thing we do not control. |
+| state | row_state | no | |
+| quarantine_reason | text | yes | Plain words: "Complaint ID missing", "formula in cell H4" |
+| complaint_revision_id | bigint FK complaint_revision | yes | Set when parsed |
+
+**app.complaint**: one NCRP complaint, identified by its acknowledgement number.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| ncrp_ack_no | text UNIQUE | no | External key (`Acknowledgement_No` / `Complaint_ID` in the placeholder profile) |
+| latest_revision_id | bigint FK complaint_revision | yes | Fast pointer to the current version |
+| first_batch_id | bigint FK batch | no | Where we first saw it |
+| is_synthetic | boolean | no | |
+
+**app.complaint_revision**: the content of a complaint as delivered in one row. The same complaint can come again with updated status → new revision; identical content → no new row (`UNIQUE(complaint_id, row_sha256)`).
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| complaint_id | bigint FK complaint | no | |
+| batch_row_id | bigint FK batch_row | no | Provenance |
+| row_sha256 | bytea | no | |
+| complaint_datetime, incident_datetime | timestamptz | yes | Parsed; raw text kept in `cells` if unparseable |
+| category, sub_category | text | yes | As given by NCRP |
+| state_name, district, police_station | text | yes | |
+| complainant_name_hmac, complainant_mobile_hmac, complainant_email_hmac | bytea | yes | Keyed HMAC-SHA256; lets us link repeat complainants without storing who they are |
+| complainant_mobile_mask | text | yes | e.g. `******4321`, for officer orientation only |
+| suspect_name, suspect_mobile, suspect_email, suspect_website_url, suspect_social_handle, suspect_bank_account, suspect_ifsc, suspect_upi_id, suspect_wallet_id | text | yes | Suspect fields as given; also turned into indicators with extractor `structured_field` |
+| transaction_id, transaction_date_raw | text | yes | |
+| fraud_amount | numeric(14,2) | yes | Parsed; `fraud_amount_raw text` keeps the original |
+| narrative_enc | bytea | yes | `Crime_Additional_Information` after replacing this complainant's own name, mobile and email (matched from the same row) with `[COMPLAINANT_NAME]`, `[COMPLAINANT_MOBILE]`, `[COMPLAINANT_EMAIL]`; then encrypted by the app (Fernet). **May still contain other personal data**: see §13 |
+| narrative_redactions | jsonb | yes | Counts of tokens replaced, e.g. `{"COMPLAINANT_MOBILE": 2}`; no values |
+| narrative_cleared_at | timestamptz | yes | Set when the retention job clears `narrative_enc` (§13) |
+| narrative_lang | text | yes | Guessed: en, ta, hi, tanglish, mixed |
+| ncrp_status | text | yes | `Current_NCRP_Status` |
+
+**app.work_item**: the per-step progress tracker that makes processing restartable.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| stage | text | no | e.g. `extract`, `llm_label`, `capture`, `enrich`, `score` |
+| subject_type, subject_id | text, bigint | no | What it works on (e.g. `complaint_revision`, 42) |
+| state | work_state | no | |
+| attempts, max_attempts | smallint | no | Default max 3 |
+| lease_owner | text | yes | Celery worker id |
+| lease_until | timestamptz | yes | If now() > lease_until and state=leased, the reaper re-queues it |
+| last_error | text | yes | Shown on the Intake screen |
+| updated_at | timestamptz | no | |
+| UNIQUE (stage, subject_type, subject_id) | | | The same step on the same thing is never queued twice |
+
+### 4.3 Schema `app` — indicators and correlation
+
+**app.indicator**: one distinct thing (a URL, a domain, a phone, a UPI ID, an IP, a nameserver…).
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| type | indicator_type | no | |
+| value_norm | text | no | Normalised value (lower-case, punycode, canonical URL, E.164 phone, lower-case VPA) |
+| value_display | text | no | As first seen (for screens) |
+| first_seen_at, last_seen_at | timestamptz | no | Updated on every sighting |
+| is_synthetic | boolean | no | |
+| UNIQUE (type, value_norm) | | | De-duplication: one row per real thing |
+
+**app.domain**: extra columns when `indicator.type = 'domain'`. Primary key is also a foreign key to `indicator` (1:1).
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| indicator_id | bigint PK FK indicator | no | |
+| registrable | text | no | eTLD+1 from the Public Suffix List **including private suffixes**, so `x.netlify.app` is its own registrable name |
+| label | text | no | Registrable minus suffix (`sbi-kyc` for `sbi-kyc.top`) — the look-alike key |
+| suffix | text | no | `top`, `co.in` |
+| unicode_form | text | no | Human-readable form of an IDN |
+| skeleton | text | no | Unicode confusables skeleton of the label |
+| label_len | smallint | no | Short labels need a second signal (dossier F3 pitfall) |
+
+**app.url**: extra columns when `indicator.type = 'url'`.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| indicator_id | bigint PK FK indicator | no | |
+| domain_id | bigint FK domain(indicator_id) | no | Host's registrable domain |
+| scheme, host, path | text | no | |
+| query_kept | text | yes | Query string after removing tracking parameters (`utm_*`, `fbclid`…) |
+
+**app.sighting**: one mention of an indicator in a complaint (or on a page).
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| indicator_id | bigint FK indicator | no | |
+| complaint_revision_id | bigint FK complaint_revision | yes | Null when seen on a captured page |
+| capture_id | bigint FK capture | yes | Set when seen on a page |
+| source_field | text | no | `narrative`, `suspect_upi_id`, `page_text`… |
+| span_start, span_end | integer | yes | Character offsets of the evidence span |
+| snippet_enc | bytea | yes | ±60 characters around the span, encrypted like the narrative (a snippet is narrative text, so it gets the same protection) |
+| extractor | extractor_kind | no | |
+| role | indicator_role | no | Default `unknown` until labelled |
+| role_confidence | numeric(4,3) | yes | 0–1 |
+| llm_call_id | bigint FK llm_call | yes | Which model call set the role |
+| CHECK (complaint_revision_id IS NOT NULL OR capture_id IS NOT NULL) | | | Every sighting has a source |
+
+**app.llm_call**: one call to the local model (the "trace").
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| purpose | text | no | `role_label`, `classify`, `explain`, `claims` |
+| model_name, model_digest | text | no | Exact model and file hash, for reproducibility |
+| prompt_sha256 | bytea | no | |
+| prompt_enc | bytea | no | The prompt as sent (complainant identifiers already removed), encrypted like the narrative because it contains narrative text |
+| response | jsonb | yes | Parsed JSON output |
+| schema_valid | boolean | no | False → routed to a human |
+| attempts | smallint | no | |
+| latency_ms | integer | no | For MEASURED performance |
+| injection_suspected | boolean | no | From the separate injection detector |
+
+**app.indicator_status_fact**: one current or past status claim about an indicator, with its source. The **primary** status shown on screen is computed by precedence over the active facts; the others become secondary tags.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| indicator_id | bigint FK indicator | no | |
+| status | correlation_status | no | |
+| source | text | no | `internal_complaints`, `intel:openphish`, `notice:N-2026-0007`, `allow_list`, `analyst` |
+| reason | text | no | Plain words |
+| valid_from | timestamptz | no | |
+| valid_to | timestamptz | yes | Null = still active |
+| created_by | uuid FK app_user | yes | Null for system |
+| UNIQUE (indicator_id, status, source) WHERE valid_to IS NULL | | | One active fact per status and source |
+
+**app.lookalike_match**
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| indicator_id | bigint FK indicator | no | The new domain |
+| matched_indicator_id | bigint FK indicator | no | The known domain it resembles |
+| method | lookalike_method | no | Which similarity fired (always shown) |
+| score | numeric(5,4) | no | 0–1 |
+| computed_at | timestamptz | no | |
+| UNIQUE (indicator_id, matched_indicator_id, method) | | | |
+
+### 4.4 Schema `app` — capture and files
+
+**app.artifact_blob**: one stored file (content-addressed).
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| sha256 | bytea PK | no | Hash of the bytes; also the file name on disk |
+| size_bytes | bigint | no | |
+| mime | text | no | Checked by content sniffing, not trusted from the source |
+| storage_path | text | no | `sha256/ab/cd/<hex>` relative to the blob root |
+| created_by_component | text | no | `capture`, `ingest`, `notice`… |
+| created_at | timestamptz | no | |
+
+**app.capture_job**
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| url_id | bigint FK url(indicator_id) | no | |
+| persona_id | bigint FK cfg.persona | no | Desktop, Android, India locale, referrer… |
+| reason | text | no | `first_seen`, `monitoring`, `analyst_request` |
+| requested_by | uuid FK app_user | yes | |
+| idempotency_key | text UNIQUE | no | `url_id:persona_id:reason:yyyymmddhh` so retries never double-capture |
+| state | work_state | no | |
+| sent_at, completed_at | timestamptz | yes | |
+
+**app.capture**: the result of one visit — success or one of the PS failure types.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| job_id | bigint FK capture_job UNIQUE | no | |
+| input_url | text | no | PS (d) "actual URL" |
+| final_url | text | yes | After redirects |
+| outcome | capture_outcome | no | |
+| outcome_confidence | text CHECK IN ('confirmed','suspected') | no | `CHECK (outcome <> 'geo_blocked' OR outcome_confidence = 'suspected')`: geo-blocking can only ever be suspected from a single egress location (DECISIONS C16) |
+| outcome_detail | text | yes | Plain-words reason (e.g. "Cloudflare challenge page detected") |
+| http_status | smallint | yes | Final status |
+| scheme | text | yes | http / https |
+| started_at, finished_at | timestamptz | no | UTC; IST shown on screens and documents |
+| page_title | text | yes | |
+| egress_ip | inet | yes | The address we visited from |
+| screenshot_sha256 | bytea FK artifact_blob | yes | PS (d) SHA-256 of the screenshot, computed at write time and re-checked on collect |
+| elements | jsonb | yes | Forms (password/OTP/card/Aadhaar/PAN/UPI fields), login, registration, payment, contact, claims. JSONB: varies per page. |
+| third_party_domains | text[] | yes | Hosts the page loaded from |
+| tls | jsonb | yes | Certificate as seen by the browser |
+| tool_versions | jsonb | no | Playwright, Chromium, our code version |
+| persona_id | bigint FK cfg.persona | no | |
+
+**app.capture_hop**: `PRIMARY KEY (capture_id, hop_no)`; columns `url text`, `status smallint`, `location text`, `ip inet`.
+
+**app.capture_artifact**: `PRIMARY KEY (capture_id, kind, sha256)`; `kind artifact_kind`, `sha256 FK artifact_blob`. Links a capture to its files.
+
+**app.blocked_request**: `id`, `capture_id FK`, `method text`, `url text`, `reason text` (e.g. "POST blocked by read-only policy", "private address refused"), `at timestamptz`. A blocked POST to a Telegram bot API is itself a signal (dossier F4).
+
+### 4.5 Schema `app` — enrichment and intelligence
+
+**app.dns_snapshot**: `id`, `domain_id FK`, `resolver text`, `queried_at`, `status lookup_status`, `a inet[]`, `aaaa inet[]`, `ns text[]`, `mx text[]`, `txt text[]`, `cname text`, `soa jsonb`. A new row each time → our own passive-DNS history (PS (e) "historical DNS/IP" from an authorised source: ourselves).
+
+**app.registration_snapshot**: merged RDAP + WHOIS for one domain at one time.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id, domain_id, queried_at | | no | |
+| rdap_status, whois_status | lookup_status | no | |
+| registrar | text | yes | |
+| created_on, expires_on | timestamptz | yes | Domain age is computed from `created_on` |
+| domain_statuses | text[] | yes | e.g. clientHold, pendingDelete |
+| abuse_email, legal_email | text | yes | PS (e) |
+| privacy_protected | tri_state | no | |
+| field_sources | jsonb | no | `{"registrar": {"value": "...", "source": "rdap", "fetched_at": "..."}}` — per-field provenance |
+| disagreements | jsonb | yes | Fields where RDAP and WHOIS differ |
+| raw_rdap_sha256, raw_whois_sha256 | bytea FK artifact_blob | yes | Raw responses kept as files |
+
+**app.ip_snapshot**: `id`, `ip_indicator_id FK indicator`, `queried_at`, `asn integer`, `as_org text`, `hosting_org text`, `country text`, `is_cdn tri_state`, `cdn_name text`, `abuse_email text`, `field_sources jsonb`.
+
+**app.tls_snapshot**: `id`, `domain_id`, `observed_at`, `issuer text`, `subject text`, `not_before`, `not_after`, `serial text`, `fingerprint_sha256 bytea`, `san text[]`, `source text` (`browser`, `handshake`).
+
+**cfg.intel_source**: `id`, `name text UNIQUE`, `kind text` (internal, feed), `reliability numeric(3,2) CHECK 0..1`, `ttl interval`, `licence_note text`, `authorised boolean`, `enabled boolean`, `needs_key boolean`, `endpoint text`.
+
+**app.intel_source_refresh**: `id`, `source_id FK`, `started_at`, `finished_at`, `status lookup_status`, `entry_count`, `download_sha256 bytea FK artifact_blob`.
+
+**app.intel_feed_entry**: local mirror row. `id`, `source_id FK`, `value_type indicator_type`, `value_norm text`, `category text`, `listed_at timestamptz`, `first_seen_at`, `last_seen_at`, `removed_at`. `UNIQUE (source_id, value_type, value_norm)`.
+
+**app.intel_check**: the five-state answer for one indicator at one time.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id, indicator_id, checked_at | | no | |
+| state | blacklist_state | no | |
+| sources | jsonb | no | Every source queried with its freshness and result — needed to prove "Not Found" meant *all current sources were negative* |
+| reason | text | no | Plain words |
+| prior_internal_complaints | integer | no | PS (f) |
+| prior_actions | integer | no | PS (f) "previous blocking/takedown" |
+
+**app.intel_hit**: `id`, `intel_check_id FK`, `source_id FK`, `feed_entry_id FK`, `listed_at`, `category`, `reliability`.
+
+### 4.6 Schema `app` / `cfg` — payments
+
+**cfg.payment_mode**: `code text PK`, `label_ps text` (verbatim PS (g)), `label_ta text`, `sort smallint`. 14 rows.
+
+**cfg.gateway**: `id`, `name text`, `domains text[]`, `rbi_status text CHECK IN ('rbi_authorised','i4c_illegal_watchlist','unlisted')`, `source_ref text`, `added_by`, `added_at`.
+
+**cfg.psp_handle**: `handle text PK` (e.g. `oksbi`), `bank_or_app text`, `source_ref text`.
+
+**cfg.ifsc_bank**: `prefix char(4) PK`, `bank_name text`, `source_ref text`.
+
+**app.payment_finding**: one payment clue on one captured page.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id, capture_id | | no | |
+| mode | text FK cfg.payment_mode | no | |
+| identifier_id | bigint FK indicator | yes | VPA, account, wallet, link |
+| gateway_id | bigint FK cfg.gateway | yes | Null = unidentified |
+| gateway_domain | text | yes | |
+| beneficiary_name | text | yes | `pn` from a UPI QR, or the account name shown |
+| beneficiary_visible | boolean | no | PS (h) "Visible / Not Visible" |
+| qr_fields | jsonb | yes | pa, pn, mc, tr, tn, am, cu |
+| evidence_sha256 | bytea FK artifact_blob | no | Screenshot crop or QR image |
+| evidence_locator | jsonb | yes | DOM path or crop box |
+| extractor | extractor_kind | no | |
+| confidence | numeric(4,3) | yes | OCR and vision are best-effort |
+
+### 4.7 Schema `cfg` / `app` — scoring
+
+**cfg.rule_family**: `code text PK` (domain_infrastructure, website_content, payment, intelligence_correlation), `label_ps text`.
+
+**cfg.rule_config**: one version of the whole rule set.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| version | integer UNIQUE | no | |
+| yaml | text | no | The full config as written |
+| sha256 | bytea UNIQUE | no | Hash of the canonicalised YAML — the **score config hash** |
+| state | config_state | no | `UNIQUE (state) WHERE state='active'` → exactly one active config |
+| authored_by | uuid FK app_user | no | |
+| activated_by | uuid FK app_user | yes | `CHECK (activated_by IS NULL OR activated_by <> authored_by)` — maker-checker |
+| activated_at | timestamptz | yes | |
+| note | text | yes | Why it changed |
+
+**cfg.rule**: the rules of one config, expanded for querying. `PRIMARY KEY (config_id, rule_code)`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| config_id | FK rule_config | |
+| rule_code | text | e.g. `P08`, `D01`, `C07`, `I03`, `X01` |
+| family | FK rule_family | |
+| ps_reference | text | Verbatim PS bullet it implements |
+| title_en, title_ta | text | Shown to officers |
+| weight | smallint CHECK 1..10 | |
+| severity | text | |
+| applicability | jsonb | Predicate, e.g. "only when a payment mode exists" |
+| detector | text | Name of the registered detector function |
+| counts_for_payment_risk | boolean | True for P01–P16 |
+
+**cfg.status_precedence**: `status correlation_status PK`, `rank smallint UNIQUE`. Default (higher wins): blacklisted 60, previously_actioned 50, under_monitoring 40, previously_reported 30, new 10; `whitelisted_benign` 20 **and only if no active fact of rank ≥30 exists** (enforced in `app.primary_status()`).
+
+**cfg.action_rule**: ordered rules for Action Recommended (DECISIONS A13). `config_id FK`, `position smallint`, `action action_recommended`, `condition jsonb`, `description_en`, `description_ta`. `PRIMARY KEY (config_id, position)`. First match wins.
+
+Default order and conditions (each rule's condition differs from the ones before it, so every action is reachable):
+
+| Position | Action | Condition |
+|---|---|---|
+| 1 | Other | primary status whitelisted/benign; or review state rejected / benign-false-positive; or duplicate of an actioned record |
+| 2 | Verify | capture outcome is a wall (login required, CAPTCHA/bot protection, access denied, private profile, geo-blocked suspected); or coverage < 50%; or classifier abstained |
+| 3 | Block | level ≥ High **and** (blacklist = Confirmed Blacklisted **or** P08 illegal gateway = TRUE) |
+| 4 | Notice | level ≥ High **and** review state confirmed/modified **and** addressee contact known |
+| 5 | Verify | level Medium, or level ≥ High not matched by 3 or 4 |
+| 6 | Monitor | level Low |
+
+On activation the config is back-tested on the fixture set. Activation is **refused if any of the five actions never fires**, which catches a rule hidden behind an earlier one (the 11 Dec design had exactly that bug: Notice was unreachable).
+
+**app.score_run**: one scoring of one website.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| url_id | bigint FK url | no | |
+| config_id | bigint FK cfg.rule_config | no | |
+| config_sha256 | bytea | no | Copied for fast verification; trigger checks it equals the config's hash |
+| inputs_sha256 | bytea FK artifact_blob | no | The **input snapshot file**: canonical JSON of every fact the scorer read (DECISIONS C14). Stored in the blob store, not just hashed |
+| scorer_version | text | no | Code version (git commit) of the scorer. Same snapshot + same config + same scorer version → identical numbers |
+| computed_at | timestamptz | no | |
+| applicable_weight, evaluated_weight, triggered_weight | integer | no | Sums of weights for A, E and triggered |
+| applicable_count, evaluated_count, triggered_count | smallint | no | PS (j) "number of applicable criteria", "number of red flags" |
+| payment_flag_count, website_flag_count | smallint | no | PS C fields 15, 16 |
+| weighted_score | numeric(6,5) | yes | triggered ÷ evaluated weight; null when nothing evaluated |
+| red_flag_pct | numeric(5,2) | yes | 100 × weighted_score |
+| payment_risk_pct | numeric(5,2) | yes | Same formula over payment rules only; null when no payment rule applies |
+| coverage_pct | numeric(5,2) | no | 100 × evaluated ÷ applicable weight |
+| level | risk_level | yes | From thresholds; raised by hard rules |
+| hard_rule_code | text | yes | Which hard rule set a minimum level |
+| superseded_by | bigint FK score_run | yes | Latest run has null |
+
+**app.flag_result**: one rule's outcome inside a score run. `UNIQUE (score_run_id, rule_code)`.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id, score_run_id, rule_code | | no | |
+| applicable | boolean | no | Predicate held |
+| result | tri_state | yes | Null when not applicable |
+| weight | smallint | no | Copied from the rule |
+| evidence | jsonb | no | Pointers: `[{"kind":"blob","sha256":"..","locator":{...}}, {"kind":"row","table":"intel_hit","id":7}]` |
+| reason_en, reason_ta | text | no | Deterministic text from the rule template |
+| explanation | text | yes | Model's paraphrase of rule + evidence (may not add facts) |
+| explanation_llm_call_id | bigint FK llm_call | yes | |
+
+**app.flag_confirmation**: append-only. `id`, `flag_result_id FK`, `state flag_human_state`, `reviewer_id uuid FK`, `remark text`, `at`. Latest row = current state.
+
+### 4.8 Schema `gov` / `app` — classification, records and review
+
+**gov.website_type**: `code text PK`, `label_ps text` (verbatim PS (k)), `label_ta text`, `sort smallint`, `is_official boolean` (true for the 21), `active boolean`.
+
+**gov.fraud_type**: `code text PK`, `label text`, `label_ta text`, `is_placeholder boolean DEFAULT true`, `active boolean`. Seed: owner's 21 + `suspicious_category_undetermined`.
+
+**gov.classification_signal**: `code text PK`, `label_ps text` — the 12 PS (k) signals.
+
+**gov.classification_signal_feature**: `signal_code FK`, `feature_group text`, `PRIMARY KEY (signal_code, feature_group)`. Maps owner's 12 technical groups onto the PS signals (for example "Lexical & URL Signals" → "URL/domain characteristics"; "Visual & Structural Fingerprints" → "Similarity with previously classified websites").
+
+**app.classification_proposal**
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id, url_id, created_at | | no | |
+| complaint_revision_id | bigint FK | yes | Narrative used, if any |
+| website_type_top3 | jsonb | no | `[{"code":..,"confidence":..,"evidence":[..]}]` |
+| fraud_type_top3 | jsonb | no | same |
+| confidence | numeric(4,3) | no | Of the top choice (PS C "AI Confidence") |
+| abstained | boolean | no | True → "Suspicious website – category undetermined" |
+| signals_used | jsonb | no | Which of the 12 PS signals had data, which were Unknown |
+| llm_call_id | bigint FK llm_call | yes | |
+
+**app.record**: the PS "consolidated record": one per (complaint, website). `UNIQUE (complaint_id, url_id)`. Columns: `id`, `complaint_id FK`, `url_id FK`, `created_at`.
+
+**app.review_decision**: append-only; the latest row gives the current `review_state`.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id, record_id | | no | |
+| action | review_action | no | One of the PS (l) actions |
+| resulting_state | review_state | no | |
+| website_type_code | text FK gov.website_type | yes | Set on accept/modify/select other |
+| fraud_type_code | text FK gov.fraud_type | yes | |
+| proposal_id | bigint FK classification_proposal | yes | What the reviewer was shown |
+| remarks | text | yes | PS C "Reviewer Remarks" |
+| evidence_sha256 | bytea[] | yes | Supporting evidence files |
+| decided_by | uuid FK app_user | no | Must have role reviewer |
+| decided_at | timestamptz | no | |
+
+**app.approval**: maker-checker for records, notices and rule configs.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| subject_type | text CHECK IN ('record','notice','rule_config') | no | |
+| subject_id | bigint | no | |
+| maker_id | uuid FK app_user | no | **Set by the trigger**, never by the caller (see below) |
+| checker_id | uuid FK app_user | no | Must equal the transaction's user (`current_setting('app.user_id')`) |
+| decision | text CHECK IN ('approved','returned') | no | |
+| remark | text | yes | |
+| at | timestamptz | no | |
+| CHECK (maker_id <> checker_id) | | | Last line of defence |
+
+`BEFORE INSERT` trigger `app.enforce_maker_checker()` (DECISIONS C15). It:
+1. **Derives the maker from the subject** and overwrites `maker_id`:
+   - record → author of its latest `review_decision`;
+   - notice → `notice.created_by`;
+   - rule_config → `authored_by`.
+
+   Insert is refused if the subject does not exist or has no author.
+2. Requires `checker_id = current_setting('app.user_id')::uuid`. The API sets this with `SET LOCAL` at the start of every transaction, from the logged-in session.
+3. Requires the checker is `is_active` and has role `reviewer`.
+4. Requires checker ≠ maker.
+5. For a notice: requires checker ≠ every user who made a `review_decision` on any record in the notice.
+
+**Honest limit:** the database cannot authenticate a person. It trusts the API's per-transaction user setting. This catches bugs and accidental bypass; it does not stop someone who holds the app's database password and forges `app.user_id`. That risk is covered by keeping the password in `.env` on the machine only and by the audit chain.
+
+Consequence for the demo: at least **two Reviewer accounts** are needed (one decides, the other approves), plus Analyst, Admin and Auditor. These are seeded as SYNTHETIC demo accounts, with passwords generated at setup and never in the repo.
+
+**app.action_suggestion**: `id`, `record_id FK`, `computed_at`, `action action_recommended`, `matched_rule_position smallint`, `config_id FK`, `reasons jsonb`. Latest row feeds the 24-field view.
+
+### 4.9 Schema `app` / `cfg` — campaigns and graph
+
+**cfg.edge_type**: `code text PK`, `strength text CHECK IN ('strong','weak')`, `description_en`, `description_ta`. Seed: strong = same payment ID, same page template (TLSH), same favicon hash, same analytics ID, same phone/Telegram contact, same certificate serial, redirects_to; weak = same IP, same ASN, same nameserver, same registrar, registration burst.
+
+**app.edge**
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| src_id, dst_id | bigint FK indicator | no | `CHECK (src_id < dst_id)` for symmetric types so each pair is stored once |
+| edge_type | text FK cfg.edge_type | no | |
+| first_seen_at, last_seen_at | timestamptz | no | |
+| evidence | jsonb | no | Pointers to the snapshot rows / files that prove the link ("why linked") |
+| UNIQUE (src_id, dst_id, edge_type) | | | |
+
+**app.campaign**: `id`, `code text UNIQUE` (CMP-2026-0001), `status campaign_status`, `created_kind text` (algorithm, analyst), `fingerprint jsonb` (template hash, favicon hash, payment IDs, handles, ASN — for re-emergence, F24), `created_at`.
+
+**app.campaign_member**: `PRIMARY KEY (campaign_id, indicator_id)`, `added_at`, `added_by uuid NULL` (null = algorithm), `reason text`.
+
+**app.campaign_event**: append-only `id`, `campaign_id`, `kind text` (created, merged_into, split_from, member_added, member_removed, closed), `actor_id`, `detail jsonb`, `at`.
+
+### 4.10 Schema `gov` / `app` — notices and evidence
+
+**gov.notice_template**: `id`, `code text`, `version integer`, `applies_to_website_types text[]`, `applies_to_fraud_types text[]`, `docx_sha256 bytea FK artifact_blob`, `is_placeholder boolean`, `state config_state`, `approved_by uuid`. `UNIQUE (code, version)`.
+
+**gov.legal_mapping**: `id`, `fraud_type_code FK gov.fraud_type`, `bns_provisions text`, `it_act_provisions text`, `other_acts text`, `is_placeholder boolean DEFAULT true`, `reviewed_by text NULL` (counsel name when reviewed), `version integer`.
+
+**gov.legal_setting**: `key text PK` (e.g. `response_period`, `statutory_citation`), `value text`, `is_placeholder boolean`, `note text`.
+
+**gov.output_value_map**: how internal values become the PS output values. `field text`, `internal_value text`, `output_value text`, `PRIMARY KEY (field, internal_value)`. Seeds DECISIONS A14 (blacklist) and A15 (human verification).
+
+**app.notice**
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id | bigint PK | no | |
+| ref_no | text UNIQUE | no | Generated reference |
+| campaign_id | bigint FK campaign | yes | One notice per campaign … |
+| record_id | bigint FK record | yes | … or per single record; `CHECK (num_nonnulls(campaign_id, record_id) = 1)` |
+| template_id | bigint FK gov.notice_template | no | Chosen by the **human-confirmed** category |
+| state | notice_state | no | |
+| addressee | jsonb | no | Name and abuse email from RDAP/WHOIS, editable |
+| officer_name, officer_rank, authorisation_order_no | text NOT NULL, CHECK (btrim(x) <> '') | no | Mandatory officer authorisation fields |
+| authorisation_order_date | date | no | |
+| provisions | jsonb | no | Copied from `gov.legal_mapping` or picked by the reviewer; with `is_placeholder` flag |
+| created_by | uuid FK app_user | no | Maker |
+| docx_sha256, pdf_sha256 | bytea FK artifact_blob | yes | Rendered files |
+| created_at | timestamptz | no | |
+
+A trigger refuses INSERT unless every linked record's latest review state is confirmed or modified **and** has an `approved` approval written through `app.enforce_maker_checker()` (so the checker is a different, active Reviewer). That is the "two human decisions" rule (dossier §8.6). Approving the notice itself is a second maker-checker step, with the checker different from the notice's creator and from the reviewers of its records.
+
+**app.notice_item**: `PRIMARY KEY (notice_id, record_id)`, `url text`, `final_url text`, `captured_at timestamptz`, `ip inet`, `asn integer`, `screenshot_sha256 bytea`, `bundle_id FK evidence_bundle`.
+
+**app.evidence_bundle**: `id`, `record_id FK`, `manifest_sha256 bytea FK artifact_blob`, `wacz_sha256 bytea FK artifact_blob`, `s63_draft_sha256 bytea FK artifact_blob NULL`, `created_by`, `created_at`, `audit_seq bigint` (the audit entry that sealed it).
+
+**app.bundle_file**: `PRIMARY KEY (bundle_id, path_in_bundle)`, `sha256 bytea FK artifact_blob`, `role text` (screenshot, dom, har, warc, rdap, payment_qr…).
+
+### 4.11 Schema `app` — monitoring
+
+**app.monitor_target**: `id`, `indicator_id FK UNIQUE`, `tier text CHECK IN ('hourly','daily','weekly')`, `next_due_at`, `jitter_seconds integer`, `backoff_level smallint`, `active boolean`, `created_by`, `created_at`.
+
+**app.monitor_run**: `id`, `target_id FK`, `started_at`, `finished_at`, `status lookup_status`, `snapshots jsonb` (ids of the new dns/registration/tls/capture/intel rows).
+
+**app.change_event**: `id`, `target_id FK`, `run_id FK`, `change_type change_type`, `before jsonb`, `after jsonb`, `detected_at`.
+
+**app.alert**: `id`, `change_event_id FK UNIQUE`, `severity text CHECK IN ('low','medium','high')`, `dedup_key text`, `state alert_state`, `acknowledged_by`, `acknowledged_at`. `UNIQUE (dedup_key) WHERE state = 'open'` → no duplicate open alerts.
+
+### 4.12 Schema `cfg` — other configuration
+
+`cfg.persona` (`id`, `name`, `user_agent`, `viewport jsonb`, `locale`, `timezone`, `referrer`, `is_mobile`), `cfg.brand` (`id`, `name`, `legit_domains text[]`, `sector`), `cfg.allow_list_entry` (`id`, `kind`, `value_norm`, `brand_id`, `source`, `added_by`, `active`), `cfg.network_switch` (`name PK`, `enabled boolean`, `changed_by`, `changed_at`) — the switches in ARCHITECTURE §6.
+
+### 4.13 Schema `gov` — NCRP input mapping
+
+**gov.ncrp_canonical_field**: `code text PK`, `label text`, `data_type text`, `is_pii boolean`, `sort smallint`, `is_placeholder boolean DEFAULT true`. Seeded with the owner's Working Reference Schema (`Acknowledgement_No` … `Current_NCRP_Status`); PII fields flagged so intake hashes them.
+
+**gov.mapping_profile**: `id`, `name text UNIQUE`, `version integer`, `header_signature bytea` (hash of the sorted normalised header list, used to auto-select the profile), `columns jsonb` (`{"<file header>": "<canonical code>"}`), `is_placeholder boolean`, `created_by`, `created_at`. JSONB because the mapping is a small dictionary read whole.
+
+### 4.14 Schema `audit`
+
+**audit.event**
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| seq | bigint PK GENERATED ALWAYS AS IDENTITY | no | Order of the chain |
+| occurred_at | timestamptz | no | Set by the trigger (clock of the DB) |
+| actor_id | uuid FK app_user | yes | Null for system |
+| actor_kind | text CHECK IN ('user','system') | no | |
+| action | text | no | e.g. `batch.upload`, `review.decide`, `notice.draft`, `blob.read` |
+| entity_type, entity_id | text | no | What it touched |
+| payload | jsonb | no | Small details (no PII, no complaint text) |
+| payload_sha256 | bytea | no | |
+| prev_hash | bytea | no | Previous event's `event_hash` (32 zero bytes for seq 1) |
+| event_hash | bytea | no | SHA-256 of (prev_hash ‖ seq ‖ occurred_at ‖ actor ‖ action ‖ entity ‖ payload_sha256) |
+
+### 4.15 Government output views (schema `gov`)
+
+**gov.v_output_record**: the PS section C record, **exact PS names, PS order**, one row per `app.record`.
+
+| # | Column (quoted identifier) | Built from |
+|---|---|---|
+| 1 | "Complaint ID" | complaint.ncrp_ack_no |
+| 2 | "URL" | url.indicator.value_display |
+| 3 | "Final URL" | latest successful capture.final_url, else latest capture outcome text |
+| 4 | "Domain" | domain.registrable |
+| 5 | "Website Type" | latest review decision's type if confirmed/modified, else top AI proposal (label marked "AI-recommended") |
+| 6 | "Fraud Type" | same, from fraud type (PLACEHOLDER list) |
+| 7 | "Blacklist Status" | latest intel_check.state via `gov.output_value_map` → Yes/No/Unknown |
+| 8 | "Blacklist Source" | intel_hit sources, or "internal reports only" |
+| 9 | "Domain Age" | now − registration_snapshot.created_on, with registrar; "Unknown" if missing |
+| 10 | "Hosting/IP" | latest dns_snapshot A + ip_snapshot ASN/org/CDN |
+| 11 | "Payment Mode" | distinct payment_finding.mode labels |
+| 12 | "Payment Gateway" | gateway names / "Not Identified" |
+| 13 | "Anonymous Transfer" | P01 flag_result: TRUE→Yes, FALSE→No, UNKNOWN→Unknown |
+| 14 | "Suspicious Payment Indicator" | any payment flag TRUE → Yes; all FALSE → No; else Unknown |
+| 15 | "Payment Red Flags" | count + list of triggered P-rules |
+| 16 | "Website Red Flags" | count + list of triggered non-payment rules |
+| 17 | "Red-Flag Percentage" | score_run.red_flag_pct |
+| 18 | "Risk Level" | score_run.level |
+| 19 | "AI Confidence" | classification_proposal.confidence |
+| 20 | "Evidence Available" | evidence_bundle exists or screenshot exists → Yes, else No |
+| 21 | "Human Verification" | latest review_state via `gov.output_value_map` → Pending/Confirmed/Rejected |
+| 22 | "Reviewer Remarks" | latest non-empty remarks |
+| 23 | "Action Recommended" | latest action_suggestion.action |
+| 24 | "Date/Time" | evidence capture timestamp (capture.finished_at, shown in IST with UTC) |
+
+Note: the PS gives values like "Yes/No" for fields 13 and 14. Where our flag is UNKNOWN we show **Unknown** (master prompt §4: never turn Unknown into No). This is a deliberate, documented deviation.
+
+**gov.v_output_record_extended**: the owner's reconstructed 24 fields (PLACEHOLDER), adding status tags, coverage, campaign, full review state, IST and UTC times.
+
+---
+
+## 5. Keys, constraints and indexes — each with the query it serves
+
+| Index / constraint | Query it serves |
+|---|---|
+| `batch(file_sha256)` UNIQUE | "Was this file already uploaded?" (idempotent upload) |
+| `batch_row(batch_id, row_no)` UNIQUE | Re-processing a row never duplicates it |
+| `complaint(ncrp_ack_no)` UNIQUE | Find complaint by NCRP number |
+| `complaint_revision(complaint_id, row_sha256)` UNIQUE | Same content twice → no new revision |
+| `work_item(stage, subject_type, subject_id)` UNIQUE | Idempotent queueing |
+| `work_item(lease_until) WHERE state='leased'` partial | Reaper: "which leases expired?" every minute |
+| `indicator(type, value_norm)` UNIQUE | Exact match on extraction ("have we seen this UPI ID?") |
+| `domain USING gin (label gin_trgm_ops)` | Look-alike candidates: `WHERE label % $1` (trigram similarity) without a full scan |
+| `domain(skeleton)` | Homoglyph match: equal skeleton |
+| `domain(label)` | TLD-variant match: same label, different suffix |
+| `sighting(indicator_id, complaint_revision_id)` | "Which complaints mention this?" — counts for Previously Reported |
+| `sighting(complaint_revision_id)` | Case view: indicators of a complaint |
+| `indicator_status_fact(indicator_id) WHERE valid_to IS NULL` partial | Current status of an indicator |
+| `capture(job_id)` UNIQUE; `capture_job(url_id, finished)`; `capture(url? via job)` | Latest capture of a URL |
+| `artifact_blob(sha256)` PK | File lookup by hash |
+| `dns_snapshot(domain_id, queried_at DESC)` | Latest DNS + monitoring diff |
+| `registration_snapshot(domain_id, queried_at DESC)` | Latest registration |
+| `ip_snapshot(ip_indicator_id, queried_at DESC)` | Latest ASN/org |
+| `intel_feed_entry(value_type, value_norm)` | Blacklist lookup in local mirrors |
+| `intel_check(indicator_id, checked_at DESC)` | Latest blacklist state |
+| `payment_finding(identifier_id)` | "Which sites use this UPI ID?" (beneficiary dossier, repeated payment IDs) |
+| `score_run(url_id) WHERE superseded_by IS NULL` partial UNIQUE | Current score of a website; also guarantees one current score |
+| `rule_config(state) WHERE state='active'` partial UNIQUE | Exactly one active config |
+| `review_decision(record_id, decided_at DESC)` | Current review state |
+| `record(complaint_id, url_id)` UNIQUE | One consolidated record per complaint × website |
+| `edge(src_id)`, `edge(dst_id)`, `edge(edge_type)` | Graph neighbourhood and "why linked" |
+| `campaign_member(indicator_id)` | "Which campaign is this in?" |
+| `monitor_target(next_due_at) WHERE active` partial | Scheduler: "what is due now?" |
+| `alert(dedup_key) WHERE state='open'` partial UNIQUE | No duplicate open alerts |
+| `audit.event(entity_type, entity_id)` | "Show history of this record" |
+| `approval` trigger `enforce_maker_checker()` + `CHECK (maker_id <> checker_id)` | Maker-checker with maker derived from the subject, checker role and identity checked |
+| `rule_config CHECK (activated_by <> authored_by)` | Config maker-checker |
+| `notice` officer-field CHECKs + trigger | Mandatory authorisation fields; two human decisions before a notice |
+
+The triage queue (screen 2) is ordered by `risk × campaign size × reported loss`. It is served by a view joining the latest score, campaign size and summed `fraud_amount`, using the partial indexes above. If `EXPLAIN ANALYZE` shows it is too slow on the synthetic load, it becomes a materialised view refreshed after each scoring batch. That decision will be measured, not assumed.
+
+---
+
+## 6. Normalisation and where JSONB is used
+
+- Core entities are in **third normal form**: each fact is stored once (an indicator once, a complaint once, a file once). Repeated facts (status, score, review) are **history rows**, not overwritten columns.
+- **Deliberate denormalisation**, each one a copy of an immutable value: `score_run.config_sha256` (fast proof of which config was used), `flag_result.weight` (the weight at scoring time), `notice.provisions` (the legal text at drafting time must not change if the mapping changes later).
+- **JSONB is used only where the shape varies or comes from outside**, never for data we filter or join on daily:
+
+| JSONB column | Why JSONB |
+|---|---|
+| `batch_row.cells` | NCRP layout is not under our control |
+| `capture.elements`, `capture.tls` | Different on every page |
+| `registration_snapshot.field_sources`, `disagreements` | Per-field provenance; read whole |
+| `intel_check.sources` | List of sources with freshness; read whole |
+| `payment_finding.qr_fields` | UPI parameter set |
+| `flag_result.evidence` | Pointers of mixed kinds |
+| `classification_proposal.*_top3`, `signals_used` | Small ranked lists |
+| `edge.evidence` | Proof of a link |
+| `gov.mapping_profile.columns` | Small dictionary |
+| `audit.event.payload` | Event details |
+
+## 7. Status precedence, three-valued flags and the score config hash
+
+**Status precedence (R3).** `app.primary_status(indicator_id)` returns the active fact with the highest `cfg.status_precedence.rank`. Whitelisted/benign wins only when no active fact of rank ≥ 30 exists (so an allow-listed brand domain that later appears on a blacklist is not shown as benign). All other active statuses are returned as secondary tags. Ranks live in a table, so the Wing can change the order.
+
+**Three-valued flags (R10).** For one website and one config:
+- A = applicable rules (predicate holds). E = A minus rules whose result is UNKNOWN. T = rules in E whose result is TRUE.
+- weighted score = Σweight(T) ÷ Σweight(E); red-flag % = 100 × weighted score.
+- coverage % = 100 × Σweight(E) ÷ Σweight(A). Always shown next to the percentage.
+- UNKNOWN never raises or lowers the percentage; it only lowers coverage.
+- If E is empty, the percentage is **null (shown "Not enough data")**, never 0%.
+- Levels (config, default): Low < 25, Medium 25–49.99, High 50–74.99, Critical ≥ 75. Hard rules can raise the minimum level and are recorded in `hard_rule_code`.
+
+**Score config hash and reproducibility.** `cfg.rule_config.sha256` = SHA-256 of the canonicalised YAML (sorted keys, normalised whitespace). Every `score_run` stores:
+- that hash;
+- `inputs_sha256`, pointing to the **stored input snapshot file** (canonical JSON of every fact the scorer read: flag inputs, intel states, payment findings, registration dates…);
+- `scorer_version`.
+
+The F11 test loads the snapshot file and the config YAML, runs the scorer at that version, and must reproduce every number exactly. A hash alone could only prove which inputs were read, not recompute them (review point 5). Snapshots are small JSON files (a few KB each [ESTIMATED]), deduplicated by the blob store when inputs repeat.
+
+## 8. Append-only audit log and evidence hash chain (enforced in the database)
+
+1. `BEFORE INSERT` trigger on `audit.event`:
+   - takes `pg_advisory_xact_lock(<audit key>)` so inserts are serialised;
+   - reads the last `event_hash`;
+   - sets `occurred_at = clock_timestamp()`;
+   - computes `payload_sha256` and `event_hash` with `pgcrypto.digest(..., 'sha256')`.
+   
+   The application cannot supply its own hashes.
+2. `BEFORE UPDATE OR DELETE` trigger and a statement trigger on TRUNCATE: raise an exception.
+3. Privileges: the runtime role `thadam_app` has `INSERT, SELECT` on `audit.event` only. It is not the table owner, so it cannot disable the triggers.
+4. `audit.verify_chain(from_seq, to_seq)` recomputes every hash and returns the first broken `seq`, or OK.
+5. The same pattern (no UPDATE/DELETE, INSERT-only grants) applies to `review_decision`, `flag_confirmation`, `approval`, `campaign_event`, `indicator_status_fact` (only `valid_to` may be set, once), `artifact_blob`, `capture`, `capture_artifact`, `bundle_file`, `evidence_bundle`.
+6. Evidence bundles: sealing a bundle writes an audit event whose payload contains the manifest SHA-256. The bundle verifier checks (a) every file hash against the manifest, (b) the manifest hash against the audit event, (c) the audit chain up to that event.
+7. **Lock cost and batching** (review point 6). Every insert into the chain takes one global lock, so the chain is a possible bottleneck. F01 measures inserts per second with 1, 4 and 8 concurrent writers on the dev laptop and records it here as MEASURED. Whatever the result:
+   - **Always one event each:** logins, human decisions, approvals, config changes, evidence sealing, notice drafts, officer views of narratives or files.
+   - **One event per batch step:** bulk system work (rows ingested, indicators extracted, websites scored in a batch). The payload holds the count and the SHA-256 of the sorted list of affected ids; per-row detail lives in append-only tables.
+   - **One event per job:** machine reads of files inside a job.
+   
+   If the measurement is still too slow, the next step is a single chain-writer process fed from an outbox table. That is not built unless the numbers show it is needed.
+8. **Honest limit:** a PostgreSQL superuser, or someone with the database files, can bypass triggers. The chain makes that tampering **detectable**, not impossible. Optional RFC 3161 timestamps of the chain head (off by default) make it provable against an outside clock.
+
+## 9. File storage on disk (content-addressed)
+
+- Root: the `blobs` Docker volume, mounted at `/data/blobs` (on the host it lives inside Docker's disk image on E:).
+- Path: `sha256/<first 2 hex>/<next 2 hex>/<full 64 hex>`, e.g. `sha256/3f/a2/3fa2…`.
+- Write steps:
+  1. stream to a temp file in the same folder while hashing;
+  2. `fsync`;
+  3. if the final path exists, delete the temp file (deduplicated);
+  4. otherwise rename it into place;
+  5. set read-only;
+  6. insert `artifact_blob` (`ON CONFLICT DO NOTHING`).
+- Read: every API read goes through `GET /blobs/{sha256}`, is permission-checked, re-hashed (mismatch → error + audit event), and logged in `audit.event`.
+- Rows never store paths of their own; they store the hash. Moving the store to another disk means copying one folder.
+
+## 10. Idempotent daily ingest, retries, crash recovery
+
+1. Upload → hash the file. If `file_sha256` exists, return the existing batch (no duplicate work).
+2. Header signature → auto-pick a mapping profile, or set `mapping_required` and wait for the officer.
+3. Parse rows in a stream; each row gets `row_sha256`; PII is replaced; bad rows are `quarantined` with a reason; good rows upsert `complaint` and insert `complaint_revision` (`ON CONFLICT DO NOTHING`).
+4. For each step a `work_item` is inserted with `ON CONFLICT DO NOTHING`, then a Celery task is sent with `acks_late=True` (the task is re-delivered if the worker dies before finishing).
+5. A worker takes the item with `UPDATE … SET state='leased', lease_until=now()+interval … WHERE id=$1 AND state IN ('queued','leased') AND (lease_until IS NULL OR lease_until < now())`. Two workers can never hold the same item.
+6. Every step writes with upserts keyed on natural keys, so running it twice gives the same result.
+7. The beat reaper re-queues expired leases every minute; after `max_attempts` the item is `dead` and shows on the Intake screen with its error.
+8. Batch counters are recomputed from rows, never incremented blindly, so a crash cannot leave them wrong.
+
+## 11. Database roles, access control, backup and restore
+
+| DB role | Can | Used by |
+|---|---|---|
+| `thadam_owner` | Owns all objects; runs migrations | Alembic only (`migrate` one-shot container) |
+| `thadam_app` | SELECT/INSERT/UPDATE on `app`, `cfg`, `gov` (except INSERT-only tables); INSERT/SELECT on `audit.event`; EXECUTE on functions | api, worker |
+| `thadam_readonly` | SELECT on `gov` views and `audit` | Auditor exports, inspection |
+| `postgres` superuser | Everything | Only for setup and restore; password not given to the app |
+
+Application roles (Analyst, Reviewer, Admin, Auditor) are checked in the API **and** the critical rules are repeated in the database (maker ≠ checker, notice gate, append-only tables), so a bug in the API cannot skip them.
+
+**Backup** (`scripts/backup.ps1`):
+1. `pg_dump -Fc` of the database.
+2. Copy of the blob folder.
+3. Both encrypted with the backup key (Python `cryptography`, no new tool); the key is kept apart from the backup media.
+4. A `backup-manifest.json` with the SHA-256 of both.
+5. `audit.verify_chain()` result recorded inside the manifest.
+
+**Restore** (`scripts/restore.ps1`):
+1. Create an empty database.
+2. `pg_restore`.
+3. Copy blobs back.
+4. Verify the manifest hashes.
+5. Run `audit.verify_chain()`.
+6. Re-hash a random 5% of blobs (all of them with `-Full`).
+
+The restore is tested in Phase 3 on a clean machine.
+
+## 12. Tools used to design and inspect the database
+
+| Tool | Why |
+|---|---|
+| Mermaid (in these docs) | ER diagrams that live in the repo as text, reviewable in diffs |
+| Alembic | The only way schema changes are made; every migration is reversible where possible and tested up/down in CI tests |
+| `psql` (inside the db container) | Run `EXPLAIN (ANALYZE, BUFFERS)`, inspect tables, no extra install |
+| `pg_stat_statements` (enabled in dev) | Find the slow queries on the synthetic load instead of guessing |
+| `auto_explain` (dev only) | Logs plans of slow queries automatically |
+| pytest + a throwaway test database | Constraint and trigger tests (e.g. maker = checker must fail) |
+
+## 13. Personal data: what is kept and how it is protected
+
+Stated honestly (DECISIONS C5). The design is safe for SYNTHETIC data now. **Before any real data**, the real-data gate in CLAUDE.md must be passed.
+
+| Data | Kept? | Form | Who can see it | Risk that remains |
+|---|---|---|---|---|
+| Original uploaded file | **No** | Only SHA-256, size, name, headers | — | None in our store; NCRP keeps the original |
+| Complainant name / mobile / email columns | As keyed hashes | HMAC-SHA256 + mask (`******4321`) | Mask visible to Analyst/Reviewer | Mask shows last 4 digits |
+| Suspect fields | Yes, in clear | Text | Analyst, Reviewer, Auditor | These are the investigation targets; needed in clear |
+| Narrative (`Crime_Additional_Information`) | Yes | Complainant's own identifiers replaced by tokens, then **encrypted** in the app | Analyst, Reviewer; each view audited | **May still contain other personal data** (relatives, the victim's own account, third parties). The tool cannot guarantee full anonymisation of free text |
+| Sighting snippets, LLM prompts | Yes | Encrypted like the narrative | Same | Same as narrative |
+| Captured web pages | Yes | Files in the blob store | Analyst, Reviewer, Auditor | Scam pages can show victims' data; treated as evidence |
+| Backups | Yes | Encrypted dump + blob copy | Admin | Key management is manual |
+
+Protections:
+1. App-level encryption (Fernet) of narrative-derived text. The key is in `.env`, outside the database, so a stolen database dump alone does not reveal narratives.
+2. Column access only through API endpoints that check the role, and every narrative view writes an audit event. `thadam_readonly` gets no privilege on encrypted columns.
+3. Retention: `cfg` setting `narrative_retention_days`, **off by default**. When the Wing sets it, a daily job clears `narrative_enc`, `snippet_enc` and `prompt_enc` older than the limit for records with no open case, sets `narrative_cleared_at`, and writes one audit event per run. Indicators, scores and evidence stay.
+4. Disk: Windows 11 Home has no BitLocker (only "Device encryption" on supported hardware). Whether the demo or production machine has disk encryption is **not verified**; it is part of the real-data gate.
+
+## 14. EXPLAIN ANALYZE on heavy queries
+
+Not yet produced: there is no database yet. It will be produced in Phase 2 (F01, F08, F15, F22) on a **labelled SYNTHETIC load** of about 20,000 complaints, 60,000 indicators and 200,000 edges [ESTIMATED sizes, matching the dossier's 5–20k rows/day]. Queries:
+1. Look-alike candidate search (trigram + skeleton).
+2. Triage queue page.
+3. 24-field view for one batch.
+4. Campaign neighbourhood (recursive CTE, depth 3).
+5. Monitoring "due now" query.
+
+Each plan will be pasted here with the real timing, labelled MEASURED.

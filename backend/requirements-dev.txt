@@ -1,0 +1,6 @@
+# Test-only lock (on top of requirements.txt). Generated 2026-12-12 with requirements-dev.in.
+iniconfig==2.3.1
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0
+PyYAML==6.0.4

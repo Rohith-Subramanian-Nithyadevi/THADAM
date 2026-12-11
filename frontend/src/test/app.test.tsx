@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from '../App'
+import i18n, { LANGUAGE_KEY } from '../i18n'
+import { HEALTHY, LAB_MODE, QUEUE_DOWN, STRANGE_CODE, jsonResponse } from './fixtures'
+
+const fetchMock = vi.fn()
+
+beforeEach(async () => {
+  localStorage.clear()
+  await i18n.changeLanguage('en')
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+async function showHealth(body = HEALTHY, status = 200) {
+  fetchMock.mockResolvedValue(jsonResponse(body, status))
+  render(<App />)
+  return await screen.findByRole('table')
+}
+
+describe('System health screen', () => {
+  it('asks the real endpoint and shows every part with a plain word and sentence', async () => {
+    const table = await showHealth()
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/health', expect.objectContaining({ cache: 'no-store' }))
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(6)
+    expect(within(rows[0]).getByText('Database')).toBeTruthy()
+    expect(within(rows[0]).getByText('Working')).toBeTruthy()
+    expect(within(rows[0]).getByText('Records can be saved and read.')).toBeTruthy()
+    expect(within(rows[2]).getByText('1 background worker answered.')).toBeTruthy()
+    expect(within(rows[3]).getByText('Timed jobs last ran 12 seconds ago.')).toBeTruthy()
+    expect(within(rows[4]).getByText('Not working')).toBeTruthy()
+  })
+
+  it('never shows version numbers or technical detail to the officer', async () => {
+    await showHealth()
+    expect(document.body.textContent).not.toMatch(/PostgreSQL|Redis 8|16\.16|host\.docker\.internal|0\.1\.0/)
+  })
+
+  it('shows overall Working when the server says ok', async () => {
+    await showHealth()
+    const overall = screen.getByRole('status', { name: 'Overall' })
+    expect(within(overall).getByText('Working')).toBeTruthy()
+    expect(within(overall).getByText('All parts needed for daily work are working.')).toBeTruthy()
+  })
+
+  it('shows Not working and Could not check when the job queue is down (503 answer)', async () => {
+    const table = await showHealth(QUEUE_DOWN, 503)
+    const overall = screen.getByRole('status', { name: 'Overall' })
+    expect(within(overall).getByText('Not working')).toBeTruthy()
+    expect(within(table).getAllByText('Could not check')).toHaveLength(3)
+    expect(within(table).getAllByText('Cannot be checked while the job queue is not answering.')).toHaveLength(3)
+  })
+
+  it('says THADAM is not answering, and hides the table, when the server cannot be reached', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    render(<App />)
+    await screen.findByText('THADAM is not answering. Tell your system administrator.')
+    const overall = screen.getByRole('status', { name: 'Overall' })
+    expect(within(overall).getByText('Could not check')).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('treats a non-JSON answer as not answering, never as Working', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>proxy error</html>', { status: 502 }))
+    render(<App />)
+    await screen.findByText('THADAM is not answering. Tell your system administrator.')
+    const overall = screen.getByRole('status', { name: 'Overall' })
+    expect(within(overall).queryByText('Working')).toBeNull()
+    expect(within(overall).getByText('Could not check')).toBeTruthy()
+  })
+
+  it('uses a safe sentence for a reason code the UI does not know', async () => {
+    await showHealth(STRANGE_CODE)
+    expect(screen.getByText('No plain explanation is available for this result.')).toBeTruthy()
+  })
+
+  it('checks again only when asked, and disables the button while checking', async () => {
+    await showHealth()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    let release: (r: Response) => void = () => {}
+    fetchMock.mockReturnValueOnce(new Promise<Response>((res) => (release = res)))
+    const button = screen.getByRole('button', { name: 'Check again' })
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const busy = screen.getByRole('button', { name: 'Checking…' })
+    expect(busy.getAttribute('aria-disabled')).toBe('true')
+    await userEvent.click(busy) // a second press while checking does nothing
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    release(jsonResponse(HEALTHY))
+    const again = await screen.findByRole('button', { name: 'Check again' })
+    // Keyboard users keep their place: focus stays on the button through the whole check.
+    expect(document.activeElement).toBe(again)
+  })
+})
+
+describe('Shell', () => {
+  it('shows THADAM and, in F00, only the menu item that works', async () => {
+    await showHealth()
+    expect(screen.getByText('THADAM')).toBeTruthy()
+    const nav = screen.getByRole('navigation', { name: 'Main menu' })
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((a) => a.textContent)).toEqual(['System health'])
+    expect(links[0].getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByText('Administration')).toBeTruthy()
+  })
+
+  it('switches to Tamil and back, remembers the choice and sets the page language', async () => {
+    await showHealth()
+    await userEvent.click(screen.getByRole('button', { name: 'தமிழ்' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('அமைப்பு நிலை')
+    expect(screen.getAllByText('இயங்குகிறது').length).toBeGreaterThan(0)
+    expect(localStorage.getItem(LANGUAGE_KEY)).toBe('ta')
+    expect(document.documentElement.lang).toBe('ta')
+    expect(screen.getByRole('button', { name: 'தமிழ்' }).getAttribute('aria-pressed')).toBe('true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'English' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('System health')
+    expect(localStorage.getItem(LANGUAGE_KEY)).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('shows the lab banner only in lab mode', async () => {
+    await showHealth(LAB_MODE)
+    expect(screen.getByText(/Practice data only/)).toBeTruthy()
+    cleanup()
+    await showHealth(HEALTHY)
+    expect(screen.queryByText(/Practice data only/)).toBeNull()
+  })
+
+  it('footer states where THADAM runs, the internet setting and human verification', async () => {
+    await showHealth(HEALTHY)
+    const footer = screen.getByRole('contentinfo')
+    expect(footer.textContent).toContain('Runs on this computer only')
+    expect(footer.textContent).toContain('Internet: off')
+    expect(footer.textContent).toContain('an officer verifies every result')
+    cleanup()
+    await showHealth(LAB_MODE)
+    expect(screen.getByRole('contentinfo').textContent).toContain('Internet: lab only (synthetic sites)')
+  })
+
+  it('footer does not guess the internet setting before the server answers', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    render(<App />)
+    await screen.findByText('THADAM is not answering. Tell your system administrator.')
+    await waitFor(() => expect(screen.getByRole('contentinfo').textContent).not.toMatch(/Internet: (off|on|lab)/))
+  })
+})

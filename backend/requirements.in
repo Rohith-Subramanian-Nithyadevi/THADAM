@@ -1,0 +1,9 @@
+# Top-level runtime dependencies, exact versions (checked on PyPI 2026-12-11).
+# requirements.txt is the full lock generated from this file inside python:3.12.16-slim-bookworm.
+fastapi==0.167.0
+uvicorn==0.56.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+psycopg[binary]==3.3.10
+celery[redis]==5.7.0
+httpx==0.29.0
