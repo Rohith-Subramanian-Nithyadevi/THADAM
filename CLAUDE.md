@@ -29,10 +29,11 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - Abstract deadline: 25 Dec 2026 (owner). Event: 29 Jan 2027, Chennai (third-party listing; confirm).
 
 ## Current status (12 Dec 2026)
-- Phase 1 approved 12 Dec. Phase 2 started. Git repo initialised (no commits yet).
-- F00 PARTIAL: compose (db, redis, api, worker, beat; `tests` profile), `scripts/start.ps1` / `stop.ps1` / `test.ps1` / `init-env.ps1`, `GET /api/v1/health` with reason codes, UI shell + System health screen (React, EN/Tamil, bundled Noto fonts) served at http://127.0.0.1:8080. UI 17 tests, backend 52 tests pass. Left: clean-clone run (needs a first commit).
+- Phase 1 approved 12 Dec. Phase 2 started. First commit 7359c90 on master.
+- F00 DONE: compose (db, redis, api, worker, beat; `tests` profile), `scripts/start.ps1` / `stop.ps1` / `test.ps1` / `init-env.ps1`, `GET /api/v1/health` with reason codes, UI shell + System health screen (React, EN/Tamil, bundled Noto fonts) served at http://127.0.0.1:8080. UI 17 tests, backend 52 tests pass. Clean-clone run passed 12 Dec.
+- F01 DONE (not committed): migration 0001 (extensions, schemas app/cfg/gov/audit, app.app_user, audit.event hash chain with triggers, audit.verify_chain), roles thadam_owner/thadam_app/thadam_readonly, one-shot `migrate` service, tests on throwaway databases (`backend/tools/scratch_db.py`), benchmark `python -m tools.bench_audit`. Backend 87 tests pass. Audit throughput 1,286-1,431 events/s (MEASURED).
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 
 ## Next step
-After the owner says "next" (and a first commit for the clean-clone check): F01 database, migrations, roles, audit chain.
+After the owner says "next": F02 login, TOTP, roles, sessions, user admin.

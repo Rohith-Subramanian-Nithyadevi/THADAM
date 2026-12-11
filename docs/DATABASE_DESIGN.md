@@ -1,6 +1,6 @@
 # Database design
 
-Status: Phase 1 design, waiting for approval. No migration exists yet. Every table below will be created by an Alembic migration (master prompt §10: "Alembic migrations only").
+Status: Phase 1 design, approved 12 Dec 2026. **Built so far (F01, migration `0001_foundation`):** the three extensions, the four schemas, `app.user_role`, `app.app_user`, `audit.event` with its triggers, and the functions `audit.verify_chain`, `audit.payload_hash`, `audit.compute_event_hash`, `audit.forbid_change`. Every other table below is still design and will be created by a later Alembic migration (master prompt §10: "Alembic migrations only").
 
 Engine: PostgreSQL 16 (pinned 16.x in P0). Extensions: `pg_trgm` (look-alike search), `pgcrypto` (SHA-256 in triggers), `citext` (case-insensitive user names). pgvector is deferred (DECISIONS C3).
 
@@ -728,16 +728,16 @@ A trigger refuses INSERT unless every linked record's latest review state is con
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
-| seq | bigint PK GENERATED ALWAYS AS IDENTITY | no | Order of the chain |
+| seq | bigint PK, set by the trigger (last seq + 1, under the lock) | no | Order of the chain. Not an identity column: a sequence leaves gaps after a rollback, and a gap would look like a deleted event (DECISIONS C17) |
 | occurred_at | timestamptz | no | Set by the trigger (clock of the DB) |
 | actor_id | uuid FK app_user | yes | Null for system |
 | actor_kind | text CHECK IN ('user','system') | no | |
 | action | text | no | e.g. `batch.upload`, `review.decide`, `notice.draft`, `blob.read` |
 | entity_type, entity_id | text | no | What it touched |
-| payload | jsonb | no | Small details (no PII, no complaint text) |
+| payload | jsonb | no | Small details (no PII, no complaint text). At most 8 KiB (CHECK) |
 | payload_sha256 | bytea | no | |
 | prev_hash | bytea | no | Previous event's `event_hash` (32 zero bytes for seq 1) |
-| event_hash | bytea | no | SHA-256 of (prev_hash ‖ seq ‖ occurred_at ‖ actor ‖ action ‖ entity ‖ payload_sha256) |
+| event_hash | bytea UNIQUE | no | SHA-256 of one fixed text form: the JSON array [prev_hash hex, seq, occurred_at in UTC to the microsecond, actor_id, actor_kind, action, entity_type, entity_id, payload_sha256 hex]. Every value is quoted, so no field can shift into its neighbour |
 
 ### 4.15 Government output views (schema `gov`)
 
@@ -867,16 +867,27 @@ The F11 test loads the snapshot file and the config YAML, runs the scorer at tha
    The application cannot supply its own hashes.
 2. `BEFORE UPDATE OR DELETE` trigger and a statement trigger on TRUNCATE: raise an exception.
 3. Privileges: the runtime role `thadam_app` has `INSERT, SELECT` on `audit.event` only. It is not the table owner, so it cannot disable the triggers.
-4. `audit.verify_chain(from_seq, to_seq)` recomputes every hash and returns the first broken `seq`, or OK.
+4. `audit.verify_chain(from_seq DEFAULT 1, to_seq DEFAULT NULL)` recomputes every hash and returns `(valid, checked, first_broken_seq, problem)`. It names the first event that was edited, or that follows a missing one.
 5. The same pattern (no UPDATE/DELETE, INSERT-only grants) applies to `review_decision`, `flag_confirmation`, `approval`, `campaign_event`, `indicator_status_fact` (only `valid_to` may be set, once), `artifact_blob`, `capture`, `capture_artifact`, `bundle_file`, `evidence_bundle`.
 6. Evidence bundles: sealing a bundle writes an audit event whose payload contains the manifest SHA-256. The bundle verifier checks (a) every file hash against the manifest, (b) the manifest hash against the audit event, (c) the audit chain up to that event.
-7. **Lock cost and batching** (review point 6). Every insert into the chain takes one global lock, so the chain is a possible bottleneck. F01 measures inserts per second with 1, 4 and 8 concurrent writers on the dev laptop and records it here as MEASURED. Whatever the result:
+7. **Lock cost and batching** (review point 6). Every insert into the chain takes one global lock, so the chain is a possible bottleneck. **Measured in F01** (12 Dec 2026, dev laptop, Docker Desktop WSL2 with 8 CPUs and 15.4 GB given to Docker; `python -m tools.bench_audit` in the `tests` container; throwaway database; one transaction per event; 2,000 events per run; median of 3 runs):
+
+   | Concurrent writers | Events per second (median) | The 3 runs |
+   |---|---|---|
+   | 1 | 1,286 | 1,273 · 1,324 · 1,286 |
+   | 4 | 1,414 | 1,385 · 1,414 · 1,444 |
+   | 8 | 1,431 | 1,456 · 1,431 · 1,422 |
+
+   All MEASURED. More writers barely help, as expected: the lock lets one insert through at a time. The design target in DECISIONS C6 was 500 events/s or more (ESTIMATED target), so the target is met with a margin of about 2.5 times. After the runs, `verify_chain` checked all 18,200 events as valid in 0.13 s (MEASURED). Limits of this measurement: one machine, a short run (up to 18,200 rows), payload of a few bytes, nothing else running against the database. Whatever the result:
    - **Always one event each:** logins, human decisions, approvals, config changes, evidence sealing, notice drafts, officer views of narratives or files.
    - **One event per batch step:** bulk system work (rows ingested, indicators extracted, websites scored in a batch). The payload holds the count and the SHA-256 of the sorted list of affected ids; per-row detail lives in append-only tables.
    - **One event per job:** machine reads of files inside a job.
    
-   If the measurement is still too slow, the next step is a single chain-writer process fed from an outbox table. That is not built unless the numbers show it is needed.
-8. **Honest limit:** a PostgreSQL superuser, or someone with the database files, can bypass triggers. The chain makes that tampering **detectable**, not impossible. Optional RFC 3161 timestamps of the chain head (off by default) make it provable against an outside clock.
+   The single chain-writer process (outbox table) is **not built**: the numbers do not show a need.
+8. **Honest limit:** the table owner (`thadam_owner`), a PostgreSQL superuser, or someone with the database files can switch the triggers off. The chain makes such tampering **detectable**, not impossible, and only partly:
+   - **Found by `verify_chain` alone:** an edited field or payload, or a deleted event in the middle (tested in F01).
+   - **Not found by `verify_chain` alone:** deleting the newest events, or rewriting an event and recomputing every later hash (F01 has a test that shows this limit). Both are found only by comparing with a head hash kept **outside** the database: the backup manifest (§11), an evidence bundle's sealing event, or the optional RFC 3161 timestamp of the chain head (off by default, DECISIONS D12).
+9. **Reusable guard:** `audit.forbid_change()` is the trigger function that refuses UPDATE, DELETE and TRUNCATE. The append-only tables listed in point 5 attach it when their own feature creates them; F01 attaches it only to `audit.event`.
 
 ## 9. File storage on disk (content-addressed)
 
@@ -907,10 +918,10 @@ The F11 test loads the snapshot file and the config YAML, runs the scorer at tha
 
 | DB role | Can | Used by |
 |---|---|---|
-| `thadam_owner` | Owns all objects; runs migrations | Alembic only (`migrate` one-shot container) |
+| `thadam_owner` | Owns all objects; runs migrations | Alembic only (`migrate` one-shot container, which runs `alembic upgrade head` before api, worker and beat start; only it, `db` and `tests` get this password) |
 | `thadam_app` | SELECT/INSERT/UPDATE on `app`, `cfg`, `gov` (except INSERT-only tables); INSERT/SELECT on `audit.event`; EXECUTE on functions | api, worker |
-| `thadam_readonly` | SELECT on `gov` views and `audit` | Auditor exports, inspection |
-| `postgres` superuser | Everything | Only for setup and restore; password not given to the app |
+| `thadam_readonly` | SELECT on `gov` views and `audit`; EXECUTE on `audit.verify_chain`. A group role with **no login** (a login role is added to it when an inspection needs one) | Auditor exports, inspection |
+| `postgres` superuser | Everything | Only for setup and restore; password not given to api, worker or beat. The `tests` container has it, to create and drop **throwaway** test databases; its create and drop helpers refuse the real `thadam` database (`tools/scratch_db.py`); against the real database the tests only read |
 
 Application roles (Analyst, Reviewer, Admin, Auditor) are checked in the API **and** the critical rules are repeated in the database (maker ≠ checker, notice gate, append-only tables), so a bug in the API cannot skip them.
 

@@ -1,5 +1,6 @@
-# Full runtime lock. Generated 2026-12-12 from requirements.in inside python:3.12.16-slim-bookworm
+# Full runtime lock. Regenerated 2026-12-12 (F01: + alembic, sqlalchemy) from requirements.in inside python:3.12.16-slim-bookworm
 # (pip install -r requirements.in && pip freeze); `pip check` reported no broken requirements.
+alembic==1.20.1
 amqp==5.4.2
 annotated-doc==0.0.7
 annotated-types==0.8.0
@@ -17,6 +18,8 @@ httpcore==1.0.9
 httpx==0.29.0
 idna==3.22
 kombu==5.7.0
+Mako==1.4.3
+MarkupSafe==3.0.4
 opentelemetry-api==1.46.1
 packaging==26.3
 prompt_toolkit==3.0.53
@@ -29,6 +32,7 @@ python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 redis==8.2.0
 six==1.17.0
+SQLAlchemy==2.1.10
 starlette==1.10.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0

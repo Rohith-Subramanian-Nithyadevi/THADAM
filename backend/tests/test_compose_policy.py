@@ -108,3 +108,27 @@ def test_ui_tests_gate_the_ui_build():
     text = (REPO / "backend" / "Dockerfile").read_text(encoding="utf-8")
     assert "FROM frontend-test AS frontend-build" in text
     assert "npm test" in text.split("FROM frontend-test AS frontend-build")[0]
+
+
+def _env(name: str) -> dict:
+    env = SERVICES[name].get("environment") or {}
+    return env if isinstance(env, dict) else dict(item.split("=", 1) for item in env)
+
+
+def test_long_running_services_never_get_owner_or_superuser_passwords():
+    """api, worker and beat use the limited app role only (DATABASE_DESIGN §11)."""
+    for name in ("api", "worker", "beat"):
+        env = _env(name)
+        assert "POSTGRES_PASSWORD" not in env, name
+        assert "THADAM_OWNER_DB_PASSWORD" not in env, name
+
+
+def test_only_db_migrate_and_tests_see_the_owner_password():
+    holders = {n for n in SERVICES if "THADAM_OWNER_DB_PASSWORD" in _env(n)}
+    assert holders == {"db", "migrate", "tests"}
+
+
+def test_migrate_runs_before_the_app_and_has_no_internet():
+    assert SERVICES["migrate"]["networks"] == ["internal"]
+    for name in ("api", "worker", "beat"):
+        assert SERVICES[name]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"

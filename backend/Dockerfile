@@ -23,6 +23,8 @@ WORKDIR /srv
 COPY backend/requirements.txt .
 RUN pip install -r requirements.txt
 COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/migrations ./migrations
 COPY --from=frontend-build /fe/dist ./static
 USER app
 EXPOSE 8080
@@ -33,6 +35,7 @@ USER root
 COPY backend/requirements-dev.txt .
 RUN pip install -r requirements-dev.txt
 COPY backend/pyproject.toml .
+COPY backend/tools ./tools
 COPY backend/tests ./tests
 USER app
 CMD ["pytest", "-v"]

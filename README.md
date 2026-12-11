@@ -3,7 +3,10 @@
 THADAM helps officers of the Tamil Nadu Police Cyber Crime Wing check suspicious websites named in complaints.
 It runs only on this computer. An officer checks every result before anything is done with it.
 
-**Status (12 Dec 2026):** only the first part (F00) is built: the services start, and the **System health** screen shows whether each part is working, in English or Tamil.
+**Status (12 Dec 2026):** two parts are built.
+- F00: the services start, and the **System health** screen shows whether each part is working, in English or Tamil.
+- F01: the database is set up on every start (tables, limited database accounts, and an **audit log** that cannot be changed or deleted by the application, where each entry is linked to the one before it so that edits can be found). It has no screen yet.
+
 Nothing else works yet, so nothing else is on the screen. See `FEATURES.md` for the full plan.
 
 Data: **synthetic (made-up) data only**. Do not put real complaint data into THADAM yet (see `CLAUDE.md`, real-data gate).
@@ -42,6 +45,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ```
 
 This runs the screen tests and then the server tests against the running services. Start THADAM first.
+The database tests use their own throwaway databases, so they never add entries to your real audit log.
+
+To measure how fast the audit log takes new entries (the result is in `docs/DATABASE_DESIGN.md` §8):
+
+```powershell
+docker compose --profile test run --rm tests python -m tools.bench_audit
+```
 
 ## The System health screen
 

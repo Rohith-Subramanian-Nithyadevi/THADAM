@@ -46,6 +46,19 @@ services:
       timeout: 3s
       retries: 20
 
+  # One-shot: brings the database schema to the latest migration, as the owner role, then exits.
+  # api, worker and beat start only after it succeeds. Only this service gets the owner password.
+  migrate:
+    build: { context: ., dockerfile: backend/Dockerfile, target: runtime }
+    image: thadam-backend:0.1.0
+    restart: "no"
+    environment:
+      THADAM_OWNER_DB_PASSWORD: ${THADAM_OWNER_DB_PASSWORD:?run scripts/init-env.ps1}
+    command: ["alembic", "upgrade", "head"]
+    networks: [internal]
+    depends_on:
+      db: { condition: service_healthy }
+
   api:
     build: { context: ., dockerfile: backend/Dockerfile, target: runtime }
     image: thadam-backend:0.1.0
@@ -58,7 +71,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   worker:
@@ -74,6 +87,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   beat:
@@ -84,6 +98,7 @@ services:
     command: ["celery", "-A", "app.worker", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
     networks: [internal]
     depends_on:
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
   tests:
@@ -93,6 +108,9 @@ services:
     environment:
       <<: *backend-env
       THADAM_REPO: /repo
+      # Tests create and drop their own scratch databases (never the real one), so they need these.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.ps1}
+      THADAM_OWNER_DB_PASSWORD: ${THADAM_OWNER_DB_PASSWORD:?run scripts/init-env.ps1}
     volumes:
       - blobs:/data/blobs
       - ./:/repo:ro

@@ -58,6 +58,7 @@ flowchart LR
 | `api` | REST API, login, permission checks, serves the built UI | python:3.12-slim + app | No | Yes (app role) | Session HMAC key, PII HMAC key |
 | `worker` | Celery tasks: ingest, extraction, LLM calls, enrichment, scoring, classification, graph, documents (LibreOffice), OCR (Tesseract) | python:3.12-slim + LibreOffice + Tesseract | Yes (DNS/RDAP/WHOIS/feeds), switchable | Yes (app role) | PII HMAC key, feed keys |
 | `beat` | Celery beat: monitoring schedule, lease reaper, feed refresh | same as worker | No | No | No |
+| `migrate` | One-shot (F01): `alembic upgrade head` as the owner role, then exits; api, worker and beat start only after it succeeds | same image as api | No | Yes (owner role) | Owner DB password |
 | `db` | PostgreSQL 16 | postgres:16.x-bookworm | No | — | DB passwords |
 | `redis` | Celery broker/results | redis 7.x | No | No | password |
 | `capture-bus` | One-way job/result channel to the capture service | redis 7.x | No | No | password (capture-only) |
@@ -67,7 +68,7 @@ flowchart LR
 | LLM runtime | Runs the language model on the host (needed for GPU access on Windows) | native install | No | No | No |
 
 Docker networks:
-- `internal` (marked `internal: true`, no internet): api, worker, beat, db, redis.
+- `internal` (marked `internal: true`, no internet): api, worker, beat, migrate, db, redis (and `tests` when run).
 - `ui` (normal bridge): api only. Added in F00 because Docker cannot publish a port from a container that is only on `internal: true` networks. **Limit (MEASURED 12 Dec 2026):** this gives the api an outbound route; a test connection from the api container to 1.1.1.1:53 succeeded. The api code makes no outbound calls, but the network does not stop it. Closing this (a host firewall rule, or a small reverse-proxy container as the only one on `ui`) is a Phase 3 hardening item, recorded in docs/DECISIONS.md B8.
 - `egress`: worker only (host language model runtime from F00; DNS/RDAP/WHOIS/feeds from later features). Outbound use is gated by `NETWORK_MODE` in code, not by the network.
 - `capture_bus` (internal): worker, capture-bus, capture.

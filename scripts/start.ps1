@@ -11,6 +11,16 @@ if ($LASTEXITCODE -ne 0) {
 
 & (Join-Path $PSScriptRoot 'init-env.ps1')
 
+# Database first, then make sure its roles exist (safe to repeat; needed when a feature adds a role
+# to a database volume created earlier), then everything else. `migrate` runs before api and worker.
+# Docker prints progress on stderr; with 'Stop' PowerShell 5.1 would treat that as a failure when the
+# output is redirected. Exit codes are checked after each command instead.
+$ErrorActionPreference = 'Continue'
+docker compose up -d --wait db
+if ($LASTEXITCODE -ne 0) { Write-Host "The database did not start (see messages above)."; exit 1 }
+docker compose exec -T db sh /docker-entrypoint-initdb.d/01-roles.sh
+if ($LASTEXITCODE -ne 0) { Write-Host "Could not set up database roles (see messages above)."; exit 1 }
+
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { Write-Host "docker compose failed (see messages above)."; exit 1 }
 
