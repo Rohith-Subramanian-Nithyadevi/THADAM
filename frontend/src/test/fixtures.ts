@@ -48,3 +48,37 @@ export const STRANGE_CODE: HealthBody = {
 export function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
+
+// ---------------------------------------------------------------- F02: accounts (SYNTHETIC test data)
+export const ME_ADMIN = { id: 'a0000000-0000-0000-0000-000000000001', username: 'demo.admin', display_name: 'SYNTHETIC Admin', role: 'admin' }
+export const ME_ANALYST = { id: 'a0000000-0000-0000-0000-000000000002', username: 'demo.analyst1', display_name: 'SYNTHETIC Analyst One', role: 'analyst' }
+
+const user = (id: string, username: string, display_name: string, role: string, extra: Record<string, unknown> = {}) => ({
+  id, username, display_name, role, is_active: true, totp_enrolled: true, locked: false, locked_until: null,
+  is_synthetic: true, created_at: '2026-12-12T08:00:00+00:00', ...extra,
+})
+
+export const USERS = [
+  user(ME_ADMIN.id, 'demo.admin', 'SYNTHETIC Admin', 'admin'),
+  user(ME_ANALYST.id, 'demo.analyst1', 'SYNTHETIC Analyst One', 'analyst'),
+  user('a0000000-0000-0000-0000-000000000003', 'demo.analyst2', 'SYNTHETIC Analyst Two', 'analyst',
+    { locked: true, locked_until: '2026-12-12T08:50:00+00:00' }),
+  user('a0000000-0000-0000-0000-000000000004', 'demo.auditor', 'SYNTHETIC Auditor', 'auditor', { is_active: false }),
+  user('a0000000-0000-0000-0000-000000000005', 'demo.reviewer2', 'SYNTHETIC Reviewer Two', 'reviewer', { totp_enrolled: false }),
+]
+
+export const ENROL_URI = 'otpauth://totp/THADAM:new.analyst?secret=JBSWY3DPEHPK3PXPK4ZQ6MRA&issuer=THADAM'
+
+/** A reply: [body, status], or a function of the request (it may throw to act like a network failure). */
+export type Reply = [unknown, number] | ((init: RequestInit | undefined) => Response | Promise<Response>)
+
+/** Makes the fetch mock answer like the server, by "METHOD /path". Unknown routes answer 404. */
+export function serve(fetchMock: { mockImplementation: (f: (u: string, i?: RequestInit) => Promise<Response>) => unknown },
+  routes: Record<string, Reply>) {
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    const reply = routes[`${init?.method ?? 'GET'} ${url}`]
+    if (!reply) return jsonResponse({ detail: 'Not Found' }, 404)
+    if (typeof reply === 'function') return reply(init)
+    return reply[1] === 204 ? new Response(null, { status: 204 }) : jsonResponse(reply[0], reply[1])
+  })
+}

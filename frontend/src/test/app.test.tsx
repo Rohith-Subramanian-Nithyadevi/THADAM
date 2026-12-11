@@ -3,12 +3,13 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import i18n, { LANGUAGE_KEY } from '../i18n'
-import { HEALTHY, LAB_MODE, QUEUE_DOWN, STRANGE_CODE, jsonResponse } from './fixtures'
+import { HEALTHY, LAB_MODE, ME_ADMIN, QUEUE_DOWN, STRANGE_CODE, serve, type Reply } from './fixtures'
 
 const fetchMock = vi.fn()
 
 beforeEach(async () => {
   localStorage.clear()
+  window.history.replaceState(null, '', '/')
   await i18n.changeLanguage('en')
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
@@ -19,8 +20,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// Signed in as the SYNTHETIC Admin; the health answer is the one given.
+function signedIn(health: Reply) {
+  serve(fetchMock, { 'GET /api/v1/auth/me': [ME_ADMIN, 200], 'GET /api/v1/health': health })
+}
+
+const offline: Reply = () => {
+  throw new TypeError('Failed to fetch')
+}
+
+const healthCalls = () => fetchMock.mock.calls.filter((c) => c[0] === '/api/v1/health').length
+
 async function showHealth(body = HEALTHY, status = 200) {
-  fetchMock.mockResolvedValue(jsonResponse(body, status))
+  signedIn([body, status])
   render(<App />)
   return await screen.findByRole('table')
 }
@@ -60,7 +72,7 @@ describe('System health screen', () => {
   })
 
   it('says THADAM is not answering, and hides the table, when the server cannot be reached', async () => {
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    signedIn(offline)
     render(<App />)
     await screen.findByText('THADAM is not answering. Tell your system administrator.')
     const overall = screen.getByRole('status', { name: 'Overall' })
@@ -69,7 +81,7 @@ describe('System health screen', () => {
   })
 
   it('treats a non-JSON answer as not answering, never as Working', async () => {
-    fetchMock.mockResolvedValue(new Response('<html>proxy error</html>', { status: 502 }))
+    signedIn(() => new Response('<html>proxy error</html>', { status: 502 }))
     render(<App />)
     await screen.findByText('THADAM is not answering. Tell your system administrator.')
     const overall = screen.getByRole('status', { name: 'Overall' })
@@ -84,18 +96,18 @@ describe('System health screen', () => {
 
   it('checks again only when asked, and disables the button while checking', async () => {
     await showHealth()
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(healthCalls()).toBe(1)
     let release: (r: Response) => void = () => {}
-    fetchMock.mockReturnValueOnce(new Promise<Response>((res) => (release = res)))
+    signedIn(() => new Promise<Response>((res) => (release = res)))
     const button = screen.getByRole('button', { name: 'Check again' })
     button.focus()
     await userEvent.keyboard('{Enter}')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(healthCalls()).toBe(2)
     const busy = screen.getByRole('button', { name: 'Checking…' })
     expect(busy.getAttribute('aria-disabled')).toBe('true')
     await userEvent.click(busy) // a second press while checking does nothing
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    release(jsonResponse(HEALTHY))
+    expect(healthCalls()).toBe(2)
+    release(new Response(JSON.stringify(HEALTHY), { status: 200 }))
     const again = await screen.findByRole('button', { name: 'Check again' })
     // Keyboard users keep their place: focus stays on the button through the whole check.
     expect(document.activeElement).toBe(again)
@@ -103,12 +115,12 @@ describe('System health screen', () => {
 })
 
 describe('Shell', () => {
-  it('shows THADAM and, in F00, only the menu item that works', async () => {
+  it('shows THADAM and only the menu items that work for an Admin', async () => {
     await showHealth()
     expect(screen.getByText('THADAM')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['System health'])
+    expect(links.map((a) => a.textContent)).toEqual(['System health', 'Users'])
     expect(links[0].getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByText('Administration')).toBeTruthy()
   })
@@ -148,7 +160,7 @@ describe('Shell', () => {
   })
 
   it('footer does not guess the internet setting before the server answers', async () => {
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    signedIn(offline)
     render(<App />)
     await screen.findByText('THADAM is not answering. Tell your system administrator.')
     await waitFor(() => expect(screen.getByRole('contentinfo').textContent).not.toMatch(/Internet: (off|on|lab)/))

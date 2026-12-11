@@ -1,6 +1,6 @@
 # Database design
 
-Status: Phase 1 design, approved 12 Dec 2026. **Built so far (F01, migration `0001_foundation`):** the three extensions, the four schemas, `app.user_role`, `app.app_user`, `audit.event` with its triggers, and the functions `audit.verify_chain`, `audit.payload_hash`, `audit.compute_event_hash`, `audit.forbid_change`. Every other table below is still design and will be created by a later Alembic migration (master prompt §10: "Alembic migrations only").
+Status: Phase 1 design, approved 12 Dec 2026. **Built so far (F01, migration `0001_foundation`):** the three extensions, the four schemas, `app.user_role`, `app.app_user`, `audit.event` with its triggers, and the functions `audit.verify_chain`, `audit.payload_hash`, `audit.compute_event_hash`, `audit.forbid_change`. **F02, migration `0002_sessions`:** `app.session` and `app.app_user.totp_last_step`. Every other table below is still design and will be created by a later Alembic migration (master prompt §10: "Alembic migrations only").
 
 Engine: PostgreSQL 16 (pinned 16.x in P0). Extensions: `pg_trgm` (look-alike search), `pgcrypto` (SHA-256 in triggers), `citext` (case-insensitive user names). pgvector is deferred (DECISIONS C3).
 
@@ -171,10 +171,11 @@ Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS I
 | display_name | text | no | Name shown on screens and documents |
 | role | user_role | no | One role per account (keeps permission checks simple) |
 | password_hash | text | no | Argon2id hash string |
-| totp_secret_enc | bytea | yes | TOTP secret encrypted with the app key (Fernet); null until enrolled |
-| totp_enabled | boolean | no | Login refused without TOTP when true (forced true for reviewer/admin) |
-| failed_logins | smallint | no | Consecutive failures |
-| locked_until | timestamptz | yes | Lockout end after 5 failures |
+| totp_secret_enc | bytea | yes | TOTP secret encrypted with Fernet; the key is derived (HKDF-SHA256) from `THADAM_APP_KEY` in `.env`, outside the database. Null until the first login after creation or a TOTP reset |
+| totp_enabled | boolean | no | Enrolment confirmed by a first correct code. **Every role must use TOTP** (owner decision, 12 Dec 2026): until this is true, a correct password only leads to enrolment. CHECK: cannot be true without a secret |
+| totp_last_step | bigint | yes | 30-second step of the last accepted code; a code from the same or an earlier step is refused (no reuse) |
+| failed_logins | smallint | no | Consecutive failures (wrong passwords and wrong TOTP codes both count); reset by a full login or when a lock runs out |
+| locked_until | timestamptz | yes | Lockout end: 15 minutes after the 5th failure (config `lockout_minutes`) |
 | is_active | boolean | no | Disabled accounts cannot log in (never deleted: audit references them) |
 | created_by | uuid FK app_user | yes | Admin who created it |
 | created_at | timestamptz | no | |
@@ -187,8 +188,8 @@ Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS I
 | user_id | uuid FK app_user | no | |
 | token_sha256 | bytea UNIQUE | no | Hash of the cookie token (the token itself is never stored) |
 | totp_passed | boolean | no | Second factor completed |
-| created_at, last_seen_at, expires_at | timestamptz | no | Idle timeout 30 min, absolute 12 h (config) |
-| revoked_at | timestamptz | yes | Logout or admin revoke |
+| created_at, last_seen_at, expires_at | timestamptz | no | Idle timeout 30 min, absolute 12 h (config). Before the TOTP step, `expires_at` is 5 minutes after the password |
+| revoked_at, revoke_reason | timestamptz, text | yes | Ended: logout, expired, locked, user_changed (role), disabled, totp_reset, reseeded. CHECK: both set or both null. Sessions are never deleted (no DELETE grant) |
 | client_ip, user_agent | text | yes | For audit |
 
 ### 4.2 Schema `app` — intake

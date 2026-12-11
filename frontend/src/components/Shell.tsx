@@ -1,22 +1,41 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { NetworkMode } from '../api'
+import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
+
+export type Page = 'health' | 'users'
 
 interface Props {
   networkMode: NetworkMode | null // null until the server has answered: never guessed
+  me: Me | null // null: nobody signed in, so no menu
+  page: Page
+  onNavigate: (page: Page) => void
+  onSignOut: () => void
   children: ReactNode
 }
 
 const LANGS: Lang[] = ['en', 'ta']
 
-export default function Shell({ networkMode, children }: Props) {
+export default function Shell({ networkMode, me, page, onNavigate, onSignOut, children }: Props) {
   const { t, i18n } = useTranslation()
   const footer = [
     t('footer.local'),
     networkMode ? t(`footer.internet_${networkMode}`) : null,
     t('footer.human'),
   ].filter(Boolean)
+
+  // Only screens that work for this role are listed (no menu item for a feature that does not work).
+  const items: { page: Page; href: string; label: string }[] = me
+    ? [
+        { page: 'health', href: '/', label: t('nav.health') },
+        ...(me.role === 'admin' ? [{ page: 'users' as Page, href: '/users', label: t('nav.users') }] : []),
+      ]
+    : []
+
+  const go = (e: MouseEvent<HTMLAnchorElement>, to: Page) => {
+    e.preventDefault()
+    onNavigate(to)
+  }
 
   return (
     <div className="app">
@@ -25,18 +44,31 @@ export default function Shell({ networkMode, children }: Props) {
           <span className="word">{t('app.name')}</span>
           <span className="sub">{t('app.tagline')}</span>
         </div>
-        <div className="lang" role="group" aria-label={t('lang.label')}>
-          {LANGS.map((lang) => (
-            <button
-              key={lang}
-              type="button"
-              lang={lang}
-              aria-pressed={i18n.language === lang}
-              onClick={() => void setLanguage(lang)}
-            >
-              {t(`lang.${lang}`)}
-            </button>
-          ))}
+        <div className="who">
+          {me && (
+            <>
+              <span className="me">
+                <span>{me.display_name}</span> <span className="role" aria-hidden="true">·</span>{' '}
+                <span className="role">{t(`roles.${me.role}`)}</span>
+              </span>
+              <button type="button" className="out" onClick={onSignOut}>
+                {t('header.sign_out')}
+              </button>
+            </>
+          )}
+          <div className="lang" role="group" aria-label={t('lang.label')}>
+            {LANGS.map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                lang={lang}
+                aria-pressed={i18n.language === lang}
+                onClick={() => void setLanguage(lang)}
+              >
+                {t(`lang.${lang}`)}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
       {networkMode === 'lab' && (
@@ -44,17 +76,27 @@ export default function Shell({ networkMode, children }: Props) {
           <b>{t('lab.title')}</b> {t('lab.text')}
         </div>
       )}
-      <div className="main-wrap">
-        {/* F00: only the screen that works is listed (no menu item for a feature that does not work). */}
-        <nav aria-label={t('nav.label')}>
-          <div className="sect">{t('nav.admin')}</div>
-          <a href="/" aria-current="page">
-            <span className="n" />
-            <span>{t('nav.health')}</span>
-          </a>
-        </nav>
-        <main>{children}</main>
-      </div>
+      {me ? (
+        <div className="main-wrap">
+          <nav aria-label={t('nav.label')}>
+            <div className="sect">{t('nav.admin')}</div>
+            {items.map((item) => (
+              <a
+                key={item.page}
+                href={item.href}
+                aria-current={item.page === page ? 'page' : undefined}
+                onClick={(e) => go(e, item.page)}
+              >
+                <span className="n" />
+                <span>{item.label}</span>
+              </a>
+            ))}
+          </nav>
+          <main>{children}</main>
+        </div>
+      ) : (
+        <main className="centre">{children}</main>
+      )}
       <footer>{footer.join(' · ')}</footer>
     </div>
   )

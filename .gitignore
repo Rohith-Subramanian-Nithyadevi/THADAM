@@ -1,4 +1,6 @@
 .env
+# SYNTHETIC demo logins written by scripts/seed-demo.ps1
+demo-accounts.txt
 __pycache__/
 *.pyc
 .pytest_cache/

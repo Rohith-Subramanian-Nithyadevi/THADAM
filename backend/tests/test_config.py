@@ -12,7 +12,7 @@ BASE = {
 
 
 def make(monkeypatch, **env):
-    for key in ("THADAM_APP_DB_PASSWORD", "REDIS_PASSWORD", "NETWORK_MODE"):
+    for key in ("THADAM_APP_DB_PASSWORD", "REDIS_PASSWORD", "NETWORK_MODE", "THADAM_APP_KEY"):
         monkeypatch.delenv(key, raising=False)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
@@ -44,3 +44,17 @@ def test_secrets_are_hidden_in_repr(monkeypatch):
     s = make(monkeypatch, **BASE)
     assert "x" * 24 not in repr(s)
     assert "y" * 24 not in repr(s)
+
+
+def test_app_key_is_optional_for_worker_but_checked_when_given(monkeypatch):
+    """Only the api gets THADAM_APP_KEY; worker and beat start without it."""
+    assert make(monkeypatch, **BASE).thadam_app_key is None
+    with pytest.raises(ValidationError):
+        make(monkeypatch, **BASE, THADAM_APP_KEY="short")
+
+
+def test_auth_refuses_to_work_without_the_app_key(monkeypatch):
+    from app import auth
+
+    with pytest.raises(RuntimeError, match="THADAM_APP_KEY"):
+        auth.encrypt_secret(make(monkeypatch, **BASE), "JBSWY3DPEHPK3PXP")

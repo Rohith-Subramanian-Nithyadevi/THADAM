@@ -68,6 +68,13 @@ def alembic_config(dbname: str) -> Config:
     return cfg
 
 
+def head() -> str:
+    """The newest migration id (what `alembic upgrade head` brings a database to)."""
+    from alembic.script import ScriptDirectory
+
+    return ScriptDirectory.from_config(alembic_config(REAL_DB)).get_current_head()
+
+
 def upgrade(dbname: str, revision: str = "head") -> None:
     command.upgrade(alembic_config(dbname), revision)
 

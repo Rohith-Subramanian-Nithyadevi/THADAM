@@ -32,8 +32,9 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - Phase 1 approved 12 Dec. Phase 2 started. First commit 7359c90 on master.
 - F00 DONE: compose (db, redis, api, worker, beat; `tests` profile), `scripts/start.ps1` / `stop.ps1` / `test.ps1` / `init-env.ps1`, `GET /api/v1/health` with reason codes, UI shell + System health screen (React, EN/Tamil, bundled Noto fonts) served at http://127.0.0.1:8080. UI 17 tests, backend 52 tests pass. Clean-clone run passed 12 Dec.
 - F01 DONE (not committed): migration 0001 (extensions, schemas app/cfg/gov/audit, app.app_user, audit.event hash chain with triggers, audit.verify_chain), roles thadam_owner/thadam_app/thadam_readonly, one-shot `migrate` service, tests on throwaway databases (`backend/tools/scratch_db.py`), benchmark `python -m tools.bench_audit`. Backend 87 tests pass. Audit throughput 1,286-1,431 events/s (MEASURED).
+- F02 DONE backend (not committed): migration 0002 (app.session, totp_last_step), `/api/v1/auth/*` and `/api/v1/users*`, password + TOTP for all roles, lockout 5/15 min, `X-Requested-With: thadam` on changes, `THADAM_APP_KEY` (api only), `scripts/seed-demo.ps1` -> git-ignored demo-accounts.txt. Backend 135 tests pass. Wireframe 01 approved 12 Dec; screens built (sign in, code, code setup without QR, Users, header sign-out, role-based menu, no router package). UI 42 tests pass.
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 
 ## Next step
-After the owner says "next": F02 login, TOTP, roles, sessions, user admin.
+Owner to review the F02 screens report; on "next": F03 scam lab.

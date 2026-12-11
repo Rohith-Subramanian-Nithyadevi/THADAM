@@ -3,9 +3,10 @@
 THADAM helps officers of the Tamil Nadu Police Cyber Crime Wing check suspicious websites named in complaints.
 It runs only on this computer. An officer checks every result before anything is done with it.
 
-**Status (12 Dec 2026):** two parts are built.
+**Status (12 Dec 2026):** three parts are built.
 - F00: the services start, and the **System health** screen shows whether each part is working, in English or Tamil.
 - F01: the database is set up on every start (tables, limited database accounts, and an **audit log** that cannot be changed or deleted by the application, where each entry is linked to the one before it so that edits can be found). It has no screen yet.
+- F02: officer accounts. Sign-in is a password **and** a 6-digit code from an authenticator app, for every role (Analyst, Reviewer, Admin, Auditor). Five wrong tries lock the account for 15 minutes. An Admin adds officers, changes roles, turns accounts off and on, unlocks them and resets code apps on the **Users** screen.
 
 Nothing else works yet, so nothing else is on the screen. See `FEATURES.md` for the full plan.
 
@@ -37,6 +38,31 @@ powershell -ExecutionPolicy Bypass -File .\scripts\stop.ps1
 ```
 
 Your data is kept. The next start brings it back.
+
+## Demo accounts (SYNTHETIC)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\seed-demo.ps1
+```
+
+This creates six made-up accounts (two Analysts, two Reviewers, one Admin, one Auditor) and writes their passwords and code-app links to `demo-accounts.txt`. That file stays on this computer: it is never put in git. Running the script again gives every demo account a new password and code, and logs them out.
+
+## Sign in
+
+1. Open http://127.0.0.1:8080. Type a user name and password from `demo-accounts.txt`, then press *Continue*.
+2. In an authenticator app on your phone, add the account by typing its TOTP secret (the screen does not show a QR code). Type the 6-digit code the app shows, then press *Sign in*.
+3. A new account (or one whose code app an Admin reset) sees *Set up your code app* instead: it shows the key to type into the app, then asks for the first code.
+
+After sign-in the header shows your name, your role and *Sign out*. The menu lists only the screens your role can use: *System health* for everyone, and *Users* for an Admin.
+After 30 minutes without activity (12 hours at most) the session ends. On the Users screen the next action returns to *Sign in* with "Your session has ended. Please sign in again."; reloading the page also shows *Sign in*. The System health screen asks nothing that needs an account, so it stays open until the page is reloaded or another screen is chosen.
+
+## The Users screen (Admin only)
+
+- *Account*: **Active**, **Locked until HH:MM** (after 5 wrong tries; *Unlock* ends it early) or **Turned off**.
+- *Change*: edit the name, change the role, turn the account off or on, or reset its code app. Changing the role, turning it off or resetting the code app signs that officer out at once; THADAM asks first.
+- You cannot turn off, or change the role of, your own account.
+- *Add a user*: name, user name and role. The one-time password appears once, in the green box: give it to the officer in person.
+- There is no delete. The audit log must always be able to name who did what.
 
 ## Run the tests
 

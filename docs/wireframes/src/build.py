@@ -278,8 +278,9 @@ def home(t):
 <div class="note">{t['note']}</div>"""
 
 
-for lang in ("en", "ta"):
-    t = T[lang]
-    (OUT / f"home-{lang}.html").write_text(shell(t, "home", "lab", home(t)), encoding="utf-8")
-    (OUT / f"health-{lang}.html").write_text(shell(t, "health", "offline", health(t)), encoding="utf-8")
-print("built", sorted(p.name for p in OUT.glob("*.html")))
+if __name__ == "__main__":  # build01.py imports the shared parts without building wireframe 00
+    for lang in ("en", "ta"):
+        t = T[lang]
+        (OUT / f"home-{lang}.html").write_text(shell(t, "home", "lab", home(t)), encoding="utf-8")
+        (OUT / f"health-{lang}.html").write_text(shell(t, "health", "offline", health(t)), encoding="utf-8")
+    print("built", sorted(p.name for p in OUT.glob("*.html")))

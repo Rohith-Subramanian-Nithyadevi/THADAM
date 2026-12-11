@@ -37,3 +37,54 @@ def app_conn(db):
 def owner_conn(db):
     with scratch_db.connect("thadam_owner", db) as c:
         yield c
+
+
+# ---------------------------------------------------------------- F02: API client on a scratch database
+@pytest.fixture()
+def settings(db):
+    from app.config import Settings
+
+    return Settings(postgres_db=db)
+
+
+@pytest.fixture()
+def clock(monkeypatch):
+    """Controls the time used for TOTP codes (sessions use the database clock)."""
+    import time
+
+    from app import auth
+
+    class Clock:
+        t = time.time()
+
+        def __call__(self) -> float:
+            return self.t
+
+        def advance(self, seconds: float) -> None:
+            self.t += seconds
+
+    c = Clock()
+    monkeypatch.setattr(auth, "clock", c)
+    return c
+
+
+@pytest.fixture()
+def make_app(settings):
+    """Build an app bound to the scratch database. Tests may add routes before making a client."""
+    from app.config import get_settings
+    from app.main import create_app
+
+    def build():
+        application = create_app(None)
+        application.dependency_overrides[get_settings] = lambda: settings
+        return application
+
+    return build
+
+
+@pytest.fixture()
+def client(make_app):
+    from fastapi.testclient import TestClient
+
+    with TestClient(make_app(), headers={"X-Requested-With": "thadam"}) as c:
+        yield c

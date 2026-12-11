@@ -19,7 +19,8 @@ REPO = Path(os.environ.get("THADAM_REPO", Path(__file__).resolve().parents[2]))
 COMPOSE = yaml.safe_load((REPO / "docker-compose.yml").read_text(encoding="utf-8"))
 SERVICES = COMPOSE["services"]
 
-SECRET_NAMES = ("POSTGRES_PASSWORD", "THADAM_OWNER_DB_PASSWORD", "THADAM_APP_DB_PASSWORD", "REDIS_PASSWORD")
+SECRET_NAMES = ("POSTGRES_PASSWORD", "THADAM_OWNER_DB_PASSWORD", "THADAM_APP_DB_PASSWORD", "REDIS_PASSWORD",
+                "THADAM_APP_KEY")
 
 
 def test_only_api_publishes_ports():
@@ -132,3 +133,9 @@ def test_migrate_runs_before_the_app_and_has_no_internet():
     assert SERVICES["migrate"]["networks"] == ["internal"]
     for name in ("api", "worker", "beat"):
         assert SERVICES[name]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+
+
+def test_only_api_and_tests_get_the_app_key():
+    """The key that encrypts TOTP secrets (F02) is given only where it is used."""
+    holders = {n for n in SERVICES if "THADAM_APP_KEY" in _env(n)}
+    assert holders == {"api", "tests"}

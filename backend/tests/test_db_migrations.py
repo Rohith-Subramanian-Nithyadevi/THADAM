@@ -19,8 +19,8 @@ def test_upgrade_head_on_empty_database(db):
         version = c.execute("SELECT version_num FROM public.alembic_version").fetchone()[0]
     assert set(SCHEMAS) <= schemas
     assert {"pgcrypto", "citext", "pg_trgm"} <= extensions
-    assert {"app.app_user", "audit.event"} <= tables
-    assert version == "0001"
+    assert {"app.app_user", "app.session", "audit.event"} <= tables
+    assert version == scratch_db.head() == "0002"
 
 
 def test_downgrade_and_upgrade_again_on_empty_chain(db):
@@ -107,4 +107,22 @@ def test_role_must_be_one_of_the_four(db, app_conn):
 def test_real_database_is_at_head():
     """The migrate service ran on the real database before the api started."""
     with scratch_db.connect("thadam_owner", "thadam") as c:
-        assert c.execute("SELECT version_num FROM public.alembic_version").fetchone()[0] == "0001"
+        assert c.execute("SELECT version_num FROM public.alembic_version").fetchone()[0] == scratch_db.head()
+
+
+def test_sessions_can_be_ended_but_not_deleted(db, app_conn):
+    uid = app_conn.execute("INSERT INTO app.app_user (username, display_name, role, password_hash) "
+                           "VALUES ('sess_user', 'SYNTHETIC', 'analyst', 'x') RETURNING id").fetchone()[0]
+    sid = app_conn.execute("INSERT INTO app.session (user_id, token_sha256, expires_at) "
+                           "VALUES (%s, %s, now() + interval '1 hour') RETURNING id", (uid, b"\x01" * 32)).fetchone()[0]
+    with pytest.raises(psycopg.errors.CheckViolation):  # an ended session must say why
+        app_conn.execute("UPDATE app.session SET revoked_at = now() WHERE id = %s", (sid,))
+    app_conn.execute("UPDATE app.session SET revoked_at = now(), revoke_reason = 'logout' WHERE id = %s", (sid,))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        app_conn.execute("DELETE FROM app.session WHERE id = %s", (sid,))
+
+
+def test_totp_cannot_be_on_without_a_secret(db, app_conn):
+    with pytest.raises(psycopg.errors.CheckViolation):
+        app_conn.execute("INSERT INTO app.app_user (username, display_name, role, password_hash, totp_enabled) "
+                         "VALUES ('no_secret', 'SYNTHETIC', 'analyst', 'x', true)")

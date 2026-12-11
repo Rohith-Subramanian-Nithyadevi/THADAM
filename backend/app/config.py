@@ -4,7 +4,7 @@ Secrets are SecretStr so they never appear in logs or error messages.
 """
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -27,6 +27,17 @@ class Settings(BaseSettings):
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_password: SecretStr = Field(min_length=MIN_SECRET_LENGTH)
+
+    # Key that encrypts each account's TOTP secret (F02). Given only to the api (and tests);
+    # worker and beat start without it. Auth code refuses to run if it is missing.
+    thadam_app_key: Annotated[SecretStr, Field(min_length=MIN_SECRET_LENGTH)] | None = None
+
+    # Login and sessions (F02). Times in minutes unless named otherwise.
+    session_idle_minutes: int = 30
+    session_absolute_hours: int = 12
+    login_pending_minutes: int = 5      # time allowed between a correct password and the TOTP code
+    max_failed_logins: int = 5          # wrong passwords and wrong TOTP codes both count
+    lockout_minutes: int = 15
 
     # Local language model runtime on the host (Ollama in development, llama-server for the demo).
     llm_base_url: str = "http://host.docker.internal:11434/v1"

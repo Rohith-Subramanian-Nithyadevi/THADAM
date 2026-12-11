@@ -1,5 +1,6 @@
 # Build context is the repository root. Keep secrets and local build output out of images.
 .env
+demo-accounts.txt
 .git
 **/node_modules
 frontend/dist

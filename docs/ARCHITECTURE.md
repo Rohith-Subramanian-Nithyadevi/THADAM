@@ -55,7 +55,7 @@ flowchart LR
 
 | Service | What it does | Image (pinned in P0) | Has internet | Has DB access | Holds secrets |
 |---|---|---|---|---|---|
-| `api` | REST API, login, permission checks, serves the built UI | python:3.12-slim + app | No | Yes (app role) | Session HMAC key, PII HMAC key |
+| `api` | REST API, login, permission checks, serves the built UI | python:3.12-slim + app | No | Yes (app role) | `THADAM_APP_KEY` (encrypts TOTP secrets, F02); PII HMAC key (F05) |
 | `worker` | Celery tasks: ingest, extraction, LLM calls, enrichment, scoring, classification, graph, documents (LibreOffice), OCR (Tesseract) | python:3.12-slim + LibreOffice + Tesseract | Yes (DNS/RDAP/WHOIS/feeds), switchable | Yes (app role) | PII HMAC key, feed keys |
 | `beat` | Celery beat: monitoring schedule, lease reaper, feed refresh | same as worker | No | No | No |
 | `migrate` | One-shot (F01): `alembic upgrade head` as the owner role, then exits; api, worker and beat start only after it succeeds | same image as api | No | Yes (owner role) | Owner DB password |
@@ -117,12 +117,12 @@ Every state change above also writes an `audit.event` row.
 
 ## 5. API list (REST, prefix `/api/v1`)
 
-Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. Every call is audited.
+Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every login attempt, every change, every refused permission check, and every read of officer data or files. Not audited: `GET /health` and `GET /auth/me` (they reveal nothing beyond what the caller already has). Every request that changes something must send the header `X-Requested-With: thadam` (DECISIONS D20).
 
 | Area | Method and path | Roles | Purpose |
 |---|---|---|---|
-| Auth | `POST /auth/login`, `POST /auth/totp`, `POST /auth/logout`, `GET /auth/me` | all | Login with password then TOTP |
-| Users | `GET/POST /users`, `PATCH /users/{id}`, `POST /users/{id}/reset-totp` | D | Manage local accounts |
+| Auth | `POST /auth/login`, `POST /auth/totp`, `POST /auth/logout`, `GET /auth/me` | all | Login with password then TOTP (built in F02). 401 not logged in / wrong / expired, 423 locked, 403 wrong role |
+| Users | `GET/POST /users`, `PATCH /users/{id}` (name, role, active, unlock), `POST /users/{id}/reset-totp` | D | Manage local accounts (built in F02; no DELETE: accounts are disabled) |
 | Health | `GET /health` | all | Service, queue, model, feed freshness |
 | Ingest | `POST /batches`, `GET /batches`, `GET /batches/{id}`, `GET /batches/{id}/rows`, `POST /batches/{id}/mapping`, `POST /batches/{id}/retry-quarantined` | A, R | Upload and track daily files |
 | Mapping | `GET/POST /mapping-profiles`, `GET /mapping-profiles/{id}` | D (write), A (read) | NCRP column profiles |

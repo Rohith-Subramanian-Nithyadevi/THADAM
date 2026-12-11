@@ -4,9 +4,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app import __version__
+from app import auth_api, users_api
 from app.config import Settings, get_settings
 from app.health import overall_status, run_all
 
@@ -22,15 +23,30 @@ SECURITY_HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
 }
 
+# Requests that change something must carry this header. A page on another site cannot add a custom
+# header without the browser first asking THADAM (CORS), and THADAM never says yes (DECISIONS D20).
+CHANGE_HEADER = ("X-Requested-With", "thadam")
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
 
 def create_app(static_dir: str | None) -> FastAPI:
     app = FastAPI(title="THADAM", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
+        if request.method not in SAFE_METHODS and request.url.path.startswith("/api/"):
+            origin = request.headers.get("origin")
+            same_origin = origin is None or origin == f"{request.url.scheme}://{request.headers.get('host')}"
+            if request.headers.get(CHANGE_HEADER[0]) != CHANGE_HEADER[1] or not same_origin:
+                response = JSONResponse({"detail": "request_not_allowed"}, status_code=403)
+                response.headers.update(SECURITY_HEADERS)
+                return response
         response = await call_next(request)
         response.headers.update(SECURITY_HEADERS)
         return response
+
+    app.include_router(auth_api.router)
+    app.include_router(users_api.router)
 
     @app.get("/api/v1/health")
     def health(response: Response, settings: Settings = Depends(get_settings)) -> dict:
