@@ -45,6 +45,14 @@ class Settings(BaseSettings):
 
     # Local language model runtime on the host (Ollama in development, llama-server for the demo).
     llm_base_url: str = "http://host.docker.internal:11434/v1"
+    # F07 role labelling. Owner decision 12 Dec: every complaint goes to the model on its own queue, one at a
+    # time. Qwen3 4B is the first of the two models compared (DECISIONS C22); the comparison picks the default.
+    llm_model: str = "qwen3:4b"
+    llm_timeout_seconds: float = 180.0   # one answer on this laptop's CPU [ESTIMATED 10-30 s; MEASURED in F07 report]
+    llm_disable_thinking: bool = True    # Qwen3 "thinking" adds minutes and is not needed for labelling
+    llm_max_tokens: int = 1024
+    llm_slice_revisions: int = 10        # complaints per task run, so files take turns
+    llm_lease_seconds: int = 1800        # renewed after every complaint
 
     blob_root: str = "/data/blobs"
     # Largest single stored file (F04). 256 MiB: room for a page archive (WACZ) with many resources

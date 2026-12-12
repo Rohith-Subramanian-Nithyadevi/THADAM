@@ -13,7 +13,7 @@ from app.health import REASON_CODES
 
 REPO = Path(os.environ.get("THADAM_REPO", Path(__file__).resolve().parents[2]))
 LOCALES = REPO / "frontend" / "src" / "locales"
-PLURAL = {"worker_ok"}  # sentences with a count use i18next plural keys (_one / _other)
+PLURAL = {"worker_ok", "aiq_waiting"}  # sentences with a count use i18next plural keys (_one / _other)
 
 
 @pytest.mark.parametrize("lang", ["en", "ta"])

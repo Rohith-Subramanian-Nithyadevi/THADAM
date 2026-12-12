@@ -669,10 +669,16 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
                 (RULES_VERSION, revs)).fetchone()[0]
             conn.execute("UPDATE app.work_item SET state = 'done', lease_owner = NULL, lease_until = NULL, "
                          "last_error = NULL, updated_at = now() WHERE id = %s", (item_id,))
+            # F07: the complaints go on to role labelling, on the model's own queue.
+            conn.execute("INSERT INTO app.work_item (stage, subject_type, subject_id) VALUES ('llm_label', 'batch', %s) "
+                         "ON CONFLICT (stage, subject_type, subject_id) DO NOTHING", (batch_id,))
             record_event(conn, action="extract.batch", entity_type="batch", entity_id=batch_id, payload={
                 "rules_version": RULES_VERSION, "revisions": len(revs), "sightings": sightings,
                 "revisions_sha256": hashlib.sha256(",".join(map(str, revs)).encode()).hexdigest()})
             conn.commit()
+            from app import roles
+
+            roles.dispatch(settings, batch_id)
             return "done"
         except BaseException as exc:
             conn.rollback()

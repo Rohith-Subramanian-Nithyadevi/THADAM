@@ -42,13 +42,22 @@ describe('System health screen', () => {
     const table = await showHealth()
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/health', expect.objectContaining({ cache: 'no-store' }))
     const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows).toHaveLength(6)
+    expect(rows).toHaveLength(7)
     expect(within(rows[0]).getByText('Database')).toBeTruthy()
     expect(within(rows[0]).getByText('Working')).toBeTruthy()
     expect(within(rows[0]).getByText('Records can be saved and read.')).toBeTruthy()
     expect(within(rows[2]).getByText('1 background worker answered.')).toBeTruthy()
     expect(within(rows[3]).getByText('Timed jobs last ran 12 seconds ago.')).toBeTruthy()
     expect(within(rows[4]).getByText('Not working')).toBeTruthy()
+  })
+
+  it('shows how many complaints wait for AI suggestions, in English and Tamil (F07)', async () => {
+    const table = await showHealth()
+    const row = within(table).getAllByRole('row')[6]
+    expect(within(row).getByText('Waiting for AI suggestions')).toBeTruthy()
+    expect(within(row).getByText(/^37 complaints are waiting for AI suggestions\./)).toBeTruthy()
+    await i18n.changeLanguage('ta')
+    expect(await within(row).findByText(/^37 புகார்கள் AI பரிந்துரைக்குக் காத்திருக்கின்றன\./)).toBeTruthy()
   })
 
   it('never shows version numbers or technical detail to the officer', async () => {

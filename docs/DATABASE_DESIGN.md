@@ -349,6 +349,12 @@ The app role has SELECT and INSERT only. A new rules version (a later feature) r
 
 **app.llm_call**: one call to the local model (the "trace").
 
+As built in F07 (migration 0006): one row per **attempt**. Changes from the table below: `response` is stored as `response_enc` (encrypted), because the answer quotes complaint text; `model_digest` is NULL when the runtime does not report one (llama-server), never guessed; `injection_suspected` is NULL (= not checked) until the detector in F26. Extra columns: `complaint_revision_id`, `runtime_url`, `prompt_version`, `tokens_in`, `tokens_out`, `error_code` (`schema_invalid`, `http_500`, `timeout`...). `attempts` is replaced by `attempt` (1 or 2). The app role has SELECT and INSERT only.
+
+**app.role_pass** (F07): `PRIMARY KEY (complaint_revision_id, prompt_version)`; `model_name`, `outcome` (`labelled`, `needs_human` = two unusable answers, `no_text`), `llm_call_id` (last attempt), counts `labelled`, `recovered`, `dropped` (labels or recoveries refused because the quoted evidence was not in the text or the rules did not confirm the value), `created_at`. Insert-only for the app role. It makes the slow model job restartable and is what System health counts ("waiting for AI suggestions").
+
+**app.sighting** in F07: `llm_call_id` added; the app role may UPDATE only `role`, `role_confidence` and `llm_call_id` (column grant). Model-recovered sightings have `extractor = 'llm'`, `rule = 'llm.recover'`, `rules_version` = the prompt version, and the span of the quoted evidence. `role_confidence` stays NULL: the model's own confidence is not used as a number.
+
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id | bigint PK | no | |

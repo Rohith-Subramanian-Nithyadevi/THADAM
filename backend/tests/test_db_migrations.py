@@ -20,7 +20,7 @@ def test_upgrade_head_on_empty_database(db):
     assert set(SCHEMAS) <= schemas
     assert {"pgcrypto", "citext", "pg_trgm"} <= extensions
     assert {"app.app_user", "app.session", "audit.event"} <= tables
-    assert version == scratch_db.head() == "0005"
+    assert version == scratch_db.head() == "0006"
 
 
 def test_downgrade_and_upgrade_again_on_empty_chain(db):

@@ -144,8 +144,21 @@ def test_only_api_and_tests_get_the_app_key():
 def test_the_worker_gets_only_the_text_key():
     """F06 (owner decision 12 Dec): the worker reads complaint text with a key that can do nothing else."""
     holders = {n for n in SERVICES if "THADAM_TEXT_KEY" in _env(n)}
-    assert holders == {"api", "worker", "tests"}
+    assert holders == {"api", "worker", "llm-worker", "tests"}
     assert "THADAM_APP_KEY" not in _env("worker") and "THADAM_TEXT_KEY" not in _env("beat")
+    assert "THADAM_APP_KEY" not in _env("llm-worker")
+
+
+def test_model_calls_run_on_their_own_queue_one_at_a_time():
+    """F07 (owner decision 12 Dec): slow model calls never hold up ingest or extraction."""
+    llm_cmd, main_cmd = SERVICES["llm-worker"]["command"], SERVICES["worker"]["command"]
+    assert llm_cmd[llm_cmd.index("-Q") + 1] == "llm" and "--concurrency=1" in llm_cmd
+    assert main_cmd[main_cmd.index("-Q") + 1] == "celery"
+    assert "host.docker.internal:host-gateway" in SERVICES["llm-worker"]["extra_hosts"]
+    assert "ui" not in _nets("llm-worker") and "lab" not in _nets("llm-worker")
+    from app.worker import celery_app
+
+    assert celery_app.conf.task_routes["thadam.label_batch"] == {"queue": "llm"}
 
 
 # ---------------------------------------------------------------- F03 scam lab

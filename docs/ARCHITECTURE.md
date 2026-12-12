@@ -57,6 +57,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | `api` | REST API, login, permission checks, serves the built UI | python:3.12-slim + app | No | Yes (app role) | `THADAM_APP_KEY` (encrypts TOTP secrets, F02; PII HMAC keys, F05) and `THADAM_TEXT_KEY` (F06). Refuses to start if `THADAM_TEXT_KEY` is not the key derived from `THADAM_APP_KEY` |
 | `worker` | Celery tasks: ingest, extraction, LLM calls, enrichment, scoring, classification, graph, documents (LibreOffice), OCR (Tesseract) | python:3.12-slim + LibreOffice + Tesseract | Yes (DNS/RDAP/WHOIS/feeds), switchable | Yes (app role) | `THADAM_TEXT_KEY` only (F06): decrypts and encrypts narrative text, cannot make PII HMACs or read TOTP secrets. Feed keys later |
+| `llm-worker` | F07: Celery worker for the `llm` queue only, **one task at a time**, so slow model answers never hold up ingest or extraction. Labels a slice of 10 complaints per task run, then re-queues so files take turns | same image as worker | Only to the host model runtime (`host.docker.internal:11434`) | Yes (app role) | `THADAM_TEXT_KEY` only |
 | `beat` | Celery beat: monitoring schedule, lease reaper, feed refresh | same as worker | No | No | No |
 | `migrate` | One-shot (F01): `alembic upgrade head` as the owner role, then exits; api, worker and beat start only after it succeeds | same image as api | No | Yes (owner role) | Owner DB password |
 | `db` | PostgreSQL 16 | postgres:16.x-bookworm | No | — | DB passwords |
@@ -128,7 +129,7 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 | Mapping | `GET /ncrp-fields` (F05); saving a mapping is `POST /batches/{id}/mapping` above | A, R | Field list, labelled PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Listing, editing or deleting saved profiles is **not built** |
 | Narrative | `GET /revisions/{id}/narrative` (F05) | A, R | Redacted complaint text, decrypted for the reader. Logged (`narrative.view`) before it is sent; `Cache-Control: no-store`; always with the "may still contain other people's personal data" warning |
 | Triage | `GET /records` (queue, filters, sort), `GET /records/{id}` | A, R, U | Work queue and case view |
-| Indicators | `GET /revisions/{id}/indicators` (F06) | A, R, U | What the tier-1 rules found in one complaint revision: type, normalised value, display form, source field, character span, extractor, role (`unknown` until F07), plus `extracted` and `rules_version`. No snippet text (complaint text is read only through the audited narrative endpoint). 404 unknown revision |
+| Indicators | `GET /revisions/{id}/indicators` (F06) | A, R, U | What the tier-1 rules found in one complaint revision: type, normalised value, display form, source field, character span, extractor, role (`unknown`, or a model proposal) and `role_source` (`model` / `none`, F07), plus `extracted`, `rules_version` and `role_pass` (whether the model has read the revision: `labelled`, `needs_human` or `no_text`, which model, when; F07). No snippet text (complaint text is read only through the audited narrative endpoint). 404 unknown revision |
 | Indicators | `GET /indicators/{id}`, `GET /indicators?q=` | A, R, U | Indicator detail, search. **Not built yet** (F08 / F15) |
 | Capture | `POST /websites/{id}/captures`, `GET /captures/{id}` | A, R | Request re-capture, view result |
 | Files | `GET /api/v1/blobs/{sha256}` (F04) | A, R, U | Logged, re-hashed read of a stored file. Sent as a download with `Content-Security-Policy: sandbox`; only PNG/JPEG/GIF/WebP shown inline; HTML sent as `application/octet-stream` |
@@ -160,7 +161,7 @@ Global switch `NETWORK_MODE = offline | lab | online`. In `offline` and `lab`, n
 | Trusted timestamp (RFC 3161) | Only the SHA-256 of the audit chain head | Configured timestamp authority | Queued, sent when online | `TSA_ONLINE` | off |
 | Model download | Model name | Model registry (one time, during setup) | Pre-downloaded in offline bundle | setup only | — |
 | Indicator extraction (F06) | Nothing. Rules and `phonenumbers` run in the worker; the IANA TLD list is a file in the repo (`backend/app/data/iana_tlds.txt`, version 2026121200, downloaded once on 12 Dec with the owner's permission) and is never refreshed online | — | Works | — | — |
-| LLM inference | Nothing leaves; runs on host | — | Works | — | — |
+| LLM inference (F07) | Nothing leaves the machine. The `llm-worker` container sends the redacted complaint text and the found indicators to the runtime on the host at `host.docker.internal:11434`. Ollama binds 127.0.0.1 by default; `OLLAMA_NO_CLOUD=1` turns off its cloud models and web search. Whether Ollama itself sends usage data is **not stated in its docs and not verified** | — | The work waits (`runtime_unavailable`); nothing is stored; rule results stay usable | stop the runtime or `llm-worker` | on when the runtime runs |
 | Telemetry | Nothing. Docker, Ollama, Vite and Python telemetry disabled where an option exists | — | — | — | off |
 
 During development only the scam lab is visited. No live suspect site is visited without the owner's explicit approval.
@@ -195,7 +196,10 @@ Licences checked on PyPI / npm / GitHub on 11 Dec 2026. Feed terms come from the
 | LibreOffice (headless) | DOCX → PDF | Program | MPL-2.0 | No | Yes | Docker (worker) |
 | NetworkX 3.7 | Campaign clustering | Library | BSD-3-Clause | No | Yes | Docker |
 | LangGraph 1.3.x | Investigator agent (F28) | Library | MIT | No | Yes | Docker |
-| Ollama | Dev LLM runtime | Program | MIT | No | Yes | **Native Windows** |
+| Ollama | Dev LLM runtime. Installed by the owner (F07); models in `E:\Ollama\models` via `OLLAMA_MODELS` | Program | MIT | No | Yes | **Native Windows** |
+| Qwen3 4B (`qwen3:4b`, Q4_K_M, 2.5 GB) | F07 role labelling, model 1 of 2 compared | Model weights | Apache-2.0 (Ollama library page) | No | Yes | Native (Ollama) |
+| Qwen3.5 4B (`qwen3.5:4b`, 3.3-4.0 GB) | F07 role labelling, model 2 of 2 compared | Model weights | Apache-2.0 (Hugging Face model card; the Ollama page states none) | No | Yes | Native (Ollama) |
+| ~~Gemma 4 E2B~~ | Not used (F07): licence text is Apache-2.0, but Google lists separate terms-of-use and prohibited-use pages without saying whether they apply; owner decision 12 Dec | — | doubt | — | — | — |
 | llama.cpp `llama-server` | Demo LLM runtime with CUDA (RTX 3050) | Program | MIT | No | Yes | **Native Windows** |
 | OpenPhish Community feed | Phishing URL list | Feed | Free community feed; we found no licence text for it; academic programme requires attribution → **confirm before use** | No | Mirror only | Docker |
 | abuse.ch URLhaus / ThreatFox | Malware/phishing URLs, IOCs | Feed/API | Free with account Auth-Key under fair-use, non-commercial terms; commercial use may need a Spamhaus subscription → **police use to be confirmed** | Yes (free Auth-Key) | Mirror only | Docker |

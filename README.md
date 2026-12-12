@@ -157,6 +157,34 @@ written by the team, not real complaints), and on 2,000 complaints from the lab 
 docker compose --profile test run --rm --no-deps tests python -m tools.eval_extract --lab 2000
 ```
 
+## AI suggestions for who an indicator belongs to (F07, no screen yet)
+
+THADAM can ask a local AI model, running on this computer only, which found indicators belong to the scammer,
+which are where money went, and which are the victim's own. It can also point out identifiers the rules missed,
+such as a number written in words. These are **suggestions for a person to check**. They never decide a case, and
+the model never computes a score. An answer counts only if the model quotes words that are really in the complaint.
+A missed identifier counts only if THADAM's own rules find it in those words. The complainant's own name, mobile
+and e-mail were replaced at upload, so the model never sees them.
+
+The model runs outside Docker (Ollama). To set it up once:
+
+1. In Windows Settings, search "environment variables", choose **Edit environment variables for your account**, and
+   add `OLLAMA_MODELS` = `E:\Ollama\models` and `OLLAMA_NO_CLOUD` = `1`.
+2. Install Ollama from https://ollama.com/download/windows (no administrator rights needed).
+3. Download the model: `ollama pull qwen3:4b` (about 2.5 GB).
+
+The `llm-worker` service then works through the complaints one at a time. On this laptop's CPU that is slow, so
+**System health** shows how many are still waiting. Rule results can be used meanwhile. If the model is not
+running, nothing is lost: the work waits.
+
+To measure a model on the frozen SYNTHETIC role set (120 complaints written by the team, not real ones):
+
+```powershell
+docker compose stop llm-worker
+docker compose run --rm --no-deps -v ./backend/tools:/srv/tools:ro llm-worker python -m tools.eval_roles --model qwen3:4b
+docker compose start llm-worker
+```
+
 ## The System health screen
 
 | Word | Meaning |

@@ -77,11 +77,12 @@ def settings(db, tmp_path):
 @pytest.fixture(autouse=True)
 def dispatched(monkeypatch):
     """Records worker tasks instead of sending them: a real worker must never see a scratch database."""
-    from app import extract
+    from app import extract, roles
 
     calls = []
     monkeypatch.setattr(intake, "dispatch", lambda settings, batch_id: calls.append(batch_id))
     monkeypatch.setattr(extract, "dispatch", lambda settings, batch_id: None)  # F06 stage, tested in test_extract
+    monkeypatch.setattr(roles, "dispatch", lambda settings, batch_id: None)  # F07 stage, tested in test_roles
     return calls
 
 

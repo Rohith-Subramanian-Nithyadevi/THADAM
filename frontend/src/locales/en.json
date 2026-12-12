@@ -56,6 +56,7 @@
       "worker": "Background worker",
       "scheduler": "Scheduler",
       "language_model": "Local AI model",
+      "ai_queue": "Waiting for AI suggestions",
       "file_storage": "Evidence file storage",
       "other": "Other part"
     },
@@ -79,6 +80,10 @@
       "llm_stale": "The last check is {{seconds}} seconds old, so the current state is not known.",
       "llm_never": "Not checked yet. Wait one minute, then press Check again.",
       "llm_unreadable": "Could not read the last check.",
+      "aiq_ok": "No complaint is waiting for AI suggestions.",
+      "aiq_waiting_one": "{{count}} complaint is waiting for AI suggestions. Its rule results can be used meanwhile.",
+      "aiq_waiting_other": "{{count}} complaints are waiting for AI suggestions. Their rule results can be used meanwhile.",
+      "aiq_unreadable": "Could not count the complaints waiting for AI suggestions.",
       "storage_ok": "Evidence files can be saved.",
       "storage_missing": "The evidence folder is missing. Evidence cannot be saved.",
       "storage_readonly": "The evidence folder cannot be written to. Evidence cannot be saved.",

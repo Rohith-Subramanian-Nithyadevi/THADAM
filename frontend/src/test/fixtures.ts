@@ -21,6 +21,7 @@ export const HEALTHY: HealthBody = {
     part('worker', 'ok', 'worker_ok', { count: 1 }, '1 worker(s) answered'),
     part('scheduler', 'ok', 'scheduler_ok', { seconds: 12 }, 'Last heartbeat 12 s ago'),
     part('language_model', 'down', 'llm_down', {}, 'No model runtime answered at http://host.docker.internal:11434/v1', false),
+    part('ai_queue', 'ok', 'aiq_waiting', { count: 37 }, '37 complaint(s) waiting for the model', false),
     part('file_storage', 'ok', 'storage_ok', {}, 'Writable; 953.6 GB free'),
   ],
 }

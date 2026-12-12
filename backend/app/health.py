@@ -31,6 +31,7 @@ REASON_CODES = (
     "worker_ok", "worker_no_answer", "worker_ping_failed",
     "scheduler_ok", "scheduler_stale", "scheduler_never", "scheduler_unreadable",
     "llm_ok", "llm_down", "llm_no_models", "llm_stale", "llm_never", "llm_unreadable",
+    "aiq_ok", "aiq_waiting", "aiq_unreadable",
     "storage_ok", "storage_missing", "storage_readonly",
 )
 
@@ -156,6 +157,22 @@ def check_language_model(settings: Settings, queue: Component | None = None) -> 
     return make(report["status"], code, f"{report['detail']} (checked {age} s ago)")
 
 
+def check_ai_queue(settings: Settings) -> Component:
+    """F07: how many complaints the rules have read but the model has not yet (owner decision 12 Dec)."""
+    from app import roles
+    from app.db import connect
+
+    make = _part("ai_queue", "Waiting for AI suggestions", False)
+    try:
+        with connect(settings, "thadam-health") as conn:
+            n = roles.waiting(conn)
+    except Exception as exc:
+        return make("unknown", "aiq_unreadable", f"Cannot count: {_reason(exc)}")
+    if n:
+        return make("ok", "aiq_waiting", f"{n} complaint(s) waiting for the model", count=n)
+    return make("ok", "aiq_ok", "No complaint is waiting for the model")
+
+
 def check_storage(settings: Settings) -> Component:
     make = _part("file_storage", "Evidence file storage", True)
     root = settings.blob_root
@@ -180,5 +197,6 @@ def run_all(settings: Settings) -> list[Component]:
         check_worker(settings, queue),
         check_scheduler(settings, queue),
         check_language_model(settings, queue),
+        check_ai_queue(settings),
         check_storage(settings),
     ]

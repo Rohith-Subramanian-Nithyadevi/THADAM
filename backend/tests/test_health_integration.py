@@ -125,7 +125,7 @@ def test_health_endpoint_reports_every_component():
     resp = client.get("/api/v1/health")
     body = resp.json()
     names = [c["name"] for c in body["components"]]
-    assert names == ["database", "job_queue", "worker", "scheduler", "language_model", "file_storage"]
+    assert names == ["database", "job_queue", "worker", "scheduler", "language_model", "ai_queue", "file_storage"]
     assert body["network_mode"] in ("offline", "lab", "online")
     for c in body["components"]:
         assert c["status"] in ("ok", "down", "unknown")

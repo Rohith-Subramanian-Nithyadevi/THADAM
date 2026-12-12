@@ -22,6 +22,8 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
     broker_connection_retry_on_startup=True,
     timezone="UTC",
+    # F07: model calls go to their own queue, served by the llm-worker one at a time (owner decision 12 Dec).
+    task_routes={"thadam.label_batch": {"queue": "llm"}},
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
         "reap-leases": {"task": "thadam.reap", "schedule": 60.0},
@@ -72,9 +74,19 @@ def extract_batch(batch_id: int, db_name: str) -> str:
     return extract.process_batch(settings, int(batch_id), f"worker@{__import__('socket').gethostname()}")
 
 
+@celery_app.task(name="thadam.label_batch")
+def label_batch(batch_id: int, db_name: str) -> str:
+    """F07: ask the local model for roles, a slice of complaints at a time. Safe to run twice."""
+    from app import roles
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return roles.process_batch(settings, int(batch_id), f"llm@{__import__('socket').gethostname()}")
+
+
 @celery_app.task(name="thadam.reap")
 def reap() -> list[int]:
-    """F05/F06: re-queue ingest and extraction work whose worker died (lease expired); give up after max attempts."""
+    """F05-F07: re-queue ingest, extraction and labelling work whose lease expired; give up after max attempts."""
     from app import intake
 
     return intake.reap(settings)

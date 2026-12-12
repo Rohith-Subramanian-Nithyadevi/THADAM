@@ -373,30 +373,33 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
 
 
 def reap(settings: Settings) -> list[int]:
-    """Re-queue ingest and extraction work whose lease ran out (or that was never picked up); give up after
-    max_attempts. A dead ingest fails the batch; a dead extraction does not (its complaints are saved)."""
-    from app import extract
+    """Re-queue ingest, extraction and role-labelling work whose lease ran out (or that was never picked up);
+    give up after max_attempts. A dead ingest fails the batch; a dead extraction or labelling does not (its
+    complaints are saved)."""
+    from app import extract, roles
+
+    stages = ("ingest", "extract", "llm_label")
 
     with connect(settings, "thadam-reaper") as conn:
         dead = conn.execute(
             "UPDATE app.work_item SET state = 'dead', lease_owner = NULL, updated_at = now(), "
             "last_error = left('Stopped after ' || attempts || ' attempts: ' || coalesce(last_error, 'no error text'), 300) "
-            "WHERE stage IN ('ingest', 'extract') AND state = 'leased' AND lease_until < now() "
-            "AND attempts >= max_attempts RETURNING stage, subject_id").fetchall()
+            "WHERE stage = ANY(%s) AND state = 'leased' AND lease_until < now() "
+            "AND attempts >= max_attempts RETURNING stage, subject_id", (list(stages),)).fetchall()
         for stage, batch_id in dead:
             if stage == "ingest":
                 conn.execute("UPDATE app.batch SET state = 'failed', completed_at = now() WHERE id = %s", (batch_id,))
                 record_event(conn, action="batch.failed", entity_type="batch", entity_id=batch_id,
                              payload={"reason": "max_attempts"})
             else:
-                record_event(conn, action="extract.failed", entity_type="batch", entity_id=batch_id,
-                             payload={"reason": "max_attempts"})
+                record_event(conn, action="extract.failed" if stage == "extract" else "roles.failed",
+                             entity_type="batch", entity_id=batch_id, payload={"reason": "max_attempts"})
         again = conn.execute(
             "UPDATE app.work_item SET state = 'queued', lease_owner = NULL, lease_until = NULL, updated_at = now() "
-            "WHERE stage IN ('ingest', 'extract') AND ((state = 'leased' AND lease_until < now()) "
+            "WHERE stage = ANY(%s) AND ((state = 'leased' AND lease_until < now()) "
             "OR (state = 'queued' AND updated_at < now() - make_interval(secs => %s))) RETURNING stage, subject_id",
-            (settings.requeue_after_seconds,)).fetchall()
+            (list(stages), settings.requeue_after_seconds)).fetchall()
         conn.commit()
     for stage, batch_id in again:
-        (dispatch if stage == "ingest" else extract.dispatch)(settings, batch_id)
+        {"ingest": dispatch, "extract": extract.dispatch, "llm_label": roles.dispatch}[stage](settings, batch_id)
     return [batch_id for _, batch_id in again]

@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from app import extract, intake, pii
+from app import extract, intake, pii, roles
 from tests.authhelp import API, events, login, make_user
 from tests.test_intake import BASE, csv_bytes, numbered, q, row, upload
 from tools import eval_extract, scratch_db
@@ -342,6 +342,7 @@ def jobs(monkeypatch):
     calls = {"ingest": [], "extract": []}
     monkeypatch.setattr(intake, "dispatch", lambda s, b: calls["ingest"].append(b))
     monkeypatch.setattr(extract, "dispatch", lambda s, b: calls["extract"].append(b))
+    monkeypatch.setattr(roles, "dispatch", lambda s, b: None)
     return calls
 
 
@@ -487,7 +488,8 @@ def test_officers_read_a_complaints_indicators_without_complaint_text(client, an
     got = {(i["type"], i["value"], i["source_field"]) for i in body["indicators"]}
     assert ("upi_vpa", "quickprofit.desk@labupi", "suspect_upi_id") in got
     assert ("upi_vpa", "quickprofit.desk@labupi", "narrative") in got
-    assert all(set(i) == {"indicator_id", "type", "value", "display", "source_field", "span", "extractor", "role"}
+    assert all(set(i) == {"indicator_id", "type", "value", "display", "source_field", "span", "extractor", "role",
+                          "role_source"}
                for i in body["indicators"])
     assert "snippet" not in r.text and "Kavitha" not in r.text
     assert client.get(f"{API}/revisions/999999/indicators").status_code == 404

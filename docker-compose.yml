@@ -87,10 +87,30 @@ services:
       <<: *backend-env
       # F06: the worker reads complaint text to find indicators. It gets the text-only key, never the app key.
       THADAM_TEXT_KEY: ${THADAM_TEXT_KEY:?run scripts/init-env.ps1}
-    command: ["celery", "-A", "app.worker", "worker", "--loglevel=INFO", "--concurrency=2", "--hostname=worker@%h"]
+    command: ["celery", "-A", "app.worker", "worker", "-Q", "celery", "--loglevel=INFO", "--concurrency=2",
+              "--hostname=worker@%h"]
     volumes:
       - blobs:/data/blobs
     # "egress" lets the worker reach the host model runtime (and, from later features, switchable lookups).
+    networks: [internal, egress]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # F07: calls to the local model, on their own queue and one at a time, so slow answers never hold up
+  # ingest or extraction (owner decision 12 Dec). Same image and the same text-only key as the worker.
+  llm-worker:
+    build: { context: ., dockerfile: backend/Dockerfile, target: runtime }
+    image: thadam-backend:0.1.0
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      THADAM_TEXT_KEY: ${THADAM_TEXT_KEY:?run scripts/init-env.ps1}
+    command: ["celery", "-A", "app.worker", "worker", "-Q", "llm", "--loglevel=INFO", "--concurrency=1",
+              "--hostname=llm@%h"]
+    # "egress" only to reach the model runtime on the host (host.docker.internal); nothing else is called.
     networks: [internal, egress]
     extra_hosts:
       - "host.docker.internal:host-gateway"
