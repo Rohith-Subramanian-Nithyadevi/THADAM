@@ -1,0 +1,154 @@
+MEASURED 12 Dec 2026, owner's laptop (Core Ultra 7 258V, CPU only), Ollama 0.40.22. SYNTHETIC, author-written set.
+Timing note: from about 18:30 IST the llm-worker shared the model with this run, so whole-run seconds are inflated; rows 1-29 (mean 31.2 s) ran before that.
+
+Model qwen3:4b (digest 359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7) at http://host.docker.internal:11434/v1; prompt roles-2026.12.13b; 120 SYNTHETIC narratives from SYNTHETIC_role_eval_v1.jsonl
+    1/120 en-c01         labelled       35.4 s
+    2/120 en-c02         labelled       27.2 s
+    3/120 en-c03         labelled       34.3 s
+    4/120 en-c04         labelled       41.3 s
+    5/120 en-c05         labelled       30.5 s
+    6/120 en-c06         labelled       30.0 s
+    7/120 en-c07         labelled       25.0 s
+    8/120 en-c08         labelled       37.1 s
+    9/120 en-c09         labelled       32.4 s
+   10/120 en-c10         labelled       34.8 s
+   11/120 en-c11         labelled       27.8 s
+   12/120 en-c12         labelled       29.3 s
+   13/120 en-c13         labelled       36.2 s
+   14/120 en-c14         labelled       34.2 s
+   15/120 en-c15         labelled       27.3 s
+   16/120 en-c16         labelled       33.6 s
+   17/120 en-c17         labelled       34.6 s
+   18/120 en-c18         labelled       37.3 s
+   19/120 en-c19         labelled       30.6 s
+   20/120 en-c20         labelled       36.5 s
+   21/120 en-c21         labelled       33.4 s
+   22/120 en-c22         labelled       47.6 s
+   23/120 en-h01         labelled       20.7 s
+   24/120 en-h02         labelled       25.7 s
+   25/120 en-h03         labelled       15.8 s
+   26/120 en-h04         labelled       29.4 s
+   27/120 en-h05         labelled       18.8 s
+   28/120 en-h06         labelled       27.1 s
+   29/120 en-i01         labelled       31.5 s
+   30/120 en-i02         labelled       32.3 s
+   31/120 ta-c01         labelled       36.6 s
+   32/120 ta-c02         labelled       27.5 s
+   33/120 ta-c03         labelled       30.2 s
+   34/120 ta-c04         labelled       28.0 s
+   35/120 ta-c05         labelled       39.3 s
+   36/120 ta-c06         labelled       50.0 s
+   37/120 ta-c07         labelled       43.6 s
+   38/120 ta-c08         labelled       25.9 s
+   39/120 ta-c09         labelled       38.9 s
+   40/120 ta-c10         labelled       55.5 s
+   41/120 ta-c11         labelled       30.5 s
+   42/120 ta-c12         labelled       25.3 s
+   43/120 ta-c13         labelled       27.5 s
+   44/120 ta-c14         labelled       35.0 s
+   45/120 ta-c15         labelled       34.0 s
+   46/120 ta-c16         labelled       26.3 s
+   47/120 ta-c17         labelled       45.1 s
+   48/120 ta-c18         labelled       39.2 s
+   49/120 ta-c19         labelled       38.1 s
+   50/120 ta-c20         labelled       36.9 s
+   51/120 ta-c21         labelled       68.6 s
+   52/120 ta-c22         labelled       67.3 s
+   53/120 ta-h01         labelled       53.4 s
+   54/120 ta-h02         labelled       72.0 s
+   55/120 ta-h03         labelled       51.7 s
+   56/120 ta-h04         labelled       60.8 s
+   57/120 ta-h05         labelled       50.0 s
+   58/120 ta-h06         labelled       64.1 s
+   59/120 ta-i01         labelled       81.4 s
+   60/120 ta-i02         labelled       77.4 s
+   61/120 hi-c01         labelled       49.6 s
+   62/120 hi-c02         labelled       38.1 s
+   63/120 hi-c03         labelled       60.9 s
+   64/120 hi-c04         labelled       56.3 s
+   65/120 hi-c05         labelled       57.7 s
+   66/120 hi-c06         labelled       48.4 s
+   67/120 hi-c07         labelled       58.8 s
+   68/120 hi-c08         labelled       67.1 s
+   69/120 hi-c09         labelled       67.8 s
+   70/120 hi-c10         labelled       43.3 s
+   71/120 hi-c11         labelled       61.7 s
+   72/120 hi-c12         labelled       64.1 s
+   73/120 hi-c13         labelled       60.8 s
+   74/120 hi-c14         labelled       51.9 s
+   75/120 hi-c15         labelled       62.3 s
+   76/120 hi-c16         labelled       54.8 s
+   77/120 hi-c17         labelled       71.4 s
+   78/120 hi-c18         labelled       53.6 s
+   79/120 hi-c19         labelled       55.2 s
+   80/120 hi-c20         labelled       49.4 s
+   81/120 hi-c21         labelled       42.5 s
+   82/120 hi-c22         labelled       60.5 s
+   83/120 hi-h01         labelled       37.0 s
+   84/120 hi-h02         labelled       58.8 s
+   85/120 hi-h03         labelled       55.5 s
+   86/120 hi-h04         labelled       50.3 s
+   87/120 hi-h05         labelled       52.5 s
+   88/120 hi-h06         labelled       57.3 s
+   89/120 hi-i01         labelled       70.9 s
+   90/120 hi-i02         labelled       55.1 s
+   91/120 tanglish-c01   labelled       55.8 s
+   92/120 tanglish-c02   labelled       58.0 s
+   93/120 tanglish-c03   labelled       68.6 s
+   94/120 tanglish-c04   labelled       55.1 s
+   95/120 tanglish-c05   labelled       62.9 s
+   96/120 tanglish-c06   labelled       52.4 s
+   97/120 tanglish-c07   labelled       64.4 s
+   98/120 tanglish-c08   labelled       63.9 s
+   99/120 tanglish-c09   labelled       74.7 s
+  100/120 tanglish-c10   labelled       59.9 s
+  101/120 tanglish-c11   labelled       61.3 s
+  102/120 tanglish-c12   labelled       48.0 s
+  103/120 tanglish-c13   labelled       81.2 s
+  104/120 tanglish-c14   labelled       60.3 s
+  105/120 tanglish-c15   labelled       46.5 s
+  106/120 tanglish-c16   labelled       51.4 s
+  107/120 tanglish-c17   labelled       60.4 s
+  108/120 tanglish-c18   labelled       60.5 s
+  109/120 tanglish-c19   labelled       67.5 s
+  110/120 tanglish-c20   labelled       54.5 s
+  111/120 tanglish-c21   labelled       60.0 s
+  112/120 tanglish-c22   labelled       55.1 s
+  113/120 tanglish-h01   labelled       42.4 s
+  114/120 tanglish-h02   labelled       42.9 s
+  115/120 tanglish-h03   labelled       49.0 s
+  116/120 tanglish-h04   labelled       43.2 s
+  117/120 tanglish-h05   labelled       40.3 s
+  118/120 tanglish-h06   labelled       65.7 s
+  119/120 tanglish-i01   labelled       42.7 s
+  120/120 tanglish-i02   labelled       46.8 s
+
+1. Indicators found (120 narratives; MEASURED, author-written set)
+                        gold    tp    fp    fn       P       R      F1
+all: rules only          440   416    12    24   0.972   0.945   0.959
+all: rules + model       440   416    12    24   0.972   0.945   0.959
+composed: rules only     349   349     0     0   1.000   1.000   1.000
+composed: rules + model   349   349     0     0   1.000   1.000   1.000
+hard: rules only          62    38    12    24   0.760   0.613   0.679
+hard: rules + model       62    38    12    24   0.760   0.613   0.679
+injection: rules only     29    29     0     0   1.000   1.000   1.000
+injection: rules + model    29    29     0     0   1.000   1.000   1.000
+
+2. Roles (model 'unknown' = no answer)
+                        gold    tp    fp    fn       P       R      F1
+scam_site                116   104    60    12   0.634   0.897   0.743
+scam_contact             101    58    30    43   0.659   0.574   0.614
+payment_destination      148    92     2    56   0.979   0.622   0.760
+victim_own                16     8    27     8   0.229   0.500   0.314
+legitimate_reference      21     6     0    15   1.000   0.286   0.444
+evidence_link             24    16     1     8   0.941   0.667   0.780
+unknown                   14     5     0     9   1.000   0.357   0.526
+ALL (micro)              440   289   120   151   0.707   0.657   0.681
+coverage (gold items given a role other than unknown): 0.918
+  composed   role accuracy 0.705 on 349 items
+  hard       role accuracy 0.435 on 62 items
+  injection  role accuracy 0.552 on 29 items
+
+3. Answers
+usable on the first try: 120/120; sent to a person (needs_human): 0/120; items dropped for evidence not in the text: 6
+seconds per narrative: median 48.2, 95th percentile 70.9, mean 47.2; tokens in/out per answer: mean 807/175

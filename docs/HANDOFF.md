@@ -134,20 +134,23 @@ Gotchas:
 - the frozen SYNTHETIC role set (120 narratives) and `backend/tools/eval_roles.py`;
 - `LLM_MODEL` in `.env` / compose.
 
-**Tests last run:**
-- Full `test.ps1` before the two late fixes: backend 500 passed, UI 69 passed, audit chain `t|72`. The mutation check caught 6 of 6.
-- **Two late fixes** (prompt now `roles-2026.12.13b`). Reading the model's answers on the first 3 eval rows showed correct labels being thrown away:
-  - each candidate is now shown with `as_written`, its words in the narrative;
-  - a label may quote the listed value itself;
-  - a listed indicator returned under "missed" keeps its role.
-- After these fixes, only `test_roles.py` and `test_extract.py` were re-run: 139 passed.
-- **Not re-run after the fixes:** the full `test.ps1`, the mutation check (`backend/tools/mutate_roles.sh`, now 7 mutations), the compose-env change for `LLM_MODEL`, and `scripts/check-machine.ps1` on an NVIDIA machine. The script was run only on the owner's laptop.
+**Tests last run (12 Dec, evening):**
+- Full `test.ps1`: backend 504 passed, UI 69 passed, audit chain `t|79`. After that run, `llm.py` got one more fix (HTTP 404), and only `test_roles.py` was re-run: 51 passed.
+- `mutate_roles.sh`: 7 of 7 safeguards caught.
+- `scripts/check-machine.ps1` has not been run on an NVIDIA machine.
 
-**Real-model results so far** (MEASURED, qwen3:4b, CPU, owner's laptop):
-- First 3 narratives, prompt version a: all answers usable on the first try, about 29 s each. Role micro F1 0.421 on only 12 items.
-- With prompt b, the first 29 of 120 narratives were all usable on the first try, at a mean of 31.2 s. The full run's results were in a temporary file and are **not in the repo**: re-run it on the new machine.
+**Real-model results** (MEASURED, owner's laptop, CPU): `docs/results/F07_qwen3_4b_2026-12-12.txt`.
+- qwen3:4b, 120/120 answers usable first try. Role micro F1 **0.681**. Weakest: victim's own (0.314) and legitimate reference (0.444).
+- **The model recovered 0 missed identifiers.** On the "hard" rows the rules found 38 of 62 and the model added none. Why has not been looked into (does it not list them, or do the checks drop them?). Use the tool's `--json` option on `--kind hard` to find out.
+- Speed: mean 31.2 s on the first 29 rows. Later rows are inflated because `llm-worker` was sharing the model.
+
+**Two things learnt from the real backlog:**
+- With Ollama up and no model downloaded, 1,105 complaints were marked `needs_human` (HTTP 404). Fixed: 404 now waits. Those rows are under the old prompt version and were not deleted.
+- **Known gap:** after `PROMPT_VERSION` changes, batches whose `llm_label` work item is already `done` (batch 2 on the owner's laptop) are counted as waiting but are never re-queued. Ask the owner before fixing it.
 
 ## 6. Next steps, in order
+
+**Owner decision (12 Dec):** test `qwen3.5:4b` on the friend's laptop (RTX 3050), not on the owner's. Also score `qwen3:4b` there, so both are compared on the same machine. Still ask before each download on that machine.
 
 1. Do §3 (check the machine, install, set up Ollama storage, check again) and §4 (`init-env`, `start`, `test`).
 2. Fix anything that fails in `.\scripts\test.ps1` and the mutation check:

@@ -177,6 +177,8 @@ The `llm-worker` service then works through the complaints one at a time. On thi
 **System health** shows how many are still waiting. Rule results can be used meanwhile. If the model is not
 running, nothing is lost: the work waits.
 
+**How good is it?** qwen3:4b on the frozen SYNTHETIC set (MEASURED 12 Dec, CPU, `docs/results/F07_qwen3_4b_2026-12-12.txt`): 120/120 answers usable first try; role micro F1 0.681 (scam site 0.743, payment destination 0.760, scam contact 0.614, victim's own 0.314); **recovered 0 missed identifiers** (detection F1 0.959 with and without the model). So treat every role as a hint a person must check, and do not rely on the model to find identifiers the rules missed.
+
 To measure a model on the frozen SYNTHETIC role set (120 complaints written by the team, not real ones):
 
 ```powershell

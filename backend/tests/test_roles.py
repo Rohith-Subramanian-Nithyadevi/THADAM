@@ -201,6 +201,14 @@ def test_a_runtime_that_is_not_there_is_reported_as_unavailable_not_as_an_answer
         client.chat("sys", "user", {"type": "object"}, "x")
 
 
+def test_a_model_that_is_not_installed_is_unavailable_not_a_bad_answer():
+    with FakeRuntime() as fake:
+        fake.replies = [404]
+        client = llm.LlmClient(fake.base_url, "qwen3:4b", timeout=5, disable_thinking=True)
+        with pytest.raises(llm.LlmUnavailable):
+            client.chat("sys", "user", {"type": "object"}, "x")
+
+
 def test_a_runtime_error_is_an_error_with_no_answer_text():
     with FakeRuntime() as fake:
         fake.replies = [500]

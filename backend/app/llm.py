@@ -68,6 +68,8 @@ class LlmClient:
         except httpx.HTTPError as exc:
             raise LlmError(f"transport_{exc.__class__.__name__}"[:40]) from None
         latency = int((time.monotonic() - started) * 1000)
+        if resp.status_code == 404:  # model not downloaded, or wrong address: no complaint is at fault, so the work waits
+            raise LlmUnavailable("http_404")
         if resp.status_code != 200:
             raise LlmError(f"http_{resp.status_code}")
         try:
