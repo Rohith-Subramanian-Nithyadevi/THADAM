@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
 
-export type Page = 'health' | 'users'
+export type Page = 'health' | 'users' | 'intake'
 
 interface Props {
   networkMode: NetworkMode | null // null until the server has answered: never guessed
@@ -25,12 +25,27 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
   ].filter(Boolean)
 
   // Only screens that work for this role are listed (no menu item for a feature that does not work).
-  const items: { page: Page; href: string; label: string }[] = me
+  type Item = { page: Page; href: string; label: string }
+  const work: Item[] = me && (me.role === 'analyst' || me.role === 'reviewer')
+    ? [{ page: 'intake', href: '/intake', label: t('nav.intake') }]
+    : []
+  const admin: Item[] = me
     ? [
         { page: 'health', href: '/', label: t('nav.health') },
         ...(me.role === 'admin' ? [{ page: 'users' as Page, href: '/users', label: t('nav.users') }] : []),
       ]
     : []
+  const link = (item: Item) => (
+    <a
+      key={item.page}
+      href={item.href}
+      aria-current={item.page === page ? 'page' : undefined}
+      onClick={(e) => go(e, item.page)}
+    >
+      <span className="n" />
+      <span>{item.label}</span>
+    </a>
+  )
 
   const go = (e: MouseEvent<HTMLAnchorElement>, to: Page) => {
     e.preventDefault()
@@ -79,18 +94,9 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
       {me ? (
         <div className="main-wrap">
           <nav aria-label={t('nav.label')}>
-            <div className="sect">{t('nav.admin')}</div>
-            {items.map((item) => (
-              <a
-                key={item.page}
-                href={item.href}
-                aria-current={item.page === page ? 'page' : undefined}
-                onClick={(e) => go(e, item.page)}
-              >
-                <span className="n" />
-                <span>{item.label}</span>
-              </a>
-            ))}
+            {work.map(link)}
+            <div className={work.length ? 'sect gap' : 'sect'}>{t('nav.admin')}</div>
+            {admin.map(link)}
           </nav>
           <main>{children}</main>
         </div>

@@ -122,6 +122,24 @@ Without `--full` it re-hashes a random 5% sample. "Result: OK" means no problem 
 lists the files concerned: report it to the Admin, and do not delete or replace anything. The check is
 recorded in the audit log.
 
+## Daily NCRP files (Intake screen, Analyst and Reviewer)
+
+THADAM reads the daily NCRP file (CSV in UTF-8, or `.xlsx`), then discards it; only its fingerprint, name and
+column names are kept. Complainant name, mobile and e-mail are stored only as keyed fingerprints (plus the last
+4 digits of the mobile); the complaint text is stored with the complainant's own details replaced, and encrypted.
+It **may still contain other people's personal data**.
+
+- Limits: 50 MB and 200,000 rows per file. Settings in `backend/app/config.py` (`upload_max_bytes`, `upload_max_rows`).
+- Real-data gate: until `real_data_allowed` is switched on (only after disk encryption, the retention period and the
+  role review are confirmed), only SYNTHETIC files are accepted: every acknowledgement number must start with `SYNTHETIC-`.
+- A SYNTHETIC test file: `scripts/lab-ncrp.ps1 -Seed 7 -Rows 200` (writes to `lab-output/`).
+- The column list is a PLACEHOLDER - NOT THE OFFICIAL SCHEMA until the official NCRP layout is received.
+
+On the **Intake** screen: choose the file, press **Upload**. The list shows each file's state and refreshes itself
+while files are being saved. A file with new column names opens **Match the columns** once; keep that page open
+and it sends the file again after saving. **Open** shows a file's rows, the reason for each row set aside, and
+**Show text** for the complaint text (each opening is recorded in the audit log).
+
 ## The System health screen
 
 | Word | Meaning |

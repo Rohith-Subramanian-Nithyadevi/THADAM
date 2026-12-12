@@ -124,8 +124,9 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 | Auth | `POST /auth/login`, `POST /auth/totp`, `POST /auth/logout`, `GET /auth/me` | all | Login with password then TOTP (built in F02). 401 not logged in / wrong / expired, 423 locked, 403 wrong role |
 | Users | `GET/POST /users`, `PATCH /users/{id}` (name, role, active, unlock), `POST /users/{id}/reset-totp` | D | Manage local accounts (built in F02; no DELETE: accounts are disabled) |
 | Health | `GET /health` | all | Service, queue, model, feed freshness |
-| Ingest | `POST /batches`, `GET /batches`, `GET /batches/{id}`, `GET /batches/{id}/rows`, `POST /batches/{id}/mapping`, `POST /batches/{id}/retry-quarantined` | A, R | Upload and track daily files |
-| Mapping | `GET/POST /mapping-profiles`, `GET /mapping-profiles/{id}` | D (write), A (read) | NCRP column profiles |
+| Ingest | `POST /batches` (raw body `application/octet-stream`, name percent-encoded in `X-File-Name`), `GET /batches` (also returns the upload `limits` and whether real data is allowed; each batch has `pending_count` while open and `layout_known` while waiting for a file to be sent again), `GET /batches/{id}`, `GET /batches/{id}/rows?state=`, `POST /batches/{id}/mapping` (F05) | A, R | Upload and track daily files. 201 new, 200 same file again, 202 needs column mapping, 413 over 50 MB, 422 refused file (reason code; logged as `batch.rejected`). The file is not stored. `retry-quarantined` is **not built**: the file is not kept, so rows set aside come back corrected in a later NCRP file |
+| Mapping | `GET /ncrp-fields` (F05); saving a mapping is `POST /batches/{id}/mapping` above | A, R | Field list, labelled PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Listing, editing or deleting saved profiles is **not built** |
+| Narrative | `GET /revisions/{id}/narrative` (F05) | A, R | Redacted complaint text, decrypted for the reader. Logged (`narrative.view`) before it is sent; `Cache-Control: no-store`; always with the "may still contain other people's personal data" warning |
 | Triage | `GET /records` (queue, filters, sort), `GET /records/{id}` | A, R, U | Work queue and case view |
 | Indicators | `GET /indicators/{id}`, `GET /indicators?q=` | A, R, U | Indicator detail, search |
 | Capture | `POST /websites/{id}/captures`, `GET /captures/{id}` | A, R | Request re-capture, view result |

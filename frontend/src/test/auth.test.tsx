@@ -69,9 +69,9 @@ describe('Sign in', () => {
     const banner = screen.getByRole('banner')
     expect(within(banner).getByText('SYNTHETIC Analyst One')).toBeTruthy()
     expect(within(banner).getByText('Analyst')).toBeTruthy()
-    // An Analyst does not see the Users screen in the menu.
+    // An Analyst sees Intake (F05) but not the Users screen.
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['System health'])
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Intake', 'System health'])
   })
 
   it('wrong password: one message that does not say which part was wrong', async () => {

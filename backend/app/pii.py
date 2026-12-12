@@ -1,0 +1,148 @@
+"""Complainant personal data at intake (F05; DECISIONS C5, DATABASE_DESIGN §13).
+
+- Complainant name, mobile and e-mail become keyed HMAC-SHA256 values (so repeat complainants can be linked
+  without storing who they are) plus, for the mobile only, a mask like ******4321.
+- The narrative has *that complainant's own* name, mobile and e-mail replaced by tokens, then is encrypted.
+  It can still contain other people's personal data; nothing here claims full anonymisation.
+Keys are derived from THADAM_APP_KEY with HKDF, one per purpose, so the TOTP key, the HMAC key and the
+narrative key are all different.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import re
+from functools import lru_cache
+
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+from app.config import Settings
+
+TOKENS = {"name": "[COMPLAINANT_NAME]", "mobile": "[COMPLAINANT_MOBILE]", "email": "[COMPLAINANT_EMAIL]"}
+
+
+@lru_cache(maxsize=8)
+def _derive(app_key: str, purpose: bytes) -> bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=purpose).derive(app_key.encode("utf-8"))
+
+
+def _key(settings: Settings, purpose: bytes) -> bytes:
+    if settings.thadam_app_key is None:
+        raise RuntimeError("THADAM_APP_KEY is not set: run scripts/init-env.ps1, then restart THADAM.")
+    return _derive(settings.thadam_app_key.get_secret_value(), purpose)
+
+
+# ------------------------------------------------------------------ normalising and hashing
+
+def mobile_digits(value: str) -> str:
+    """Last 10 digits of an Indian mobile number, whatever the formatting (+91, 0, spaces, dashes)."""
+    digits = re.sub(r"\D", "", value or "")
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+def normalise(kind: str, value: str) -> str:
+    value = (value or "").strip()
+    if kind == "mobile":
+        return mobile_digits(value)
+    if kind == "email":
+        return value.casefold()
+    if kind == "name":
+        return " ".join(value.casefold().split())
+    raise ValueError(kind)
+
+
+def hmac_value(settings: Settings, kind: str, value: str) -> bytes | None:
+    norm = normalise(kind, value)
+    if not norm:
+        return None
+    return hmac.new(_key(settings, b"thadam pii-hmac v1"), f"{kind}:{norm}".encode("utf-8"), hashlib.sha256).digest()
+
+
+def row_hmac(settings: Settings, canonical_json: str) -> bytes:
+    return hmac.new(_key(settings, b"thadam pii-hmac v1"), b"row:" + canonical_json.encode("utf-8"),
+                    hashlib.sha256).digest()
+
+
+def mask_mobile(value: str) -> str | None:
+    digits = mobile_digits(value)
+    return f"******{digits[-4:]}" if len(digits) >= 4 else None
+
+
+# ------------------------------------------------------------------ narrative
+
+def _mobile_pattern(digits: str) -> re.Pattern | None:
+    if len(digits) != 10:
+        return None
+    sep = r"[\s\-.()]*"
+    body = sep.join(re.escape(d) for d in digits)
+    # Optional +91 / 91 / 0 in front; no digit directly before or after.
+    return re.compile(rf"(?<!\d)(?:(?:\+?91|0){sep})?{body}(?!\d)")
+
+
+def redact(text: str, *, name: str, mobile: str, email: str) -> tuple[str, dict[str, int]]:
+    """Replace this complainant's own e-mail, mobile and full name. Returns (text, counts by token)."""
+    counts: dict[str, int] = {}
+    email = (email or "").strip()
+    if email:
+        text, n = re.subn(re.escape(email), TOKENS["email"], text, flags=re.IGNORECASE)
+        if n:
+            counts["COMPLAINANT_EMAIL"] = n
+    pattern = _mobile_pattern(mobile_digits(mobile))
+    if pattern:
+        text, n = pattern.subn(TOKENS["mobile"], text)
+        if n:
+            counts["COMPLAINANT_MOBILE"] = n
+    parts = (name or "").split()
+    if parts:
+        # Full name only, any spacing and case. A single first name is not replaced: it could be the
+        # suspect's or a relative's name too (limit, stated in DECISIONS C20).
+        name_re = re.compile(r"(?<!\w)" + r"\s+".join(re.escape(p) for p in parts) + r"(?!\w)", re.IGNORECASE)
+        text, n = name_re.subn(TOKENS["name"], text)
+        if n:
+            counts["COMPLAINANT_NAME"] = n
+    return text, counts
+
+
+def _fernet(settings: Settings) -> Fernet:
+    return Fernet(base64.urlsafe_b64encode(_key(settings, b"thadam narrative v1")))
+
+
+def encrypt_narrative(settings: Settings, text: str) -> bytes:
+    return _fernet(settings).encrypt(text.encode("utf-8"))
+
+
+def decrypt_narrative(settings: Settings, token: bytes) -> str:
+    return _fernet(settings).decrypt(bytes(token)).decode("utf-8")
+
+
+# ------------------------------------------------------------------ language guess
+
+TANGLISH = re.compile(r"\b(naan|enaku|enakku|panna|pannen|sonnanga|anuppunen|anupunaanga|varala|irundhu|"
+                      r"aayiduchu|kuduthaanga|mudiyala|paathen|apram|nu)\b", re.IGNORECASE)
+
+
+def guess_lang(text: str) -> str:
+    """en, ta, hi, tanglish, mixed or unknown, from the script used (no model)."""
+    # E-mails and UPI IDs (x@y), URLs, dotted names (site.test) and our tokens are not language.
+    text = re.sub(r"\S+@\S+|\S*://\S*|[\w-]+(?:\.[\w-]+)+|\[[A-Z_]+\]", " ", text)
+    tamil = len(re.findall("[஀-௿]", text))
+    hindi = len(re.findall("[ऀ-ॿ]", text))
+    latin_words = re.findall(r"[A-Za-z]{2,}", text)
+    native = tamil + hindi
+    if not native and not latin_words:
+        return "unknown"
+    if tamil and hindi:
+        return "mixed"
+    if native:
+        # Latin words that are only identifiers (UPI, KYC, Rs) do not make a text mixed.
+        prose = [w for w in latin_words if not w.isupper() and w.lower() not in {"rs", "upi", "kyc"}]
+        if prose:
+            return "mixed"
+        return "ta" if tamil else "hi"
+    if len(TANGLISH.findall(text)) >= 2:
+        return "tanglish"
+    return "en"

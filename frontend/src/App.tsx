@@ -4,6 +4,7 @@ import Shell, { type Page } from './components/Shell'
 import HealthPage from './pages/HealthPage'
 import SignIn, { type Notice } from './pages/SignIn'
 import UsersPage from './pages/UsersPage'
+import IntakePage from './pages/IntakePage'
 
 interface HealthState {
   loading: boolean
@@ -12,15 +13,17 @@ interface HealthState {
 
 type Auth = { kind: 'checking' } | { kind: 'out'; notice: Notice } | { kind: 'in'; me: Me }
 
-const PATHS: Record<Page, string> = { health: '/', users: '/users' }
+const PATHS: Record<Page, string> = { health: '/', users: '/users', intake: '/intake' }
 
 function pageFromPath(): Page {
-  return window.location.pathname.replace(/\/+$/, '') === '/users' ? 'users' : 'health'
+  const path = window.location.pathname.replace(/\/+$/, '')
+  return path === '/users' ? 'users' : path === '/intake' ? 'intake' : 'health'
 }
 
 // Screens an account may open (no menu item, and no screen, for what the role may not use).
 function allowed(me: Me, page: Page): boolean {
-  return page === 'health' || (page === 'users' && me.role === 'admin')
+  return page === 'health' || (page === 'users' && me.role === 'admin') ||
+    (page === 'intake' && (me.role === 'analyst' || me.role === 'reviewer'))
 }
 
 export default function App() {
@@ -81,6 +84,7 @@ export default function App() {
         <HealthPage loading={health.loading} result={health.result} onCheck={() => void check()} />
       )}
       {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
+      {me && shown === 'intake' && <IntakePage onSessionEnded={sessionEnded} />}
     </Shell>
   )
 }

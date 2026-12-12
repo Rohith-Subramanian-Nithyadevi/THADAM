@@ -122,3 +122,46 @@ button.plain { font: inherit; font-size: 13.5px; background: #ffffff; color: var
 .panel .actions { margin-top: 10px; }
 .panel .hint { margin-top: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+
+/* F05 Intake (wireframe 02) */
+nav .sect.gap { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.st-pending { color: var(--navy-ink); background: #e6ecf5; border-color: #9fb2d0; }
+.small { font-size: 12.5px; color: var(--ink-2); }
+.up { display: flex; gap: 16px; align-items: flex-end; padding: 12px 16px; }
+.up .grow { flex: 1; }
+.up label { margin-top: 0; }
+.up input[type='file'] { font: inherit; font-size: 13.5px; }
+.intake .msg { margin: 12px 0; }
+.intake .box.list { overflow-x: auto; margin-top: 12px; }
+.intake td, .intake th { padding: 6px 10px; font-size: 13.5px; vertical-align: top; }
+.intake td.num, .intake th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.intake td.nw { white-space: nowrap; }
+.intake .badge { white-space: normal; }
+.intake tr.sel td { background: var(--sand-1); }
+.intake .warn2 { color: var(--lab-ink); background: var(--lab-bg); border-left: 4px solid var(--lab-bar); padding: 6px 12px;
+  font-size: 13px; margin: 0 0 12px; }
+.savebar { display: flex; gap: 14px; align-items: flex-end; padding: 8px 16px 12px; margin-bottom: 12px; }
+.savebar > div { flex: 1; }
+.savebar label { margin-top: 0; }
+.map td { vertical-align: middle; padding: 3px 10px; }
+.map select.field { width: 290px; padding: 3px 8px; }
+.map label { margin: 0; font-weight: 400; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.map .bad { color: var(--bad-ink); font-size: 12.5px; }
+.counts { display: flex; gap: 22px; padding: 10px 16px; margin: 10px 0 12px; }
+.counts div { font-size: 13px; color: var(--ink-2); }
+.counts b { display: block; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.split.one { grid-template-columns: minmax(0, 1fr); }
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 3px;
+  background: var(--sand-1); color: var(--ink); cursor: pointer; }
+.tabs button[aria-pressed='true'] { background: #ffffff; font-weight: 600; color: var(--navy); border-color: var(--navy-ink); }
+/* The text panel stays in view while the officer scrolls the rows (browser check, 12 Dec). */
+.split .narr { position: sticky; top: 0; max-height: calc(100vh - 170px); overflow: auto; }
+.narr .body { padding: 10px 16px 14px; font-size: 13.5px; }
+.narr h2:focus { outline: 2px solid var(--navy-ink); outline-offset: -2px; }
+.narr .text { background: var(--sand-1); border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; margin: 8px 0;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.tok { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: #ffffff; border: 1px solid var(--line); padding: 0 3px; }
+.pager { display: flex; gap: 12px; margin-top: 8px; }
+.back { margin-bottom: 6px; }

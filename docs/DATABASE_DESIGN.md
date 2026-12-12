@@ -205,10 +205,13 @@ Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS I
 | header_list | text[] | no | Column headers as received (no personal data). **The original file itself is not kept** (DECISIONS C5): it contains complainant details. The file hash proves which file was received; NCRP remains the system of record. |
 | mapping_profile_id | bigint FK gov.mapping_profile | yes | Null while waiting for the officer to map columns |
 | state | batch_state | no | |
-| row_count, ok_count, quarantined_count, error_count | integer | no | Counters for the Intake screen |
+| row_count, ok_count, quarantined_count, error_count | integer | no | Counters for the Intake screen. `row_count` is set at upload; the other three are **counted from the rows** when the batch finishes (never incremented). While a batch is open the API adds `pending_count`, counted from the partial index `batch_row_pending` |
 | uploaded_by | uuid FK app_user | no | |
 | uploaded_at, completed_at | timestamptz | no / yes | |
-| is_synthetic | boolean | no | True for generator output |
+| is_synthetic | boolean | no | True when every non-empty `Acknowledgement_No` starts with `SYNTHETIC-` (and there is at least one). While `real_data_allowed` is false (the default, real-data gate), any other file is refused and **no row of it is stored** |
+| CHECK `mapped_when_past_mapping` | | | Past `received`/`mapping_required`, a mapping profile must be set |
+
+Built in F05 (migration 0004). States used: `mapping_required` → `queued` → `processing` → `completed` / `completed_with_errors` / `failed`.
 
 **app.batch_row**: one spreadsheet row.
 
@@ -217,11 +220,17 @@ Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS I
 | id | bigint PK | no | |
 | batch_id | bigint FK batch | no | |
 | row_no | integer | no | Row number in the file (UNIQUE with batch_id) |
-| row_sha256 | bytea | no | Keyed HMAC-SHA256 (same key as the PII HMACs) of the canonicalised **original** row. Keyed, so it cannot be used to guess phone numbers by brute force |
+| row_sha256 | bytea | no | Keyed HMAC-SHA256 of the canonicalised **original** row (canonical field → trimmed value, sorted-key JSON). Keyed (HKDF from `THADAM_APP_KEY`, its own label), so it cannot be used to guess phone numbers by brute force |
 | cells | jsonb | no | Non-personal cell values keyed by **canonical** field name. The complainant columns are already replaced by HMAC + mask, and the **narrative is not in here** (it goes only to the encrypted column in `complaint_revision`). JSONB because the file layout is the one thing we do not control. |
-| state | row_state | no | |
-| quarantine_reason | text | yes | Plain words: "Complaint ID missing", "formula in cell H4" |
-| complaint_revision_id | bigint FK complaint_revision | yes | Set when parsed |
+| ncrp_ack_no | text | yes | Acknowledgement number of the row (null when missing or unsafe) |
+| complainant_name_hmac, complainant_mobile_hmac, complainant_email_hmac, complainant_mobile_mask | bytea / text | yes | Computed **by the api at upload**, so the worker never needs the key. Mask CHECK `^\*{6}[0-9]{4}$` |
+| narrative_enc, narrative_redactions, narrative_lang | bytea / jsonb / text | yes | **Staging only**: the redacted, encrypted narrative waits here until the worker copies it into `complaint_revision`, then it is set to NULL (also for rows that end in `error`) |
+| state | row_state | no | `pending` → `done` / `error`; or `quarantined` at upload |
+| quarantine_reason | text ≤ 300 | yes | Plain words that name the column, never the value: "Acknowledgement_No is missing", "Acknowledgement_No has characters that are not allowed", "Cell in column X starts like a spreadsheet formula", "Cell in column X is longer than 20000 characters". CHECK: present exactly when quarantined. A quarantined row keeps **no cell values** (`cells = {}`), no narrative and no HMACs |
+| error | text ≤ 300 | yes | Database refusal for one row (class name only, no values) |
+| complaint_revision_id | bigint FK complaint_revision | yes | Set when processed (also when identical content already existed) |
+
+Formula rule: a cell is formula-like if it starts with `=`, `@`, tab or carriage return, or with `+`/`-` unless the whole cell is number-like (`^[+-]?[\d\s().,-]+$`), so `+91 90000 10101` and `-500` pass.
 
 **app.complaint**: one NCRP complaint, identified by its acknowledgement number.
 
@@ -252,7 +261,7 @@ Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS I
 | narrative_enc | bytea | yes | `Crime_Additional_Information` after replacing this complainant's own name, mobile and email (matched from the same row) with `[COMPLAINANT_NAME]`, `[COMPLAINANT_MOBILE]`, `[COMPLAINANT_EMAIL]`; then encrypted by the app (Fernet). **May still contain other personal data**: see §13 |
 | narrative_redactions | jsonb | yes | Counts of tokens replaced, e.g. `{"COMPLAINANT_MOBILE": 2}`; no values |
 | narrative_cleared_at | timestamptz | yes | Set when the retention job clears `narrative_enc` (§13) |
-| narrative_lang | text | yes | Guessed: en, ta, hi, tanglish, mixed |
+| narrative_lang | text | yes | Guessed by script and a short Tanglish word list (no model): en, ta, hi, tanglish, mixed, unknown. Identifiers (URLs, e-mails, UPI IDs, tokens) are ignored when guessing |
 | ncrp_status | text | yes | `Current_NCRP_Status` |
 
 **app.work_item**: the per-step progress tracker that makes processing restartable.
@@ -260,7 +269,7 @@ Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS I
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id | bigint PK | no | |
-| stage | text | no | e.g. `extract`, `llm_label`, `capture`, `enrich`, `score` |
+| stage | text | no | e.g. `ingest` (F05, subject `batch`), later `extract`, `llm_label`, `capture`, `enrich`, `score` |
 | subject_type, subject_id | text, bigint | no | What it works on (e.g. `complaint_revision`, 42) |
 | state | work_state | no | |
 | attempts, max_attempts | smallint | no | Default max 3 |
@@ -908,14 +917,18 @@ The F11 test loads the snapshot file and the config YAML, runs the scorer at tha
 
 ## 10. Idempotent daily ingest, retries, crash recovery
 
-1. Upload → hash the file. If `file_sha256` exists, return the existing batch (no duplicate work).
-2. Header signature → auto-pick a mapping profile, or set `mapping_required` and wait for the officer.
-3. Parse rows in a stream; each row gets `row_sha256`; PII is replaced; bad rows are `quarantined` with a reason; good rows upsert `complaint` and insert `complaint_revision` (`ON CONFLICT DO NOTHING`).
-4. For each step a `work_item` is inserted with `ON CONFLICT DO NOTHING`, then a Celery task is sent with `acks_late=True` (the task is re-delivered if the worker dies before finishing).
-5. A worker takes the item with `UPDATE … SET state='leased', lease_until=now()+interval … WHERE id=$1 AND state IN ('queued','leased') AND (lease_until IS NULL OR lease_until < now())`. Two workers can never hold the same item.
-6. Every step writes with upserts keyed on natural keys, so running it twice gives the same result.
-7. The beat reaper re-queues expired leases every minute; after `max_attempts` the item is `dead` and shows on the Intake screen with its error.
-8. Batch counters are recomputed from rows, never incremented blindly, so a crash cannot leave them wrong.
+As built in F05 (`backend/app/intake.py`, DECISIONS C20):
+
+1. **Upload (api, one transaction).** Hash the file. If `file_sha256` exists and the batch is past mapping, return it (`200`, `duplicate: true`); nothing else happens.
+2. **Header.** The header signature (SHA-256 of the sorted, trimmed, lower-cased headers) picks a `gov.mapping_profile`. None → batch `mapping_required`, file discarded (`202`). The officer saves a mapping; the screen sends the **same file again**, which joins the same batch by its hash.
+3. **Rows (api).** Every row is prepared in memory: `row_sha256`, complainant HMACs and mask, narrative redacted and encrypted, or quarantined with a reason. The file is refused as a whole (nothing stored, `batch.rejected` event) for: a bad file, too many rows, or non-SYNTHETIC data while the real-data gate is on. Otherwise all rows are written with `COPY` as `pending`/`quarantined`, one `work_item` (`ingest`, `batch`, id) is inserted `ON CONFLICT DO NOTHING`, and the transaction commits. Then a Celery task is sent. If Redis is down, the item stays `queued` and the reaper sends it later.
+4. **Lease (worker).** `UPDATE work_item SET state='leased', lease_until=now()+300 s, attempts=attempts+1 WHERE … AND attempts < max_attempts AND (state='queued' OR (state='leased' AND lease_until < now()))`. Only one worker gets the row back; another gets `busy` (tested with two threads).
+5. **Chunks (worker).** 500 pending rows at a time (`FOR UPDATE SKIP LOCKED`). For each row, in a savepoint: upsert `complaint` by `ncrp_ack_no`, insert `complaint_revision` `ON CONFLICT (complaint_id, row_sha256) DO NOTHING`, move `latest_revision_id` only when a new revision was made, then mark the row `done` and clear its staged narrative. The chunk, the row states and a lease extension commit together. So a crash loses or repeats **nothing**: rows already `done` are never read again.
+6. **Finish.** Counters are counted from the rows. The batch becomes `completed` or `completed_with_errors`, the item becomes `done`, and a `batch.processed` event records `{ok, quarantined, errors}`.
+7. **Reaper (beat, every 60 s).** An expired lease with attempts left goes back to `queued` and is sent again. With no attempts left (3), the item becomes `dead`, the batch becomes `failed`, and `last_error` reads "Stopped after 3 attempts: …". A `queued` item untouched for 120 s is also sent again.
+8. Tasks use `task_acks_late=True` and `worker_prefetch_multiplier=1`. The task carries the database name, and a worker of another database ignores it (`wrong_database`), so a test's scratch database never gets work from the real worker.
+
+MEASURED on the dev laptop, 12 Dec. A 20,000-row SYNTHETIC XLSX (3.98 MB): upload and preparation took 6.1 s. The worker was killed (`docker compose kill worker`) after 2,500 rows; with no worker running, the count stayed at 2,500. The worker was restarted. The reaper re-queued the batch once its 300 s lease ran out (waiting for the lease is most of the 312 s it took to finish), and the remaining rows took 13 s. Result: 20,000 complaints and 20,000 revisions, one per row, attempts 2, audit chain verified.
 
 ## 11. Database roles, access control, backup and restore
 
@@ -962,7 +975,9 @@ Stated honestly (DECISIONS C5). The design is safe for SYNTHETIC data now. **Bef
 
 | Data | Kept? | Form | Who can see it | Risk that remains |
 |---|---|---|---|---|
-| Original uploaded file | **No** | Only SHA-256, size, name, headers | — | None in our store; NCRP keeps the original |
+| Original uploaded file | **No** | Only SHA-256, size, name, headers | — | None in our store; NCRP keeps the original. It passes through api memory once (up to 50 MB) |
+| Staged narrative in `batch_row` | Briefly | Redacted and encrypted, as below | Nobody (no API reads it) | Cleared when the worker copies it. **Stays for the unprocessed rows of a `failed` batch** (restarting a failed batch is not built yet) |
+| Rows set aside (quarantine) | Reason only | No cell values | Analyst, Reviewer | None |
 | Complainant name / mobile / email columns | As keyed hashes | HMAC-SHA256 + mask (`******4321`) | Mask visible to Analyst/Reviewer | Mask shows last 4 digits |
 | Suspect fields | Yes, in clear | Text | Analyst, Reviewer, Auditor | These are the investigation targets; needed in clear |
 | Narrative (`Crime_Additional_Information`) | Yes | Complainant's own identifiers replaced by tokens, then **encrypted** in the app | Analyst, Reviewer; each view audited | **May still contain other personal data** (relatives, the victim's own account, third parties). The tool cannot guarantee full anonymisation of free text |

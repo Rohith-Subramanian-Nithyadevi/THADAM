@@ -46,6 +46,18 @@ class Settings(BaseSettings):
     # Largest single stored file (F04). 256 MiB: room for a page archive (WACZ) with many resources
     # [ESTIMATED]; screenshots are a few MB. Bigger files are refused, not cut.
     blob_max_bytes: int = 256 * 1024 * 1024
+
+    # Daily NCRP intake (F05). Owner decision 12 Dec: 50 MB and 200,000 rows per file.
+    upload_max_bytes: int = 50 * 1024 * 1024
+    upload_max_rows: int = 200_000
+    upload_max_unpacked_bytes: int = 300 * 1024 * 1024  # an XLSX is a ZIP: refuse zip bombs [ESTIMATED limit]
+    max_cell_chars: int = 20_000                        # one cell longer than this -> row quarantined
+    # Real-data gate (CLAUDE.md): while false, only files whose acknowledgement numbers all start
+    # "SYNTHETIC-" are accepted. Set true only after disk encryption, retention and role review are done.
+    real_data_allowed: bool = False
+    ingest_chunk_rows: int = 500
+    lease_seconds: int = 300
+    requeue_after_seconds: int = 120
     # Built UI (frontend/dist copied in by the Dockerfile).
     static_dir: str = "/srv/static"
     heartbeat_prefix: str = "thadam:heartbeat:"

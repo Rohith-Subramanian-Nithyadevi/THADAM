@@ -193,7 +193,10 @@ class BlobStore:
                 os.remove(tmp)
         conn.execute(
             "INSERT INTO app.artifact_blob (sha256, size_bytes, mime, storage_path, created_by_component) "
-            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (sha256) DO NOTHING",
+            # No conflict target: storage_path is derived from sha256 (CHECK path_matches_hash), so a clash on
+            # either unique key is the same file. With a target, two parallel writers could still fail on the
+            # storage_path index (found in the F05 full run: 3 of 3 runs of the parallel-write test).
+            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
             (bytes.fromhex(sha_hex), size, mime, self.relpath(sha_hex), component))
         return BlobRef(sha_hex, size, mime, created)
 

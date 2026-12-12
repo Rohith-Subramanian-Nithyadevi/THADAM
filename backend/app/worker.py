@@ -24,6 +24,7 @@ celery_app.conf.update(
     timezone="UTC",
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
+        "reap-leases": {"task": "thadam.reap", "schedule": 60.0},
     },
 )
 
@@ -49,3 +50,21 @@ def heartbeat() -> None:
     report["checked_at"] = time.time()
     r.set(settings.heartbeat_prefix + "language_model", json.dumps(report))
     r.set(settings.heartbeat_prefix + "scheduler", str(time.time()))
+
+
+@celery_app.task(name="thadam.ingest_batch")
+def ingest_batch(batch_id: int, db_name: str) -> str:
+    """F05: turn a queued batch's rows into complaints. Safe to run twice (lease + upserts)."""
+    from app import intake
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"  # a task for another database (for example a test's scratch database)
+    return intake.process_batch(settings, int(batch_id), f"worker@{__import__('socket').gethostname()}")
+
+
+@celery_app.task(name="thadam.reap")
+def reap() -> list[int]:
+    """F05: re-queue ingest work whose worker died (lease expired); give up after max attempts."""
+    from app import intake
+
+    return intake.reap(settings)
