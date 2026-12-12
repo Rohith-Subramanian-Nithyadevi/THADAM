@@ -20,7 +20,7 @@ def test_upgrade_head_on_empty_database(db):
     assert set(SCHEMAS) <= schemas
     assert {"pgcrypto", "citext", "pg_trgm"} <= extensions
     assert {"app.app_user", "app.session", "audit.event"} <= tables
-    assert version == scratch_db.head() == "0002"
+    assert version == scratch_db.head() == "0003"
 
 
 def test_downgrade_and_upgrade_again_on_empty_chain(db):
@@ -126,3 +126,16 @@ def test_totp_cannot_be_on_without_a_secret(db, app_conn):
     with pytest.raises(psycopg.errors.CheckViolation):
         app_conn.execute("INSERT INTO app.app_user (username, display_name, role, password_hash, totp_enabled) "
                          "VALUES ('no_secret', 'SYNTHETIC', 'analyst', 'x', true)")
+
+
+def test_downgrade_refused_when_files_are_recorded(db, app_conn):
+    """F04: rows for stored evidence files are never removed, not even by a downgrade."""
+    import hashlib
+
+    sha = hashlib.sha256(b"SYNTHETIC").digest()
+    app_conn.execute("INSERT INTO app.artifact_blob (sha256, size_bytes, mime, storage_path, created_by_component) "
+                     "VALUES (%s, 9, 'text/plain', %s, 'test')",
+                     (sha, f"sha256/{sha.hex()[:2]}/{sha.hex()[2:4]}/{sha.hex()}"))
+    app_conn.commit()
+    with pytest.raises(Exception, match="artifact_blob has rows"):
+        scratch_db.downgrade(db, "0002")

@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://host.docker.internal:11434/v1"
 
     blob_root: str = "/data/blobs"
+    # Largest single stored file (F04). 256 MiB: room for a page archive (WACZ) with many resources
+    # [ESTIMATED]; screenshots are a few MB. Bigger files are refused, not cut.
+    blob_max_bytes: int = 256 * 1024 * 1024
     # Built UI (frontend/dist copied in by the Dockerfile).
     static_dir: str = "/srv/static"
     heartbeat_prefix: str = "thadam:heartbeat:"

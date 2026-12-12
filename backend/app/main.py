@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app import __version__
-from app import auth_api, users_api
+from app import auth_api, blobs_api, users_api
 from app.config import Settings, get_settings
 from app.health import overall_status, run_all
 
@@ -22,6 +22,9 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Cross-Origin-Opener-Policy": "same-origin",
 }
+
+# Stored evidence files (F04) are untrusted: no script, no plugins, no same-origin rights, even if opened.
+BLOB_CSP = "sandbox; default-src 'none'; img-src 'self'; style-src 'none'; frame-ancestors 'none'"
 
 # Requests that change something must carry this header. A page on another site cannot add a custom
 # header without the browser first asking THADAM (CORS), and THADAM never says yes (DECISIONS D20).
@@ -43,10 +46,13 @@ def create_app(static_dir: str | None) -> FastAPI:
                 return response
         response = await call_next(request)
         response.headers.update(SECURITY_HEADERS)
+        if request.url.path.startswith("/api/v1/blobs/"):
+            response.headers["Content-Security-Policy"] = BLOB_CSP
         return response
 
     app.include_router(auth_api.router)
     app.include_router(users_api.router)
+    app.include_router(blobs_api.router)
 
     @app.get("/api/v1/health")
     def health(response: Response, settings: Settings = Depends(get_settings)) -> dict:

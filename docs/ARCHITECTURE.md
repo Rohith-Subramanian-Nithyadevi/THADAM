@@ -129,7 +129,7 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 | Triage | `GET /records` (queue, filters, sort), `GET /records/{id}` | A, R, U | Work queue and case view |
 | Indicators | `GET /indicators/{id}`, `GET /indicators?q=` | A, R, U | Indicator detail, search |
 | Capture | `POST /websites/{id}/captures`, `GET /captures/{id}` | A, R | Request re-capture, view result |
-| Files | `GET /blobs/{sha256}` | A, R, U | Logged read of a stored file |
+| Files | `GET /api/v1/blobs/{sha256}` (F04) | A, R, U | Logged, re-hashed read of a stored file. Sent as a download with `Content-Security-Policy: sandbox`; only PNG/JPEG/GIF/WebP shown inline; HTML sent as `application/octet-stream` |
 | Intel | `GET /websites/{id}/intel`, `GET /sources`, `PATCH /sources/{id}`, `POST /sources/{id}/refresh` | A (read), D (write) | Blacklist and intel sources |
 | Scoring | `GET /websites/{id}/score`, `GET /rule-configs`, `POST /rule-configs`, `POST /rule-configs/{id}/what-if`, `POST /rule-configs/{id}/backtest`, `POST /rule-configs/{id}/activate` | A (read), D (draft), R (activate, ≠ author) | Configurable scoring |
 | Review | `POST /records/{id}/decisions`, `POST /flags/{id}/confirmation`, `POST /records/{id}/approval` | R | Human verification, maker-checker |

@@ -365,7 +365,7 @@ Conventions for every table unless stated: `id` is `bigint GENERATED ALWAYS AS I
 
 ### 4.4 Schema `app` — capture and files
 
-**app.artifact_blob**: one stored file (content-addressed).
+**app.artifact_blob**: one stored file (content-addressed). Built in F04 (migration 0003). Write-once: `SELECT, INSERT` for `thadam_app`, and the `audit.forbid_change` trigger stops UPDATE, DELETE and TRUNCATE for every role, the owner included. Checks: `sha256` is 32 bytes, `storage_path` must equal the path made from the hash, `size_bytes` ≥ 0, `mime` is a lowercase type, `created_by_component` is a short lowercase name. A downgrade is refused while rows exist.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
@@ -894,14 +894,16 @@ The F11 test loads the snapshot file and the config YAML, runs the scorer at tha
 
 - Root: the `blobs` Docker volume, mounted at `/data/blobs` (on the host it lives inside Docker's disk image on E:).
 - Path: `sha256/<first 2 hex>/<next 2 hex>/<full 64 hex>`, e.g. `sha256/3f/a2/3fa2…`.
-- Write steps:
-  1. stream to a temp file in the same folder while hashing;
-  2. `fsync`;
-  3. if the final path exists, delete the temp file (deduplicated);
-  4. otherwise rename it into place;
-  5. set read-only;
-  6. insert `artifact_blob` (`ON CONFLICT DO NOTHING`).
-- Read: every API read goes through `GET /blobs/{sha256}`, is permission-checked, re-hashed (mismatch → error + audit event), and logged in `audit.event`.
+- Write steps, as built in F04 (`backend/app/blobstore.py`):
+  1. stream to a temp file in `<root>/tmp` (same volume) while hashing; more than `blob_max_bytes` (256 MiB) is refused and the temp file removed;
+  2. `fsync`; the type is worked out from the first bytes (our own small table, never from the source);
+  3. if the final path exists, **re-hash the existing file**: equal → drop the temp file (deduplicated); different → refuse (`BlobCorrupt`) and leave the existing file untouched for investigation;
+  4. otherwise set the temp file read-only (0444) and **hard-link** it into place (a link never replaces an existing file, so two writers of the same bytes cannot overwrite each other), remove the temp name, `fsync` the folder;
+  5. insert `artifact_blob` in the caller's transaction (`ON CONFLICT DO NOTHING`).
+  A crash between 4 and 5 leaves a file with no row; `python -m app.blobcheck` lists it, and storing the same bytes again adds the row.
+- Read: every API read goes through `GET /api/v1/blobs/{sha256}` (Analyst, Reviewer, Auditor), is re-hashed before the first byte is sent (mismatch → 500 + audit event, nothing sent) and hashed again while sending (mismatch → connection cut + second audit event). Each attempt is logged in `audit.event` (`blob.read` with result `ok`, `not_found`, `missing`, `integrity_failed`, `integrity_failed_while_sending`) before any byte is sent.
+- **Limit:** "read-only" is the file mode. A person or process with access to the Docker volume can still change a file; the store **detects** a change (on every read and in `blobcheck`), it cannot prevent one.
+- Check: `python -m app.blobcheck` (5% sample re-hashed, `--full` for all) lists missing files, changed files, files that are not read-only, and files with no row; it writes one `blob.check` audit event.
 - Rows never store paths of their own; they store the hash. Moving the store to another disk means copying one folder.
 
 ## 10. Idempotent daily ingest, retries, crash recovery

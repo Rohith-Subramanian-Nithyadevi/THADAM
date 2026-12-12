@@ -109,6 +109,19 @@ To measure how fast the audit log takes new entries (the result is in `docs/DATA
 docker compose --profile test run --rm tests python -m tools.bench_audit
 ```
 
+## Check the evidence file store
+
+Stored evidence files (screenshots, page copies and other files, from F09 on) are named by their SHA-256.
+To check that every file is still there, unchanged and read-only:
+
+```powershell
+docker compose exec api python -m app.blobcheck --full
+```
+
+Without `--full` it re-hashes a random 5% sample. "Result: OK" means no problem was found. Any other result
+lists the files concerned: report it to the Admin, and do not delete or replace anything. The check is
+recorded in the audit log.
+
 ## The System health screen
 
 | Word | Meaning |

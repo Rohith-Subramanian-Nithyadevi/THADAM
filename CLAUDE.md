@@ -28,15 +28,17 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 ## Dates
 - Abstract deadline: 25 Dec 2026 (owner). Event: 29 Jan 2027, Chennai (third-party listing; confirm).
 
-## Current status (12 Dec 2026, after F03)
+## Current status (12 Dec 2026, after F04)
 - Phase 1 approved 12 Dec. Phase 2 started. First commit 7359c90 on master.
 - F00 DONE: compose (db, redis, api, worker, beat; `tests` profile), `scripts/start.ps1` / `stop.ps1` / `test.ps1` / `init-env.ps1`, `GET /api/v1/health` with reason codes, UI shell + System health screen (React, EN/Tamil, bundled Noto fonts) served at http://127.0.0.1:8080. UI 17 tests, backend 52 tests pass. Clean-clone run passed 12 Dec.
 - F01 DONE (not committed): migration 0001 (extensions, schemas app/cfg/gov/audit, app.app_user, audit.event hash chain with triggers, audit.verify_chain), roles thadam_owner/thadam_app/thadam_readonly, one-shot `migrate` service, tests on throwaway databases (`backend/tools/scratch_db.py`), benchmark `python -m tools.bench_audit`. Backend 87 tests pass. Audit throughput 1,286-1,431 events/s (MEASURED).
 - F02 DONE backend (not committed): migration 0002 (app.session, totp_last_step), `/api/v1/auth/*` and `/api/v1/users*`, password + TOTP for all roles, lockout 5/15 min, `X-Requested-With: thadam` on changes, `THADAM_APP_KEY` (api only), `scripts/seed-demo.ps1` -> git-ignored demo-accounts.txt. Backend 135 tests pass. Wireframe 01 approved 12 Dec; screens built (sign in, code, code setup without QR, Users, header sign-out, role-based menu, no router package). UI 42 tests pass.
 - F02 committed b82b47f.
 - F03 DONE (not committed): scam lab (`lab/`, profile `lab`, internal network 10.231.203.0/24): 10 SYNTHETIC scam sites + 10 PS failure fixtures, lab DNS/RDAP/WHOIS/CA (stdlib servers + dnslib, D23), SYNTHETIC identifier registry (D24), NCRP CSV/XLSX generator `scripts/lab-ncrp.ps1` (byte-identical per seed). `start.ps1 -Lab` sets lab mode; plain start stops the lab. `test.ps1` starts/stops the lab for its tests. Backend 258 tests pass, UI 42.
+- F03 committed 3d7b79c.
+- F04 DONE (not committed): migration 0003 `app.artifact_blob` (write-once, trigger), `app/blobstore.py` (hash while writing, hard-link into `sha256/ab/cd/<hex>`, 0444, re-check existing), `GET /api/v1/blobs/{sha256}` for Analyst/Reviewer/Auditor (re-hash before and while sending, every read audited, sandbox download), `python -m app.blobcheck`. Backend 312 tests, UI 42.
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 
 ## Next step
-Owner to review the F03 report; on "next": F04 content-addressed file store.
+Owner to review the F04 report; on "next": F05 daily NCRP ingest.
