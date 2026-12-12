@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import i18n from '../i18n'
@@ -39,7 +39,8 @@ describe('Sign in', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeTruthy()
     expect(screen.queryByRole('navigation')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByLabelText('User name'))
+    // Focus moves in an effect just after the first paint, so wait for it (a strict check raced under load).
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('User name')))
   })
 
   it('password, then code, then the health screen', async () => {

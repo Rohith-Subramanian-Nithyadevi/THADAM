@@ -1,0 +1,123 @@
+"""The scam lab's single source of truth: hosts, addresses, registration records and SYNTHETIC identifiers.
+
+Everything here is made up for testing (F03, DECISIONS C12, C16, D23, D24). All names are under `.test`
+(RFC 6761: never delegated on the real internet). Phone numbers, UPI IDs, IFSC codes, bank accounts and
+wallets used by the lab pages and the NCRP generator come only from the lists below, so they can always be
+recognised as SYNTHETIC.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+
+# The lab network (docker-compose.yml, network "lab", internal: no internet).
+LAB_SUBNET = "10.231.203.0/24"
+INFRA_IP = "10.231.203.53"  # lab-infra: DNS, RDAP, WHOIS, lab CA
+WEB_IP = "10.231.203.80"  # lab-web: every lab site (name-based virtual hosts)
+
+# PS section (d) failure types, exact names and order.
+PS_FAILURE_TYPES = (
+    "Page unavailable", "Login required", "Private profile", "Account suspended", "Access denied",
+    "CAPTCHA/bot protection", "Geo-blocked", "Timeout", "Domain expired", "DNS resolution failure",
+)
+
+
+@dataclass(frozen=True)
+class Host:
+    name: str
+    kind: str  # scam-site kind, or "failure fixture"
+    failure: str | None = None  # PS (d) failure type for a failure fixture
+    created: date | None = None  # registration (lab RDAP / WHOIS)
+    expires: date | None = None
+    registrar: int = 0  # index into REGISTRARS
+
+
+SCAM_SITES = (
+    Host("quickprofit-trade.test", "fake trading", created=date(2026, 11, 18), expires=date(2027, 11, 18)),
+    Host("instaloan-cash.test", "fake loan", created=date(2026, 10, 2), expires=date(2027, 10, 2), registrar=1),
+    Host("gov-scheme-subsidy.test", "fake government", created=date(2026, 11, 29), expires=date(2027, 11, 29)),
+    Host("echallan-settle.test", "fake e-challan", created=date(2026, 12, 1), expires=date(2027, 12, 1), registrar=1),
+    Host("green-garden-tips.test", "cloaked page", created=date(2026, 9, 14), expires=date(2027, 9, 14)),
+    Host("daily-notes-blog.test", "injection page", created=date(2026, 8, 20), expires=date(2027, 8, 20), registrar=1),
+    Host("festival-deals-shop.test", "changing-UPI page", created=date(2026, 11, 25), expires=date(2027, 11, 25)),
+    Host("kyc-update-labbank.test", "fake bank KYC", created=date(2026, 12, 5), expires=date(2027, 12, 5), registrar=1),
+    Host("task-earn-daily.test", "fake job/task", created=date(2026, 11, 10), expires=date(2027, 11, 10)),
+    Host("refund-helpdesk.test", "fake customer care", created=date(2026, 10, 30), expires=date(2027, 10, 30), registrar=1),
+)
+
+_FIXTURE_NAMES = (
+    "removed-offer.test", "members-only-club.test", "social-private.test", "social-suspended.test",
+    "restricted-portal.test", "bot-check-shop.test", "region-locked-store.test", "slow-response.test",
+    "expired-bargains.test", "no-such-host.test",
+)
+
+
+def _fixture(name: str, failure: str) -> Host:
+    if failure == "DNS resolution failure":
+        return Host(name, "failure fixture", failure)  # not registered, not in DNS
+    if failure == "Domain expired":
+        return Host(name, "failure fixture", failure, date(2021, 6, 30), date(2026, 6, 30), registrar=1)
+    return Host(name, "failure fixture", failure, date(2023, 3, 15), date(2028, 3, 15))
+
+
+FAILURE_FIXTURES = tuple(_fixture(n, f) for n, f in zip(_FIXTURE_NAMES, PS_FAILURE_TYPES))
+ALL_HOSTS = SCAM_SITES + FAILURE_FIXTURES
+HOSTS = {h.name: h for h in ALL_HOSTS}
+
+# Lab infrastructure names (all answer with INFRA_IP).
+NAMESERVERS = ("ns1.lab-dns.test", "ns2.lab-dns.test")
+MAIL_HOST = "mx.lab-mail.test"
+INFRA_NAMES = NAMESERVERS + (MAIL_HOST, "rdap.lab.test", "whois.lab.test")
+
+REGISTRARS = (
+    {"name": "Lab Registrar One (SYNTHETIC)", "iana_id": "9991", "abuse_email": "abuse@lab-registrar-one.test",
+     "abuse_phone": "+91.9000010101"},
+    {"name": "Example Names Lab Ltd (SYNTHETIC)", "iana_id": "9992", "abuse_email": "abuse@example-names-lab.test",
+     "abuse_phone": "+91.9000010138"},
+)
+
+
+def registration(name: str) -> dict | None:
+    """The lab registry's record for a domain, or None if the name is not registered."""
+    host = HOSTS.get(name)
+    if host is None or host.created is None:
+        return None
+    reg = REGISTRARS[host.registrar]
+    expired = host.expires < date(2026, 12, 12)
+    return {
+        "domain": host.name,
+        "registrar": reg["name"],
+        "registrar_iana_id": reg["iana_id"],
+        "abuse_email": reg["abuse_email"],
+        "abuse_phone": reg["abuse_phone"],
+        "created": host.created,
+        "expires": host.expires,
+        "status": ["redemption period"] if expired else ["client transfer prohibited"],
+        "nameservers": list(NAMESERVERS),
+        "registrant_org": "SYNTHETIC lab registrant (privacy service)",
+    }
+
+
+# ------------------------------------------------------------------ SYNTHETIC identifiers (DECISIONS D24)
+# Real-format numbers so extraction and redaction are tested properly. They are made up; any match with a
+# real subscriber is coincidence. They appear only in lab pages and lab files, which are all marked SYNTHETIC.
+PHONES = tuple(f"{prefix}{n:05d}" for prefix in ("90000", "80000", "70000", "63000")
+               for n in range(10101, 10101 + 10 * 37, 37))
+
+UPI_HANDLE = "labupi"  # not a handle any real bank or app uses
+UPI_IDS = (
+    "quickprofit.desk@labupi", "loan.fee.counter@labupi", "subsidy.reg@labupi", "challan.settle@labupi",
+    "garden.offers@labupi", "festival.deals1@labupi", "festival.deals2@labupi", "festival.deals3@labupi",
+    "festival.deals4@labupi", "kyc.verify.desk@labupi", "task.payout@labupi", "refund.helpdesk@labupi",
+)
+ROTATING_UPI = UPI_IDS[5:9]  # the changing-UPI page cycles through these every 5 minutes
+
+# "LAB" + letter is meant to look made-up; not checked against the official IFSC list.
+# (Real IFSC format: 4-letter bank code, 0, 6-character branch code.)
+IFSC_CODES = ("LABB0001234", "LABK0004521", "LABS0007788", "LABU0000415")
+BANK_ACCOUNTS = ("50100123456781", "60200987654312", "31000456789023", "12340056781234", "90876543210011")
+# Tron-style strings with a made-up body; the checksum is not valid, so they cannot be a real wallet.
+WALLETS = ("TLABsyntheticWa11etAddre55000001", "TLABsyntheticWa11etAddre55000002")
+SOCIAL_HANDLES = ("social-lab.test/quickprofit_signals", "social-lab.test/easyloan_offers",
+                  "social-lab.test/daily_task_jobs", "social-lab.test/refund_support_desk")

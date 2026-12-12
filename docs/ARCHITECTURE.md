@@ -64,7 +64,7 @@ flowchart LR
 | `capture-bus` | One-way job/result channel to the capture service | redis 7.x | No | No | password (capture-only) |
 | `capture` | Visits URLs in a fresh Chromium context; blocks mutating methods; writes artifacts to the outbox | Microsoft Playwright Python image | **No route.** Reaches the outside only through `egress-proxy` | **No** | **None** except capture-bus password |
 | `egress-proxy` | The SSRF guard: resolves names itself, refuses private / loopback / link-local / metadata ranges, connects to the IP it checked, size and time caps, logs every connection | python:3.12-slim + small proxy (our code) | Yes; the **only** service on the capture's outside network | No | None |
-| `lab-web`, `lab-infra` | SYNTHETIC scam sites; lab DNS, RDAP, WHOIS, CA for `.test` domains | python:3.12-slim + nginx | No | No | No |
+| `lab-web`, `lab-infra` | Built in F03. `lab-web`: 10 SYNTHETIC scam sites + 9 serving failure fixtures on HTTP 80 and HTTPS 443 (one lab-CA certificate per host, chosen by SNI). `lab-infra`: lab DNS (53 UDP/TCP, answers only lab `.test` names, refuses everything else, never forwards), RDAP over HTTP (80), WHOIS (43), lab CA (private key on its own volume). Only with `--profile lab`; read-only filesystem, all capabilities dropped, non-root, no ports | `thadam-lab` image: python:3.12.16-slim-bookworm + our `lab/labkit` (Python standard-library servers, `dnslib`, `cryptography`, `openpyxl`) — DECISIONS D23 | No | No | No |
 | LLM runtime | Runs the language model on the host (needed for GPU access on Windows) | native install | No | No | No |
 
 Docker networks:
@@ -74,7 +74,7 @@ Docker networks:
 - `capture_bus` (internal): worker, capture-bus, capture.
 - `capture_proxy` (internal): capture, egress-proxy. This is the capture container's **only** other network, so it has no route out except the proxy.
 - `proxy_egress`: egress-proxy only.
-- `lab` (internal): lab-web, lab-infra, egress-proxy, worker (lab mode only). The capture container never joins it; lab sites are reached through the proxy like any other site.
+- `lab` (internal, fixed subnet `10.231.203.0/24`): lab-infra `10.231.203.53`, lab-web `10.231.203.80`, and `tests` (F03 live lab tests). The egress-proxy joins in F09 and the worker in F10 (lab mode only). The capture container never joins it; lab sites are reached through the proxy like any other site. Lab names resolve only through the lab DNS; the normal resolver does not know them (a test checks this).
 
 F09 tests this: from inside `capture`, a direct connection to an outside IP and a DNS lookup of an outside name must both fail, while the same URL through the proxy works.
 - Only `api` publishes a port, and only on `127.0.0.1:8080`.

@@ -8,6 +8,9 @@ license = "Apache-2.0"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["integration: needs the real compose services (db, redis, worker, beat)"]
+markers = [
+  "integration: needs the real compose services (db, redis, worker, beat)",
+  "lab: needs the running scam lab containers (F03; scripts/test.ps1 starts them)",
+]
 # The test image runs as a non-root user in a read-only app folder, so pytest's cache is switched off.
 addopts = "-ra -p no:cacheprovider"

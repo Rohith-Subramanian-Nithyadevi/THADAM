@@ -4,3 +4,7 @@ pluggy==1.7.0
 Pygments==2.21.0
 pytest==9.2.0
 PyYAML==6.0.4
+# F03: the lab tests query the lab DNS and read the generated XLSX (same pins as lab/requirements.txt).
+dnslib==0.9.26
+openpyxl==3.1.5
+et-xmlfile==2.0.0

@@ -1,0 +1,8 @@
+# Scam lab image (F03). Exact pins, checked on PyPI 2026-12-12 (licences: dnslib BSD-2-Clause (licence file read in the image), openpyxl MIT,
+# et-xmlfile MIT; cryptography/cffi/pycparser as in backend/requirements.txt).
+dnslib==0.9.26
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12

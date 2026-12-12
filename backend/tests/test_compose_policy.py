@@ -139,3 +139,50 @@ def test_only_api_and_tests_get_the_app_key():
     """The key that encrypts TOTP secrets (F02) is given only where it is used."""
     holders = {n for n in SERVICES if "THADAM_APP_KEY" in _env(n)}
     assert holders == {"api", "tests"}
+
+
+# ---------------------------------------------------------------- F03 scam lab
+
+LAB_SERVICES = ("lab-infra", "lab-web")
+
+
+def _nets(name: str) -> list:
+    nets = SERVICES[name].get("networks") or []
+    return list(nets) if isinstance(nets, (list, dict)) else [nets]
+
+
+def test_lab_runs_only_when_asked():
+    for name in LAB_SERVICES:
+        assert SERVICES[name].get("profiles") == ["lab"], name
+
+
+def test_lab_is_alone_on_an_internal_network():
+    """The lab can reach nothing outside, and is not on the app's own networks."""
+    assert COMPOSE["networks"]["lab"].get("internal") is True
+    for name in LAB_SERVICES:
+        assert _nets(name) == ["lab"], name
+
+
+def test_lab_containers_are_locked_down():
+    for name in LAB_SERVICES:
+        svc = SERVICES[name]
+        assert not svc.get("ports"), name
+        assert svc.get("cap_drop") == ["ALL"], name
+        assert svc.get("read_only") is True, name
+        assert "no-new-privileges:true" in svc.get("security_opt", []), name
+        env = _env(name)
+        for secret in SECRET_NAMES:
+            assert secret not in env, (name, secret)
+
+
+def test_only_lab_infra_holds_the_lab_ca_key():
+    holders = {n for n, s in SERVICES.items() if any(str(v).startswith("lab_ca_private:") for v in s.get("volumes", []))}
+    assert holders == {"lab-infra"}
+    web_mounts = [str(v) for v in SERVICES["lab-web"].get("volumes", [])]
+    assert all(v.endswith(":ro") for v in web_mounts), web_mounts
+
+
+def test_no_app_service_joins_the_lab_yet():
+    """F03: only the tests container talks to the lab. The worker joins it in F10, the egress proxy in F09."""
+    members = {n for n in SERVICES if "lab" in _nets(n)}
+    assert members == {"lab-infra", "lab-web", "tests"}

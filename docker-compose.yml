@@ -118,20 +118,75 @@ services:
     volumes:
       - blobs:/data/blobs
       - ./:/repo:ro
-    networks: [internal]
+    # "lab": the F03 lab tests reach the scam lab (scripts/test.ps1 starts it). Both networks are internal.
+    networks: [internal, lab]
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
       worker: { condition: service_started }
       beat: { condition: service_started }
 
+  # ---------------------------------------------------------------- scam lab (F03), only with --profile lab
+  # SYNTHETIC sites and lab DNS/RDAP/WHOIS/CA. Alone on the internal "lab" network: no internet, no port on
+  # the PC, no secrets. Names resolve only through the lab DNS (10.231.203.53). DECISIONS C11, C12, D23.
+  lab-infra:
+    profiles: ["lab"]
+    build: { context: ., dockerfile: lab/Dockerfile }
+    image: thadam-lab:0.1.0
+    restart: unless-stopped
+    command: ["python", "-m", "labkit.infra"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Lets the non-root lab user listen on 53, 80 and 443 inside its own network namespace.
+    sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }
+    volumes:
+      - lab_ca_private:/ca
+      - lab_tls:/tls
+    networks:
+      lab: { ipv4_address: 10.231.203.53 }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  lab-web:
+    profiles: ["lab"]
+    build: { context: ., dockerfile: lab/Dockerfile }
+    image: thadam-lab:0.1.0
+    restart: unless-stopped
+    command: ["python", "-m", "labkit.web"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }
+    volumes:
+      - lab_tls:/tls:ro
+    networks:
+      lab: { ipv4_address: 10.231.203.80 }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 80), 2); socket.create_connection(('127.0.0.1', 443), 2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      lab-infra: { condition: service_healthy }
+
 networks:
   internal:
     internal: true   # no internet: db, redis and inter-service traffic
   ui: {}
   egress: {}
+  lab:
+    internal: true   # scam lab: no internet
+    ipam:
+      config:
+        - subnet: 10.231.203.0/24
 
 volumes:
   pgdata:
   redisdata:
   blobs:
+  lab_ca_private:   # lab CA private key: lab-infra only
+  lab_tls:          # lab CA certificate + one certificate/key per lab host: written by lab-infra, read by lab-web

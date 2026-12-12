@@ -31,6 +31,35 @@ Open **http://127.0.0.1:8080** in a browser. THADAM cannot be opened from other 
 The first start makes a file called `.env` with new random passwords. Keep it. Never share it or put it in git.
 If you delete `.env` but keep the old database, the database will refuse the new passwords.
 
+## Scam lab (SYNTHETIC test websites)
+
+To start THADAM together with the scam lab:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Lab
+```
+
+The lab is a set of made-up websites that copy common scam patterns (fake trading, fake loan, fake bank KYC and
+others), plus 10 pages that fail on purpose, one for each failure type in the problem statement (page unavailable,
+login required, … DNS resolution failure). It has its own small DNS, RDAP and WHOIS service with made-up
+registration records. Every page and record says **SYNTHETIC**. The lab has no internet connection and no port
+on your PC: only THADAM's own containers can reach it. With `-Lab` the screens show the LAB MODE banner.
+A plain `start.ps1` stops the lab again and goes back to offline.
+
+To make a SYNTHETIC NCRP file (CSV and Excel) for testing file intake:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\lab-ncrp.ps1 -Seed 1 -Rows 200
+```
+
+The files go to the `lab-output` folder (not in git). The column layout is the owner's working reference:
+**PLACEHOLDER - NOT THE OFFICIAL SCHEMA**. Every file name, sheet and row says SYNTHETIC. The same seed and row
+count always make byte-identical files (the script prints their SHA-256). Complaint narratives are in English,
+Tamil, Hindi and Tanglish; the Tamil and Hindi wording is a draft that needs a native speaker's check.
+All phone numbers, UPI IDs, IFSC codes and account numbers come from one fixed list in `lab/labkit/catalog.py`.
+They have a real-looking format, so a made-up phone number could belong to a real person: never call or message
+them.
+
 ## Stop
 
 ```powershell
@@ -71,6 +100,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ```
 
 This runs the screen tests and then the server tests against the running services. Start THADAM first.
+The script also starts the scam lab for the lab tests if it is not running, and stops it again afterwards.
 The database tests use their own throwaway databases, so they never add entries to your real audit log.
 
 To measure how fast the audit log takes new entries (the result is in `docs/DATABASE_DESIGN.md` §8):

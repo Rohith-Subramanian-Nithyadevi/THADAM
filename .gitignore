@@ -8,3 +8,5 @@ __pycache__/
 node_modules/
 frontend/dist/
 *.egg-info/
+# SYNTHETIC NCRP files written by scripts/lab-ncrp.ps1
+lab-output/
