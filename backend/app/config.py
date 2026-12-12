@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # Key that encrypts each account's TOTP secret (F02). Given only to the api (and tests);
     # worker and beat start without it. Auth code refuses to run if it is missing.
     thadam_app_key: Annotated[SecretStr, Field(min_length=MIN_SECRET_LENGTH)] | None = None
+    # Key that encrypts and decrypts complaint text only (F06, owner decision 12 Dec). Given to the api and the
+    # worker; it cannot make complainant fingerprints, sign sessions or read TOTP secrets. scripts/init-env.ps1
+    # derives it from THADAM_APP_KEY, so text stored before F06 stays readable; the api checks the pair.
+    thadam_text_key: SecretStr | None = None
 
     # Login and sessions (F02). Times in minutes unless named otherwise.
     session_idle_minutes: int = 30
@@ -56,6 +60,7 @@ class Settings(BaseSettings):
     # "SYNTHETIC-" are accepted. Set true only after disk encryption, retention and role review are done.
     real_data_allowed: bool = False
     ingest_chunk_rows: int = 500
+    extract_chunk_rows: int = 500  # F06: complaints per extraction transaction
     lease_seconds: int = 300
     requeue_after_seconds: int = 120
     # Built UI (frontend/dist copied in by the Dockerfile).

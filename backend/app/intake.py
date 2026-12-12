@@ -352,9 +352,16 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
                          "completed_at = now() WHERE id = %s", (final, ok, quarantined, errors, batch_id))
             conn.execute("UPDATE app.work_item SET state = 'done', lease_owner = NULL, lease_until = NULL, "
                          "last_error = NULL, updated_at = now() WHERE id = %s", (item_id,))
+            if ok:  # F06: the saved complaints go on to indicator extraction
+                conn.execute("INSERT INTO app.work_item (stage, subject_type, subject_id) VALUES ('extract', 'batch', %s) "
+                             "ON CONFLICT (stage, subject_type, subject_id) DO NOTHING", (batch_id,))
             record_event(conn, action="batch.processed", entity_type="batch", entity_id=batch_id,
                          payload={"ok": ok, "quarantined": quarantined, "errors": errors, "state": final})
             conn.commit()
+            if ok:
+                from app import extract
+
+                extract.dispatch(settings, batch_id)
             return "done"
         except BaseException as exc:
             conn.rollback()
@@ -366,24 +373,30 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
 
 
 def reap(settings: Settings) -> list[int]:
-    """Re-queue ingest work whose lease ran out (or that was never picked up); give up after max_attempts."""
+    """Re-queue ingest and extraction work whose lease ran out (or that was never picked up); give up after
+    max_attempts. A dead ingest fails the batch; a dead extraction does not (its complaints are saved)."""
+    from app import extract
+
     with connect(settings, "thadam-reaper") as conn:
         dead = conn.execute(
             "UPDATE app.work_item SET state = 'dead', lease_owner = NULL, updated_at = now(), "
             "last_error = left('Stopped after ' || attempts || ' attempts: ' || coalesce(last_error, 'no error text'), 300) "
-            "WHERE stage = 'ingest' AND state = 'leased' AND lease_until < now() AND attempts >= max_attempts "
-            "RETURNING subject_id").fetchall()
-        for (batch_id,) in dead:
-            conn.execute("UPDATE app.batch SET state = 'failed', completed_at = now() WHERE id = %s", (batch_id,))
-            record_event(conn, action="batch.failed", entity_type="batch", entity_id=batch_id,
-                         payload={"reason": "max_attempts"})
+            "WHERE stage IN ('ingest', 'extract') AND state = 'leased' AND lease_until < now() "
+            "AND attempts >= max_attempts RETURNING stage, subject_id").fetchall()
+        for stage, batch_id in dead:
+            if stage == "ingest":
+                conn.execute("UPDATE app.batch SET state = 'failed', completed_at = now() WHERE id = %s", (batch_id,))
+                record_event(conn, action="batch.failed", entity_type="batch", entity_id=batch_id,
+                             payload={"reason": "max_attempts"})
+            else:
+                record_event(conn, action="extract.failed", entity_type="batch", entity_id=batch_id,
+                             payload={"reason": "max_attempts"})
         again = conn.execute(
             "UPDATE app.work_item SET state = 'queued', lease_owner = NULL, lease_until = NULL, updated_at = now() "
-            "WHERE stage = 'ingest' AND ((state = 'leased' AND lease_until < now()) "
-            "OR (state = 'queued' AND updated_at < now() - make_interval(secs => %s))) RETURNING subject_id",
+            "WHERE stage IN ('ingest', 'extract') AND ((state = 'leased' AND lease_until < now()) "
+            "OR (state = 'queued' AND updated_at < now() - make_interval(secs => %s))) RETURNING stage, subject_id",
             (settings.requeue_after_seconds,)).fetchall()
         conn.commit()
-    ids = [r[0] for r in again]
-    for batch_id in ids:
-        dispatch(settings, batch_id)
-    return ids
+    for stage, batch_id in again:
+        (dispatch if stage == "ingest" else extract.dispatch)(settings, batch_id)
+    return [batch_id for _, batch_id in again]

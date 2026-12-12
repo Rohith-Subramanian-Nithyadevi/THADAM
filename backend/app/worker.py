@@ -62,9 +62,19 @@ def ingest_batch(batch_id: int, db_name: str) -> str:
     return intake.process_batch(settings, int(batch_id), f"worker@{__import__('socket').gethostname()}")
 
 
+@celery_app.task(name="thadam.extract_batch")
+def extract_batch(batch_id: int, db_name: str) -> str:
+    """F06: find indicators in a batch's saved complaints. Safe to run twice (lease + markers + upserts)."""
+    from app import extract
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return extract.process_batch(settings, int(batch_id), f"worker@{__import__('socket').gethostname()}")
+
+
 @celery_app.task(name="thadam.reap")
 def reap() -> list[int]:
-    """F05: re-queue ingest work whose worker died (lease expired); give up after max attempts."""
+    """F05/F06: re-queue ingest and extraction work whose worker died (lease expired); give up after max attempts."""
     from app import intake
 
     return intake.reap(settings)

@@ -55,8 +55,8 @@ flowchart LR
 
 | Service | What it does | Image (pinned in P0) | Has internet | Has DB access | Holds secrets |
 |---|---|---|---|---|---|
-| `api` | REST API, login, permission checks, serves the built UI | python:3.12-slim + app | No | Yes (app role) | `THADAM_APP_KEY` (encrypts TOTP secrets, F02); PII HMAC key (F05) |
-| `worker` | Celery tasks: ingest, extraction, LLM calls, enrichment, scoring, classification, graph, documents (LibreOffice), OCR (Tesseract) | python:3.12-slim + LibreOffice + Tesseract | Yes (DNS/RDAP/WHOIS/feeds), switchable | Yes (app role) | PII HMAC key, feed keys |
+| `api` | REST API, login, permission checks, serves the built UI | python:3.12-slim + app | No | Yes (app role) | `THADAM_APP_KEY` (encrypts TOTP secrets, F02; PII HMAC keys, F05) and `THADAM_TEXT_KEY` (F06). Refuses to start if `THADAM_TEXT_KEY` is not the key derived from `THADAM_APP_KEY` |
+| `worker` | Celery tasks: ingest, extraction, LLM calls, enrichment, scoring, classification, graph, documents (LibreOffice), OCR (Tesseract) | python:3.12-slim + LibreOffice + Tesseract | Yes (DNS/RDAP/WHOIS/feeds), switchable | Yes (app role) | `THADAM_TEXT_KEY` only (F06): decrypts and encrypts narrative text, cannot make PII HMACs or read TOTP secrets. Feed keys later |
 | `beat` | Celery beat: monitoring schedule, lease reaper, feed refresh | same as worker | No | No | No |
 | `migrate` | One-shot (F01): `alembic upgrade head` as the owner role, then exits; api, worker and beat start only after it succeeds | same image as api | No | Yes (owner role) | Owner DB password |
 | `db` | PostgreSQL 16 | postgres:16.x-bookworm | No | — | DB passwords |
@@ -128,7 +128,8 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 | Mapping | `GET /ncrp-fields` (F05); saving a mapping is `POST /batches/{id}/mapping` above | A, R | Field list, labelled PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Listing, editing or deleting saved profiles is **not built** |
 | Narrative | `GET /revisions/{id}/narrative` (F05) | A, R | Redacted complaint text, decrypted for the reader. Logged (`narrative.view`) before it is sent; `Cache-Control: no-store`; always with the "may still contain other people's personal data" warning |
 | Triage | `GET /records` (queue, filters, sort), `GET /records/{id}` | A, R, U | Work queue and case view |
-| Indicators | `GET /indicators/{id}`, `GET /indicators?q=` | A, R, U | Indicator detail, search |
+| Indicators | `GET /revisions/{id}/indicators` (F06) | A, R, U | What the tier-1 rules found in one complaint revision: type, normalised value, display form, source field, character span, extractor, role (`unknown` until F07), plus `extracted` and `rules_version`. No snippet text (complaint text is read only through the audited narrative endpoint). 404 unknown revision |
+| Indicators | `GET /indicators/{id}`, `GET /indicators?q=` | A, R, U | Indicator detail, search. **Not built yet** (F08 / F15) |
 | Capture | `POST /websites/{id}/captures`, `GET /captures/{id}` | A, R | Request re-capture, view result |
 | Files | `GET /api/v1/blobs/{sha256}` (F04) | A, R, U | Logged, re-hashed read of a stored file. Sent as a download with `Content-Security-Policy: sandbox`; only PNG/JPEG/GIF/WebP shown inline; HTML sent as `application/octet-stream` |
 | Intel | `GET /websites/{id}/intel`, `GET /sources`, `PATCH /sources/{id}`, `POST /sources/{id}/refresh` | A (read), D (write) | Blacklist and intel sources |
@@ -158,6 +159,7 @@ Global switch `NETWORK_MODE = offline | lab | online`. In `offline` and `lab`, n
 | MaxMind database update | Licence key in a download request | MaxMind | Existing file used; age shown | manual script | off |
 | Trusted timestamp (RFC 3161) | Only the SHA-256 of the audit chain head | Configured timestamp authority | Queued, sent when online | `TSA_ONLINE` | off |
 | Model download | Model name | Model registry (one time, during setup) | Pre-downloaded in offline bundle | setup only | — |
+| Indicator extraction (F06) | Nothing. Rules and `phonenumbers` run in the worker; the IANA TLD list is a file in the repo (`backend/app/data/iana_tlds.txt`, version 2026121200, downloaded once on 12 Dec with the owner's permission) and is never refreshed online | — | Works | — | — |
 | LLM inference | Nothing leaves; runs on host | — | Works | — | — |
 | Telemetry | Nothing. Docker, Ollama, Vite and Python telemetry disabled where an option exists | — | — | — | off |
 
@@ -169,8 +171,9 @@ Licences checked on PyPI / npm / GitHub on 11 Dec 2026. Feed terms come from the
 
 | Tool | Used for | Library or program | Licence / terms for police use | API key | Works offline | Native Windows / WSL2 / Docker |
 |---|---|---|---|---|---|---|
-| iocsearcher 3.1.3 | Tier-1 indicator extraction (URLs, emails, phones, handles, crypto, analytics IDs) | Python library | MIT | No | Yes | Docker (worker) |
-| phonenumbers 9.0.x | Indian phone parsing | Library | Apache-2.0 | No | Yes | Docker |
+| ~~iocsearcher 3.1.3~~ | **Replaced in F06** by our own rules (`backend/app/extract.py`), DECISIONS C21: 29 packages / 155 MB and three dependencies with no licence in their metadata | — | — | — | — | — |
+| phonenumbers 9.0.45 | Phone numbers in complaint text (Indian and foreign, Unicode digits), E.164 form (F06) | Library | Apache-2.0 | No | Yes | Docker (api, worker) |
+| IANA TLD list 2026121200 | Which endings are real top-level domains, so `invoice.pdf` or `Mr.Kumar` are not read as web addresses (F06) | Data file in the repo | Public data from IANA | No | Yes (file) | — |
 | tldextract 5.4.0 | Registrable domain via Public Suffix List (bundled snapshot; online refresh disabled) | Library | BSD-3-Clause | No | Yes (bundled list) | Docker |
 | RapidFuzz 3.14.x | Edit distance, Jaro-Winkler for look-alikes | Library | MIT | No | Yes | Docker |
 | PostgreSQL pg_trgm | Fast candidate search for look-alikes | DB extension | PostgreSQL licence | No | Yes | Docker (db) |

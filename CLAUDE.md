@@ -28,7 +28,7 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 ## Dates
 - Abstract deadline: 25 Dec 2026 (owner). Event: 29 Jan 2027, Chennai (third-party listing; confirm).
 
-## Current status (12 Dec 2026, after F05 backend)
+## Current status (12 Dec 2026, after F06)
 - Phase 1 approved 12 Dec. Phase 2 started. First commit 7359c90 on master.
 - F00 DONE: compose (db, redis, api, worker, beat; `tests` profile), `scripts/start.ps1` / `stop.ps1` / `test.ps1` / `init-env.ps1`, `GET /api/v1/health` with reason codes, UI shell + System health screen (React, EN/Tamil, bundled Noto fonts) served at http://127.0.0.1:8080. UI 17 tests, backend 52 tests pass. Clean-clone run passed 12 Dec.
 - F01 DONE (not committed): migration 0001 (extensions, schemas app/cfg/gov/audit, app.app_user, audit.event hash chain with triggers, audit.verify_chain), roles thadam_owner/thadam_app/thadam_readonly, one-shot `migrate` service, tests on throwaway databases (`backend/tools/scratch_db.py`), benchmark `python -m tools.bench_audit`. Backend 87 tests pass. Audit throughput 1,286-1,431 events/s (MEASURED).
@@ -39,8 +39,10 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - F04 DONE (not committed): migration 0003 `app.artifact_blob` (write-once, trigger), `app/blobstore.py` (hash while writing, hard-link into `sha256/ab/cd/<hex>`, 0444, re-check existing), `GET /api/v1/blobs/{sha256}` for Analyst/Reviewer/Auditor (re-hash before and while sending, every read audited, sandbox download), `python -m app.blobcheck`. Backend 312 tests, UI 42.
 - F04 committed fd09e6d. C19 ACCEPTED (owner): Admin has no access to evidence files; 256 MiB kept for now (uncommitted doc change).
 - F05 PARTIAL (not committed): migration 0004 (gov.ncrp_canonical_field + gov.mapping_profile seeded PLACEHOLDER, app.batch/batch_row/complaint/complaint_revision/work_item), `app/ncrp_file.py`, `app/pii.py`, `app/intake.py`, `app/intake_api.py`, worker tasks `thadam.ingest_batch` / `thadam.reap` (beat 60 s). Real-data guard on by default (SYNTHETIC- ack numbers only). 50 MB / 200,000 rows. openpyxl now runtime. Backend 361 tests, UI 42. Wireframe 02 approved 12 Dec; Intake screens built (`pages/IntakePage.tsx`) and checked in the browser. Backend 363 tests, UI 68. Also fixed an F04 bug: `BlobStore.put` insert now `ON CONFLICT DO NOTHING` (parallel writers could fail on the storage_path key).
+- F05 committed 2359dab (with the browser-check fixes).
+- F06 DONE (not committed): migration 0005 (app.indicator / app.sighting / app.extraction; queues batches saved before F06), `app/extract.py` (own rules + phonenumbers 9.0.45, IANA TLD list 2026121200 in `app/data/`), worker task `thadam.extract_batch` queued after ingest, stage-aware reaper, `GET /api/v1/revisions/{id}/indicators`. Worker holds only `THADAM_TEXT_KEY` (HKDF of THADAM_APP_KEY; api refuses to start on mismatch; init-env adds it). Frozen eval set `backend/tools/data/SYNTHETIC_extract_eval_v1.jsonl` (224, SHA checked): F1 1.000 all 15 types; `python -m tools.eval_extract --lab 2000`. Backend 453 tests, UI 68. DECISIONS C21. No screen yet (F15).
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 
 ## Next step
-Owner reviews the F05 report; on "next": F06 indicator extraction.
+Owner reviews the F06 report; on "next": F07 local LLM adapter and role labelling.

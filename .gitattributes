@@ -2,3 +2,6 @@
 *.sh text eol=lf
 *.py text eol=lf
 *.yml text eol=lf
+# Frozen data files whose SHA-256 is checked by tests: never change their bytes on checkout.
+backend/tools/data/* -text
+backend/app/data/* -text

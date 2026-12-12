@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app import __version__
-from app import auth_api, blobs_api, intake_api, users_api
+from app import auth_api, blobs_api, indicators_api, intake_api, pii, users_api
 from app.config import Settings, get_settings
 from app.health import overall_status, run_all
 
@@ -54,6 +54,7 @@ def create_app(static_dir: str | None) -> FastAPI:
     app.include_router(users_api.router)
     app.include_router(blobs_api.router)
     app.include_router(intake_api.router)
+    app.include_router(indicators_api.router)
 
     @app.get("/api/v1/health")
     def health(response: Response, settings: Settings = Depends(get_settings)) -> dict:
@@ -88,4 +89,5 @@ def create_app(static_dir: str | None) -> FastAPI:
     return app
 
 
+pii.check_text_key(get_settings())  # refuse to start with a text key that does not match the app key (F06)
 app = create_app(get_settings().static_dir)

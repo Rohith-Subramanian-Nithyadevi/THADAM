@@ -20,7 +20,7 @@ COMPOSE = yaml.safe_load((REPO / "docker-compose.yml").read_text(encoding="utf-8
 SERVICES = COMPOSE["services"]
 
 SECRET_NAMES = ("POSTGRES_PASSWORD", "THADAM_OWNER_DB_PASSWORD", "THADAM_APP_DB_PASSWORD", "REDIS_PASSWORD",
-                "THADAM_APP_KEY")
+                "THADAM_APP_KEY", "THADAM_TEXT_KEY")
 
 
 def test_only_api_publishes_ports():
@@ -139,6 +139,13 @@ def test_only_api_and_tests_get_the_app_key():
     """The key that encrypts TOTP secrets (F02) is given only where it is used."""
     holders = {n for n in SERVICES if "THADAM_APP_KEY" in _env(n)}
     assert holders == {"api", "tests"}
+
+
+def test_the_worker_gets_only_the_text_key():
+    """F06 (owner decision 12 Dec): the worker reads complaint text with a key that can do nothing else."""
+    holders = {n for n in SERVICES if "THADAM_TEXT_KEY" in _env(n)}
+    assert holders == {"api", "worker", "tests"}
+    assert "THADAM_APP_KEY" not in _env("worker") and "THADAM_TEXT_KEY" not in _env("beat")
 
 
 # ---------------------------------------------------------------- F03 scam lab

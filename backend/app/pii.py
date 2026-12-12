@@ -5,7 +5,8 @@
 - The narrative has *that complainant's own* name, mobile and e-mail replaced by tokens, then is encrypted.
   It can still contain other people's personal data; nothing here claims full anonymisation.
 Keys are derived from THADAM_APP_KEY with HKDF, one per purpose, so the TOTP key, the HMAC key and the
-narrative key are all different.
+narrative key are all different. The narrative (complaint-text) key also travels on its own as THADAM_TEXT_KEY
+(F06): the worker gets only that one, so it can read and write complaint text but cannot make fingerprints.
 """
 
 from __future__ import annotations
@@ -107,8 +108,32 @@ def redact(text: str, *, name: str, mobile: str, email: str) -> tuple[str, dict[
     return text, counts
 
 
+TEXT_KEY_PURPOSE = b"thadam narrative v1"
+
+
+def _derived_text_key(settings: Settings) -> str:
+    return base64.urlsafe_b64encode(_key(settings, TEXT_KEY_PURPOSE)).decode("ascii")
+
+
+def new_text_key() -> str:
+    """A random key in the same format (for tests: a key that does not match the app key)."""
+    return Fernet.generate_key().decode("ascii")
+
+
+def check_text_key(settings: Settings) -> None:
+    """The api holds both keys: THADAM_TEXT_KEY must be the one derived from THADAM_APP_KEY, or text written
+    by the api and the worker would not be readable by the other. Raises RuntimeError on a mismatch."""
+    if settings.thadam_app_key is None or settings.thadam_text_key is None:
+        return
+    if not hmac.compare_digest(settings.thadam_text_key.get_secret_value(), _derived_text_key(settings)):
+        raise RuntimeError("THADAM_TEXT_KEY does not belong to THADAM_APP_KEY: delete the THADAM_TEXT_KEY line "
+                           "from .env, run scripts/init-env.ps1 again, then restart THADAM.")
+
+
 def _fernet(settings: Settings) -> Fernet:
-    return Fernet(base64.urlsafe_b64encode(_key(settings, b"thadam narrative v1")))
+    if settings.thadam_text_key is not None:
+        return Fernet(settings.thadam_text_key.get_secret_value().encode("ascii"))
+    return Fernet(_derived_text_key(settings).encode("ascii"))
 
 
 def encrypt_narrative(settings: Settings, text: str) -> bytes:

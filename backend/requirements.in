@@ -12,3 +12,7 @@ sqlalchemy==2.1.10
 argon2-cffi==25.1.0
 pyotp==2.12.5
 cryptography==51.0.1
+# F05: reads XLSX uploads (moved from the dev requirements, DECISIONS C20(f)).
+openpyxl==3.1.5
+# F06 (owner decision 12 Dec): phone numbers in complaint text, Indian and foreign. Apache-2.0. No dependencies.
+phonenumbers==9.0.45

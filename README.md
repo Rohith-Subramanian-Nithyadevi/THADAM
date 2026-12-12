@@ -140,6 +140,23 @@ while files are being saved. A file with new column names opens **Match the colu
 and it sends the file again after saving. **Open** shows a file's rows, the reason for each row set aside, and
 **Show text** for the complaint text (each opening is recorded in the audit log).
 
+## Indicators found in complaints (F06, no screen yet)
+
+After a file is saved, the worker reads every saved complaint and stores the web addresses, domains, IP
+addresses, e-mails, phone and WhatsApp numbers, social profiles and handles, UPI IDs, payment links, IFSC codes,
+bank accounts (only next to a word such as "account") and crypto wallets (only with a valid checksum) that it
+finds, from the suspect columns and the complaint text. Nothing is sent outside the machine. Whose identifier it
+is (suspect, victim, someone else) is **not decided yet** (role `unknown` until F07). Each file's run is recorded
+in the audit log (`extract.batch`). The screen comes with F15; until then the list is at
+`GET /api/v1/revisions/{id}/indicators` (Analyst, Reviewer, Auditor).
+
+To measure the rules on the frozen SYNTHETIC test set (224 complaints in English, Tamil, Hindi and Tanglish,
+written by the team, not real complaints), and on 2,000 complaints from the lab file generator:
+
+```powershell
+docker compose --profile test run --rm --no-deps tests python -m tools.eval_extract --lab 2000
+```
+
 ## The System health screen
 
 | Word | Meaning |

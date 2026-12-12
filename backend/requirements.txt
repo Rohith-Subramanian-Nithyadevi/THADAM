@@ -28,6 +28,7 @@ openpyxl==3.1.5
 MarkupSafe==3.0.4
 opentelemetry-api==1.46.1
 packaging==26.3
+phonenumbers==9.0.45
 prompt_toolkit==3.0.53
 psycopg==3.3.10
 psycopg-binary==3.3.10

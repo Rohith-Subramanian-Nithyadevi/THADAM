@@ -293,6 +293,8 @@ Formula rule: a cell is formula-like if it starts with `=`, `@`, tab or carriage
 | is_synthetic | boolean | no | |
 | UNIQUE (type, value_norm) | | | De-duplication: one row per real thing |
 
+As built in F06 (migration 0005): `value_norm` is 1–2048 characters. The app role has SELECT and INSERT, and UPDATE on `last_seen_at` and `is_synthetic` only (column grants): it cannot change a value or delete an indicator. `is_synthetic` stays true only while every sighting comes from a SYNTHETIC complaint. The `app.domain` and `app.url` side tables below come with F08.
+
 **app.domain**: extra columns when `indicator.type = 'domain'`. Primary key is also a foreign key to `indicator` (1:1).
 
 | Column | Type | Null | Meaning |
@@ -316,6 +318,8 @@ Formula rule: a cell is formula-like if it starts with `=`, `@`, tab or carriage
 
 **app.sighting**: one mention of an indicator in a complaint (or on a page).
 
+As built in F06 (migration 0005): `complaint_revision_id` is **NOT NULL** for now (only complaints are read); `capture_id`, `llm_call_id` and the CHECK below are added with the capture (F09) and model (F07) features. Extra columns: `rule text` (which rule matched, `^[a-z0-9_.-]{1,40}$`), `rules_version text` (`tier1-2026.12.12`), `created_at`. `source_field` is checked against `^[a-z_]{2,40}$`; `span_end > span_start` when both are set. A unique index `sighting_once (complaint_revision_id, indicator_id, source_field, coalesce(span_start, -1))` makes a re-run add nothing. The app role has SELECT and INSERT only: no UPDATE, no DELETE (role labelling in F07 will get a column grant on `role`, `role_confidence`, `llm_call_id`).
+
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id | bigint PK | no | |
@@ -330,6 +334,18 @@ Formula rule: a cell is formula-like if it starts with `=`, `@`, tab or carriage
 | role_confidence | numeric(4,3) | yes | 0–1 |
 | llm_call_id | bigint FK llm_call | yes | Which model call set the role |
 | CHECK (complaint_revision_id IS NOT NULL OR capture_id IS NOT NULL) | | | Every sighting has a source |
+
+**app.extraction** (F06): marks that a revision has been read by one version of the rules, so a stopped job restarts where it stopped.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| complaint_revision_id | bigint FK complaint_revision | no | |
+| rules_version | text | no | |
+| sighting_count | integer | no | How many sightings this run stored |
+| extracted_at | timestamptz | no | |
+| PRIMARY KEY (complaint_revision_id, rules_version) | | | One mark per revision per rules version |
+
+The app role has SELECT and INSERT only. A new rules version (a later feature) reads every revision again; the old sightings stay, tagged with their version.
 
 **app.llm_call**: one call to the local model (the "trace").
 
@@ -982,6 +998,7 @@ Stated honestly (DECISIONS C5). The design is safe for SYNTHETIC data now. **Bef
 | Suspect fields | Yes, in clear | Text | Analyst, Reviewer, Auditor | These are the investigation targets; needed in clear |
 | Narrative (`Crime_Additional_Information`) | Yes | Complainant's own identifiers replaced by tokens, then **encrypted** in the app | Analyst, Reviewer; each view audited | **May still contain other personal data** (relatives, the victim's own account, third parties). The tool cannot guarantee full anonymisation of free text |
 | Sighting snippets, LLM prompts | Yes | Encrypted like the narrative | Same | Same as narrative |
+| Indicator values found in narratives (F06) | Yes, in clear | Text in `app.indicator` | Analyst, Reviewer, Auditor | A narrative can name other people's phone numbers, e-mails or bank accounts (a relative, the victim's own second account). The rules cannot tell whose an identifier is; F07 labels the role. Until then such values sit next to the suspects' in clear. The complainant's own mobile and e-mail are replaced before extraction, so they are not extracted (checked on the 20,000-row SYNTHETIC file: 0 of 30 mobiles and 0 of 15,233 e-mails, MEASURED) |
 | Captured web pages | Yes | Files in the blob store | Analyst, Reviewer, Auditor | Scam pages can show victims' data; treated as evidence |
 | Backups | Yes | Encrypted dump + blob copy | Admin | Key management is manual |
 

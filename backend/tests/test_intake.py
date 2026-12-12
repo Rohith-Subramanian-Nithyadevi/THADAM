@@ -77,8 +77,11 @@ def settings(db, tmp_path):
 @pytest.fixture(autouse=True)
 def dispatched(monkeypatch):
     """Records worker tasks instead of sending them: a real worker must never see a scratch database."""
+    from app import extract
+
     calls = []
     monkeypatch.setattr(intake, "dispatch", lambda settings, batch_id: calls.append(batch_id))
+    monkeypatch.setattr(extract, "dispatch", lambda settings, batch_id: None)  # F06 stage, tested in test_extract
     return calls
 
 
@@ -400,7 +403,8 @@ def test_processing_builds_complaints_and_clears_the_staged_narrative(client, an
     assert q(db, "SELECT count(*) FROM app.complaint_revision") == [(120,)]
     assert q(db, "SELECT count(*) FROM app.batch_row WHERE narrative_enc IS NOT NULL") == [(0,)]
     assert q(db, "SELECT count(*) FROM app.complaint WHERE latest_revision_id IS NULL") == [(0,)]
-    assert q(db, "SELECT state FROM app.work_item") == [("done",)]
+    assert q(db, "SELECT state FROM app.work_item WHERE stage = 'ingest'") == [("done",)]
+    assert q(db, "SELECT state FROM app.work_item WHERE stage = 'extract'") == [("queued",)]  # F06 follows
     assert [e[3]["ok"] for e in events(db, "batch.processed")] == [120]
     langs = {r[0] for r in q(db, "SELECT narrative_lang FROM app.complaint_revision")}
     assert {"en", "ta", "hi", "tanglish"} <= langs
@@ -463,7 +467,7 @@ def test_crash_mid_batch_loses_and_duplicates_nothing(client, analyst, settings,
     assert intake.process_batch(settings, b["id"], "worker-2") == "done"
     assert q(db, "SELECT count(*) FROM app.complaint_revision") == [(120,)]
     assert q(db, "SELECT count(*), count(DISTINCT batch_row_id) FROM app.complaint_revision") == [(120, 120)]
-    assert q(db, "SELECT state, attempts FROM app.work_item") == [("done", 2)]
+    assert q(db, "SELECT state, attempts FROM app.work_item WHERE stage = 'ingest'") == [("done", 2)]
     final = client.get(f"{API}/batches/{b['id']}").json()
     assert (final["ok_count"], final["pending_count"]) == (120, None)  # counted only while the batch is open
 
