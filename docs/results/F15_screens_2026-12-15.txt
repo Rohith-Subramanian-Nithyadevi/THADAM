@@ -2,7 +2,7 @@ F15 Triage queue and Case view - MEASURED 15 Dec 2026, owner's dev laptop, SYNTH
 
 UI type check + tests: 91 passed. tests/test_triage.py: 14 passed (after the queue query was rewritten).
 tests/test_triage.py + test_review_flow.py + test_score_flow.py on a staging copy, before that rewrite: 100 passed.
-FULL scripts/test.ps1 with F15: STARTED, RESULT NOT SEEN when this file was written. Run it again and write the result here.
+FULL scripts/test.ps1 with F15: backend 1274 passed in 28:12, capture isolation 20/20, exit code 0.
 
 Keyboard-only walk in real Chromium (1366x768): sign in, upload, queue, case, decision, approval by a Reviewer, bundle and
 seal check, draft notice. No mouse, no sideways scrolling in English or Tamil, no console error (only the expected 401
