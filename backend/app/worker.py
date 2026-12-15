@@ -23,7 +23,8 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
     timezone="UTC",
     # F07: model calls go to their own queue, served by the llm-worker one at a time (owner decision 12 Dec).
-    task_routes={"thadam.label_batch": {"queue": "llm"}},
+    # F14: notices are written by the doc-worker, the only container with LibreOffice.
+    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"}},
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
         "reap-leases": {"task": "thadam.reap", "schedule": 60.0},
@@ -32,6 +33,7 @@ celery_app.conf.update(
         # F10: domain lookups (DNS, RDAP/WHOIS, IP RDAP), gated by NETWORK_MODE and the *_ONLINE switches.
         "enrich-tick": {"task": "thadam.enrich_tick", "schedule": 10.0, "args": [settings.postgres_db]},
         "score-tick": {"task": "thadam.score_tick", "schedule": 10.0, "args": [settings.postgres_db]},
+        "notice-tick": {"task": "thadam.notice_tick", "schedule": 15.0, "args": [settings.postgres_db]},
     },
 )
 
@@ -142,3 +144,13 @@ def score_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return score.tick(settings, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes))
+
+
+@celery_app.task(name="thadam.notice_tick")
+def notice_tick(db_name: str) -> dict | str:
+    """F14 (doc-worker only): write the DOCX and PDF of drafted notices."""
+    from app import notice
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return notice.tick(settings)

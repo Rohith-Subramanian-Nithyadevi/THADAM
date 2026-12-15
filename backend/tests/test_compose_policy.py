@@ -291,3 +291,13 @@ def test_internet_lookups_are_off_by_default():
         assert _env("worker")[switch] == f"${{{switch}:-false}}", switch
         for name in ("api", "beat", "llm-worker", "capture", "egress-proxy"):
             assert switch not in _env(name), (name, switch)
+
+
+def test_the_document_converter_is_locked_in():
+    """F14: LibreOffice reads text that came from complaints and pages: no internet, no keys, read-only disk."""
+    d = SERVICES["doc-worker"]
+    assert set(_nets("doc-worker")) == {"internal"}
+    assert d["read_only"] is True and d["cap_drop"] == ["ALL"] and "no-new-privileges:true" in d["security_opt"]
+    assert not {k for k in _env("doc-worker") if "KEY" in k or "CAPTURE" in k or "OWNER" in k}
+    assert d["command"][d["command"].index("-Q") + 1] == "docs"
+    assert "ports" not in d and d["volumes"] == ["blobs:/data/blobs"]

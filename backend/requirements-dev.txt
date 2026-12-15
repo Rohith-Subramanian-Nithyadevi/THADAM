@@ -7,3 +7,5 @@ PyYAML==6.0.4
 # F03: the lab tests query the lab DNS (same pin as lab/requirements.txt). openpyxl and et-xmlfile are in
 # requirements.txt since F05 (the api reads uploaded XLSX files).
 dnslib==0.9.26
+# F14: reads the text of the notice PDF in tests.
+pypdf==7.4.0

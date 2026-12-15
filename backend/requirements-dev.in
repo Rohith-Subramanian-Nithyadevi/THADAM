@@ -1,3 +1,5 @@
 # Test-only dependencies (installed in the "test" image stage, never in the runtime image).
 pytest==9.2.0
 pyyaml==6.0.4
+# F14: reads the text of the notice PDF in tests. BSD-3-Clause, 439 kB.
+pypdf==7.4.0

@@ -731,6 +731,14 @@ Consequence for the demo: at least **two Reviewer accounts** are needed (one dec
 
 ### 4.10 Schema `gov` / `app` — notices and evidence
 
+**Built in F14 (migration 0015, 15 Dec; DECISIONS C32).** Changes from the design below:
+- `gov.notice_template`: the text itself is in the row (`subject_en/ta`, `justification_en/ta`, `website_types`), no DOCX file. Three PLACEHOLDER rows.
+- `gov.legal_mapping`: `fraud_type_code`, `version`, `provisions`, `is_placeholder`, `reviewed_by`, `active`. **Empty** until the owner's table arrives.
+- `gov.legal_setting`: `value_en`, `value_ta` (PLACEHOLDER).
+- `app.notice` links to its websites only through `app.notice_item` (several records of one template may share a notice; campaigns come with F22). `provisions` is text plus `provisions_source` (officer / legal_mapping). `app.notice_item` holds `decision_id` (the approved human decision, filled by the trigger) and `bundle_id` (the sealed evidence bundle); addresses, times and IPs are read from the bundle.
+- `app.notice_file` (DOCX and PDF hashes, tool versions; insert-only) and `app.notice_job` (queue) are new. There is no `state` column: the state is read from the job and the latest approval.
+- `app.enforce_maker_checker()` now also covers `subject_type = 'notice'`.
+
 **gov.notice_template**: `id`, `code text`, `version integer`, `applies_to_website_types text[]`, `applies_to_fraud_types text[]`, `docx_sha256 bytea FK artifact_blob`, `is_placeholder boolean`, `state config_state`, `approved_by uuid`. `UNIQUE (code, version)`.
 
 **gov.legal_mapping**: `id`, `fraud_type_code FK gov.fraud_type`, `bns_provisions text`, `it_act_provisions text`, `other_acts text`, `is_placeholder boolean DEFAULT true`, `reviewed_by text NULL` (counsel name when reviewed), `version integer`.

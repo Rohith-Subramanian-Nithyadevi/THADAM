@@ -19,3 +19,6 @@ phonenumbers==9.0.45
 # F10 (owner approval 13 Dec): DNS queries of every record type (A, AAAA, NS, MX, TXT, CNAME, SOA). ISC licence.
 # No dependencies; wheel 360,455 bytes, sha256 af15f7d3...3340fd8 (MEASURED 13 Dec).
 dnspython==2.9.2
+# F14 (owner's general permission, 15 Dec): writes the notice DOCX. MIT; needs lxml (BSD-3-Clause) and
+# typing_extensions (already here). Wheels 252 kB and 5.3 MB from PyPI (MEASURED 15 Dec).
+python-docx==1.2.0

@@ -268,7 +268,12 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Check it: `tests/test_evidence.py`; mutation check `sh /scratch/mutate_evidence.sh` (same command as the others). Results: `docs/results/F13_evidence_2026-12-15.txt`.
 - Not done: payment items 7-10 (F17), the s.63 certificate draft (P3), opening the WACZ in an outside viewer.
 
+**F14 built 15 Dec.** Draft Section 79(3)(b) notice, PS (o): migration 0015, `app/notice.py` (rules), `app/notice_api.py`, `app/noticedoc.py` (the document), service `doc-worker`. Decisions: C32.
+- Check it: `tests/test_notice.py` (runs the real LibreOffice in the tests image); mutation check `sh /scratch/mutate_notice.sh`. Results: `docs/results/F14_notice_2026-12-15.txt`.
+- The `test` image is now built on the `docs` image (it needs LibreOffice), so the first build downloads 131 MB.
+
 ## 7. Open questions for the owner
+- F14: **the BNS / IT Act table (A12) is not in the project files.** Please send it again; until then the officer types the provisions. Also needed from the Wing or counsel: office name and address, response period, the direction's wording, and a Tamil speaker's check of the notice text.
 - F11: the seed weights, levels (25/50/75), hard rules (D07, P08 → at least High) and parameters (90 days, 30 days, 2 complaints, 1 neighbour) are PLACEHOLDER starting values. The Wing should set them (a new config version; v1 stays as it is).
 - F11: C26 (c), (d), (e), (h) PROPOSED.
 - F11: the Tamil rule titles and reasons need a Tamil speaker's review.

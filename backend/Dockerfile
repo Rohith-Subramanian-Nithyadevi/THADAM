@@ -1,5 +1,6 @@
 # One image for api, worker and beat. Build context: the repository root.
-# Stages: frontend-test (typecheck + UI tests) -> frontend-build (only if tests pass) -> runtime -> test.
+# Stages: frontend-test (typecheck + UI tests) -> frontend-build (only if tests pass) -> runtime (api, worker, beat)
+#         docs-os (LibreOffice + Noto fonts) + runtime's files -> docs (doc-worker, F14) -> test.
 
 FROM node:22.24.0-bookworm-slim AS frontend-test
 WORKDIR /fe
@@ -30,7 +31,28 @@ USER app
 EXPOSE 8080
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-server-header"]
 
-FROM runtime AS test
+# F14: LibreOffice turns the notice DOCX into the PDF. Only the doc-worker (no internet, no text key) has it.
+# Its own stage, so a code change does not download it again (131 MB, Debian bookworm, MEASURED 15 Dec).
+FROM python:3.12.16-slim-bookworm AS docs-os
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-noto-core \
+ && rm -rf /var/lib/apt/lists/*
+RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+ && mkdir -p /data/blobs /outbox && chown app:app /data/blobs /outbox && chmod 2770 /outbox
+
+FROM docs-os AS docs
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /srv
+COPY --from=runtime /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=runtime /usr/local/bin /usr/local/bin
+COPY --from=runtime /srv /srv
+USER app
+CMD ["celery", "-A", "app.worker", "worker", "-Q", "docs", "--loglevel=INFO", "--concurrency=1"]
+
+FROM docs AS test
 USER root
 COPY backend/requirements-dev.txt .
 RUN pip install -r requirements-dev.txt

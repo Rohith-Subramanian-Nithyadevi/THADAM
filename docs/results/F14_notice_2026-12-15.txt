@@ -1,0 +1,39 @@
+F14 draft Section 79(3)(b) notice - MEASURED 15 Dec 2026, owner's dev laptop, SYNTHETIC data only.
+
+Full scripts/test.ps1: backend 1258 passed (32 min 16 s); UI 69 passed; capture isolation 20/20; egress-proxy back to
+offline afterwards. After it, tests were added or sharpened (below) and tests/test_notice.py re-run: 52 passed.
+
+Mutation check (tools/mutate_notice.sh): 26 deliberate breaks. First pass 22 caught; M2, M9, M18 and M22 were not. The
+app was right in all four; the tests did not look closely enough. Tests sharpened and the four re-run: caught. 26/26.
+
+M1 approval of the record not needed (db) -> 1 failed, 48 deselected in 9.57s
+M2 any decision counts (db) -> 3 passed, 47 deselected in 19.83s
+M3 item without an approved decision (db) -> 1 failed, 49 deselected in 10.35s
+M4 template of another category (db) -> 1 failed, 49 deselected in 9.81s
+M5 author approves own notice (db) -> 1 failed, 49 deselected in 12.84s
+M6 checker who decided on a record (db) -> 1 failed, 49 deselected in 11.59s
+M7 checker who approved a record (db) -> 1 failed, 48 deselected in 14.21s
+M8 supplied maker kept (db) -> 1 failed, 49 deselected in 11.06s
+M9 approval with newer decisions (db) -> 1 passed, 49 deselected in 12.77s
+M10 approval before the files (db) -> 1 failed, 49 deselected in 10.91s
+M11 blank rank (db) -> 1 failed, 1 passed, 46 deselected in 17.90s
+M12 notice rows changeable -> 1 failed, 47 deselected in 10.50s
+M13 blockers ignored -> 1 failed, 49 deselected in 10.02s
+M14 blank officer fields accepted -> 1 failed, 35 deselected in 11.66s
+M15 provisions guessed -> 1 failed, 49 deselected in 11.39s
+M16 different templates mixed -> 1 failed, 49 deselected in 12.03s
+M17 future order date -> 1 failed, 49 deselected in 9.82s
+M18 unconfirmed flags are findings -> 1 passed, 49 deselected in 12.28s
+M19 direction characters kept -> 1 failed, 49 deselected in 2.34s
+M20 no second try -> 1 failed, 49 deselected in 12.88s
+M21 no watermark -> 1 failed, 49 deselected in 14.78s
+M22 no Tamil font -> 1 passed, 49 deselected in 14.54s
+M23 hashes left out of the files -> 1 failed, 49 deselected in 12.81s
+M24 admin reads notices -> 1 failed, 2 passed, 47 deselected in 23.18s
+M25 download not audited -> 1 failed, 49 deselected in 10.38s
+M26 draft banner missing -> 1 failed, 48 deselected in 10.51s
+re-run: M2 -> 1 failed; M9 -> 1 failed; M18 -> 1 failed; M22 -> 1 failed
+
+Downloads for F14: Debian bookworm libreoffice-writer-nogui + fonts-noto-core (131 MB, 402 MB on disk); PyPI python-docx
+1.2.0 (252 kB), lxml 6.2.1 (5.3 MB), pypdf 7.4.0 (439 kB, tests only).
+Not verified: opening the DOCX in Microsoft Word; the Tamil wording (DRAFT); every legal sentence (PLACEHOLDER).

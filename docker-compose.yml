@@ -109,6 +109,26 @@ services:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
+  # F14: writes the DOCX and PDF of draft notices (LibreOffice). Own container: the converter reads text that came
+  # from complaints and web pages, so it gets no internet, no text key, a read-only disk and no extra rights.
+  doc-worker:
+    build: { context: ., dockerfile: backend/Dockerfile, target: docs }
+    image: thadam-docs:0.1.0
+    restart: unless-stopped
+    environment: *backend-env
+    command: ["celery", "-A", "app.worker", "worker", "-Q", "docs", "--loglevel=INFO", "--concurrency=1",
+              "--hostname=docs@%h"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - blobs:/data/blobs
+    networks: [internal]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
   # F07: calls to the local model, on their own queue and one at a time, so slow answers never hold up
   # ingest or extraction (owner decision 12 Dec). Same image and the same text-only key as the worker.
   llm-worker:
