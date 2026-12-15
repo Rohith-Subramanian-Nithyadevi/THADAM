@@ -419,7 +419,7 @@ def latest(conn: psycopg.Connection, ind_id: int) -> dict | None:
         return None
     flags = conn.execute(
         "SELECT f.rule_code, ru.title_en, ru.title_ta, ru.ps_reference, f.family, f.weight, f.applicable, f.result, "
-        "f.reason_en, f.reason_ta, f.evidence FROM app.flag_result f JOIN cfg.rule ru ON ru.config_id = %s "
+        "f.reason_en, f.reason_ta, f.evidence, f.id FROM app.flag_result f JOIN cfg.rule ru ON ru.config_id = %s "
         "AND ru.rule_code = f.rule_code WHERE f.score_run_id = %s ORDER BY ru.position", (row[14], row[0])).fetchall()
     from app import review  # F12: what a person said about each rule outcome (never changes the numbers)
 
@@ -432,6 +432,6 @@ def latest(conn: psycopg.Connection, ind_id: int) -> dict | None:
         "config": {"id": row[14], "version": row[15], "sha256": row[16], "active": row[17] == "active"},
         "scorer_version": row[18], "inputs_sha256": row[19],
         "flags": [dict(zip(("rule_code", "title_en", "title_ta", "ps_reference", "family", "weight", "applicable",
-                            "result", "reason_en", "reason_ta", "evidence"), f)) | {"human": human.get(f[0])}
+                            "result", "reason_en", "reason_ta", "evidence", "id"), f)) | {"human": human.get(f[0])}
                   for f in flags],
     }

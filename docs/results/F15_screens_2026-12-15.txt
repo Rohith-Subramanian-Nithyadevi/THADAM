@@ -1,0 +1,17 @@
+F15 Triage queue and Case view - MEASURED 15 Dec 2026, owner's dev laptop, SYNTHETIC data only.
+
+UI type check + tests: 91 passed. tests/test_triage.py: 14 passed (after the queue query was rewritten).
+tests/test_triage.py + test_review_flow.py + test_score_flow.py on a staging copy, before that rewrite: 100 passed.
+FULL scripts/test.ps1 with F15: STARTED, RESULT NOT SEEN when this file was written. Run it again and write the result here.
+
+Keyboard-only walk in real Chromium (1366x768): sign in, upload, queue, case, decision, approval by a Reviewer, bundle and
+seal check, draft notice. No mouse, no sideways scrolling in English or Tamil, no console error (only the expected 401
+before sign-in). Auditor sees no decision form; Admin cannot open a case.
+
+Queue speed (python -m tools.bench_queue 50000; 2 scores per website; median of 7, milliseconds), first version -> now:
+  first page, highest risk first   3677 -> 345
+  level = high                     2477 -> 186
+  search one website               1051 -> 224
+  newest first                     1034 ->  75
+  page 200                         3213 -> 355
+Not verified: Tamil wording (DRAFT, needs a Tamil speaker).

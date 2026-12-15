@@ -272,6 +272,17 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Check it: `tests/test_notice.py` (runs the real LibreOffice in the tests image); mutation check `sh /scratch/mutate_notice.sh`. Results: `docs/results/F14_notice_2026-12-15.txt`.
 - The `test` image is now built on the `docs` image (it needs LibreOffice), so the first build downloads 131 MB.
 
+**F15 built 15 Dec.** Screens Triage queue and Case view: `frontend/src/pages/{QueuePage,CasePage,EvidenceTab}.tsx`, `frontend/src/cases.ts` (API calls), `app/triage_api.py`. Decisions: C33; what each part shows: `docs/wireframes/03-queue.md`, `04-case.md`.
+- Check it: UI tests `frontend/src/test/cases.test.tsx`, API `tests/test_triage.py`, speed `python -m tools.bench_queue 50000` (tests container). Results: `docs/results/F15_screens_2026-12-15.txt`.
+- To see it with data: `scripts/start.ps1 -Lab`, `scripts/seed-demo.ps1`, `scripts/lab-ncrp.ps1 -Seed 7 -Rows 60`, sign in as `demo.analyst1`, upload the CSV from `lab-output` in Intake.
+
+**Stopped here 15 Dec (usage limit).** Next, in this order:
+1. F15: read or repeat the full `scripts/test.ps1`, complete `docs/results/F15_screens_2026-12-15.txt`, push.
+2. F16 and F17 are DRAFTS, not in the app: `lab-output/wip_F16_F17/` (git-ignored, this laptop only). `draft16/`, `draft17/` hold new files; `wire16.py`, `wire17.py` (argument: `backend`) and `infra16.py`, `infra17.py` (argument: repo root) make the edits to existing files; apply 16 before 17. The helper `.sh` files still name the old scratch folder.
+   - F16 (blacklists): 40 tests passed earlier on staging. Not run: live lab test, `mutate_intel.sh`. Still to write: Blacklist part in the Domain tab, Admin page for the sources, docs (C34). It also fixes an F08 bug: a link on `www.x` was never tied to domain `x`.
+   - F17 (payments): last staging runs passed for the analysis, storage and link tests. Not run: live lab test, full suite. Still to write: mutation script, `zxing-cpp==3.2.2` and `pillow==13.0.0` in `requirements.in` and the lock, docs (C35). `rule_config_v2.json` sha256 9cde9fbe...4180; `lab_static/` goes to `lab/labkit/static/`.
+3. Then F18 to F22 (not started).
+
 ## 7. Open questions for the owner
 - F14: **the BNS / IT Act table (A12) is not in the project files.** Please send it again; until then the officer types the provisions. Also needed from the Wing or counsel: office name and address, response period, the direction's wording, and a Tamil speaker's check of the notice text.
 - F11: the seed weights, levels (25/50/75), hard rules (D07, P08 → at least High) and parameters (90 days, 30 days, 2 complaints, 1 neighbour) are PLACEHOLDER starting values. The Wing should set them (a new config version; v1 stays as it is).

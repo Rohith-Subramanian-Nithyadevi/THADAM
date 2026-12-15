@@ -16,7 +16,8 @@
     "admin": "Administration",
     "health": "System health",
     "users": "Users",
-    "intake": "Intake"
+    "intake": "Intake",
+    "queue": "Triage queue"
   },
   "lab": {
     "title": "LAB MODE.",
@@ -304,5 +305,346 @@
       "mixed": "Mixed languages",
       "unknown": "Unknown"
     }
+  },
+  "risk": {
+    "not_scored": "Not scored yet",
+    "not_enough": "Not enough data",
+    "no_level": "No level yet",
+    "level": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    }
+  },
+  "status_label": {
+    "new": "New",
+    "previously_reported": "Previously reported",
+    "blacklisted": "Blacklisted",
+    "under_monitoring": "Under monitoring",
+    "previously_actioned": "Previously actioned",
+    "whitelisted_benign": "Allow-listed"
+  },
+  "queue": {
+    "title": "Triage queue",
+    "what": "Websites named in complaints that need a person, highest risk first.",
+    "next": "Open a case to see the reasons and evidence, then record your decision.",
+    "steps": "What is waiting",
+    "step": {
+      "to_decide": "To decide",
+      "to_approve": "To approve",
+      "done": "Approved",
+      "all": "All"
+    },
+    "find": "Website or acknowledgement number",
+    "level": "Risk level",
+    "any_level": "Any level",
+    "sort": "Order",
+    "sorts": {
+      "risk": "Highest risk first",
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
+    "search": "Search",
+    "loading": "Loading the queue…",
+    "load_failed": "The queue could not be loaded.",
+    "again": "Try again",
+    "none_match": "No website matches this search.",
+    "empty": {
+      "to_decide": "Nothing is waiting for a decision. Upload a file in Intake to add complaints.",
+      "to_approve": "Nothing is waiting for approval.",
+      "done": "No decision has been approved yet.",
+      "all": "No website has been found in complaints yet."
+    },
+    "col_risk": "Risk",
+    "col_site": "Website and complaint",
+    "col_status": "Known before",
+    "col_review": "Review",
+    "pct": "{{pct}} · {{cov}}% checked",
+    "returned": "Returned by the Reviewer",
+    "open": "Open case",
+    "open_one": "Open case: {{site}}",
+    "prev": "Previous page",
+    "more": "Next page",
+    "note": "\"Not scored yet\" and \"Not enough data\" do not mean safe. Website addresses are shown as text and never open."
+  },
+  "case": {
+    "yes": "Yes",
+    "no": "No",
+    "back": "Back to the queue",
+    "not_found": "There is no such case.",
+    "meta": "Complaint {{ack}}",
+    "synthetic": "SYNTHETIC practice data",
+    "loading": "Loading…",
+    "load_failed": "This part could not be loaded.",
+    "refresh": "Refresh",
+    "parts": "Parts of the case",
+    "tab": {
+      "reasons": "Reasons",
+      "visit": "Website visit",
+      "domain": "Domain",
+      "complaint": "Complaint",
+      "evidence": "Evidence and notice"
+    },
+    "review": "Review",
+    "state": {
+      "ai_proposed": "AI suggestion waits for a person",
+      "under_review": "No decision yet",
+      "confirmed": "Confirmed",
+      "rejected": "AI suggestion rejected",
+      "modified": "Category set by an officer",
+      "needs_examination": "Needs further examination",
+      "benign_false_positive": "Benign / false positive"
+    },
+    "approval": {
+      "pending": "Waiting for a different Reviewer to approve.",
+      "approved": "Approved by {{by}}, {{when}}.",
+      "returned": "Returned by {{by}}, {{when}}."
+    },
+    "n": {
+      "pct": "red flag score",
+      "flags": "red flags found",
+      "of": "{{a}} of {{b}}",
+      "checked": "criteria checked",
+      "coverage": "coverage",
+      "reports": "{{n}} complaint(s) name it"
+    },
+    "hard_rule": "Rule {{code}} alone sets this level, whatever the percentage.",
+    "no_score": "This website has not been scored yet. That does not mean it is safe.",
+    "kinds": "Rule results",
+    "kind": {
+      "found": "Red flags",
+      "unknown": "Could not check",
+      "not_found": "Checked, not found",
+      "not_applicable": "Does not apply"
+    },
+    "kind_empty": {
+      "found": "No red flag was found among the criteria that could be checked.",
+      "unknown": "Every criterion that applies was checked.",
+      "not_found": "None.",
+      "not_applicable": "None."
+    },
+    "weight": "weight {{n}}",
+    "evidence": "Evidence",
+    "evidence_of": "Evidence for: {{what}}",
+    "human": {
+      "pending": "Pending: no officer has checked it",
+      "confirmed": "Confirmed by {{by}}",
+      "rejected": "Rejected by {{by}}",
+      "confirmed_old": "Confirmed by {{by}} on an older score: check again",
+      "rejected_old": "Rejected by {{by}} on an older score: check again"
+    },
+    "mark": {
+      "confirmed": "Confirm",
+      "rejected": "Reject",
+      "confirmed_one": "Confirm: {{what}}",
+      "rejected_one": "Reject: {{what}}"
+    },
+    "score_note": "Scored by fixed rules (rule set {{version}}, {{when}}), not by the AI model.",
+    "old_config": "A newer rule set is active; this website will be scored again.",
+    "asked": "Queued. Press Refresh in a little while.",
+    "asked_before": "Already asked for within the last hour.",
+    "visit": {
+      "again": "Visit the website again",
+      "waiting": "A visit is waiting to run.",
+      "none": "This website has not been visited yet.",
+      "pick": "Visit to show",
+      "shot_alt": "Screenshot of {{url}}",
+      "no_shot": "No screenshot: the visit did not reach a page.",
+      "outcome": "Result",
+      "asked": "Address visited",
+      "final": "Final address",
+      "time": "Time",
+      "page_title": "Page title",
+      "http": "HTTP status",
+      "hops": "Redirects",
+      "blocked": "Requests blocked by THADAM",
+      "blocked_none": "None",
+      "files": "Stored files"
+    },
+    "domain": {
+      "again": "Look up the domain again",
+      "looks": "Looks like",
+      "method": "How it matched",
+      "likeness": "Likeness (0 to 1)",
+      "none": "None",
+      "unknown": "Unknown",
+      "disagree": "The sources disagree:"
+    },
+    "complaint": {
+      "others": "Other websites in this complaint:",
+      "none": "No identifier was found in this complaint.",
+      "found": "Identifiers found in the complaint",
+      "type": "Type",
+      "value": "Value",
+      "where": "Where",
+      "role": "Role",
+      "in_text": "complaint text",
+      "by_ai": "AI suggestion, not checked",
+      "show": "Show the complaint text"
+    },
+    "action": {
+      "accept": "Accept the AI classification",
+      "reject": "Reject the AI classification",
+      "modify": "Modify the AI classification",
+      "select_other_category": "Select another category",
+      "requires_further_examination": "Requires further examination",
+      "mark_benign_false_positive": "Mark as benign / false positive",
+      "add_remark": "Add a remark only",
+      "record_evidence": "Evidence added"
+    },
+    "d": {
+      "title": "Your decision",
+      "no_ai": "There is no AI classification for this website, so choose the category yourself.",
+      "choose": "Choose one action first.",
+      "type": "Website type",
+      "pick": "Choose…",
+      "fraud": "Fraud type (optional)",
+      "fraud_none": "Not stated",
+      "fraud_note": "Fraud types: PLACEHOLDER - NOT THE OFFICIAL SCHEMA.",
+      "remarks": "Remarks",
+      "save": "Save decision"
+    },
+    "a": {
+      "waits": "A Reviewer who has not decided here must approve this.",
+      "title": "Approve this decision?",
+      "remark": "Remark (needed to return it)",
+      "approve": "Approve",
+      "return": "Return"
+    },
+    "h": {
+      "title": "History",
+      "none": "Nothing recorded yet.",
+      "approved": "Approved",
+      "returned": "Returned"
+    },
+    "b": {
+      "title": "Evidence bundles",
+      "what": "A sealed ZIP of everything THADAM stored about this website. Any later change to a file is found when it is checked.",
+      "make": "Make a bundle now",
+      "none": "No bundle has been made yet.",
+      "one": "Bundle {{id}}",
+      "items": "What it holds",
+      "verify": "Check the seal",
+      "download": "Download ZIP",
+      "valid": "Unchanged: {{n}} files match the seal.",
+      "invalid": "The check FAILED. Do not use this bundle:",
+      "not_available": "Not available"
+    },
+    "o": {
+      "title": "Draft notice, Section 79(3)(b)",
+      "what": "THADAM only writes a draft. It sends nothing to anybody. The category must be decided and approved by two different people first.",
+      "start": "Prepare a draft notice",
+      "none": "No draft notice yet.",
+      "state": {
+        "preparing": "Files being written",
+        "failed": "Files could not be written",
+        "awaiting_approval": "Waiting for approval",
+        "approved": "Draft approved, not issued",
+        "returned": "Returned"
+      },
+      "docx": "Download Word file",
+      "pdf": "Download PDF",
+      "approve": "Approve the draft",
+      "placeholder": "PLACEHOLDER - DRAFT FOR LEGAL COUNSEL REVIEW. The wording is not an official format.",
+      "subject": "Subject: {{subject}}",
+      "suggest": {
+        "registrar": "Registrar abuse contact",
+        "hosting": "Hosting abuse contact"
+      },
+      "use": "Use this",
+      "f": {
+        "addressee_name": "Send to (name)",
+        "addressee_email": "Send to (e-mail)",
+        "officer_name": "Authorised officer",
+        "officer_rank": "Rank",
+        "authorisation_order_no": "Authorisation order number",
+        "date": "Authorisation order date",
+        "provisions": "Legal provisions"
+      },
+      "prov_note": "THADAM does not suggest legal provisions. Type what counsel has confirmed.",
+      "make": "Write the draft",
+      "cancel": "Cancel"
+    }
+  },
+  "family": {
+    "domain_infrastructure": "Domain and infrastructure",
+    "website_content": "Website content",
+    "payment": "Payment",
+    "intelligence_correlation": "Intelligence correlation"
+  },
+  "outcome": {
+    "success": "Success",
+    "page_unavailable": "Page unavailable",
+    "login_required": "Login required",
+    "private_profile": "Private profile",
+    "account_suspended": "Account suspended",
+    "access_denied": "Access denied",
+    "captcha_bot_protection": "CAPTCHA/bot protection",
+    "geo_blocked": "Geo-blocked (suspected)",
+    "timeout": "Timeout",
+    "domain_expired": "Domain expired",
+    "dns_resolution_failure": "DNS resolution failure",
+    "blocked_by_safety_guard": "Blocked by the safety guard",
+    "skipped_allow_listed": "Skipped (allow-listed)",
+    "not_attempted_offline": "Not attempted (offline)",
+    "error_other": "Other error"
+  },
+  "indicator": {
+    "url": "Web address",
+    "domain": "Domain",
+    "ip": "IP address",
+    "email": "E-mail",
+    "phone": "Phone number",
+    "social_profile_url": "Social media profile",
+    "instagram_handle": "Instagram account",
+    "facebook_profile": "Facebook profile",
+    "telegram_handle": "Telegram account",
+    "whatsapp": "WhatsApp number",
+    "upi_vpa": "UPI ID",
+    "bank_account": "Bank account",
+    "ifsc": "IFSC",
+    "crypto_wallet": "Crypto wallet",
+    "payment_link": "Payment link",
+    "other_identifier": "Other identifier"
+  },
+  "role_of": {
+    "scam_site": "Scam website",
+    "scam_contact": "Scam contact",
+    "payment_destination": "Money was sent here",
+    "victim_own": "The complainant's own",
+    "legitimate_reference": "Genuine site or number",
+    "evidence_link": "Link to evidence",
+    "unknown": "Unknown"
+  },
+  "refused": {
+    "other": "THADAM refused this ({{code}}). Nothing was saved.",
+    "http_403": "Your role may not do this.",
+    "website_type_required": "Choose the website type.",
+    "modify_needs_another_type": "Choose a type different from the AI's.",
+    "no_ai_classification": "There is no AI classification to act on.",
+    "remarks_required": "Write the remark first.",
+    "remark_required": "Write why you return it.",
+    "unknown_outcome_cannot_be_confirmed": "A rule that could not be checked cannot be confirmed.",
+    "nothing_to_approve": "There is nothing to approve now.",
+    "checker_made_a_decision": "You decided on this case, so a different Reviewer must approve it.",
+    "checker_is_the_maker": "You cannot approve your own decision.",
+    "checker_not_allowed": "You may not approve this.",
+    "not_a_domain": "This address has no domain to look up.",
+    "record_not_confirmed": "No notice yet: a person must first decide the category of this website.",
+    "record_not_approved": "No notice yet: a different Reviewer must first approve the decision.",
+    "no_template_for_this_category": "There is no notice wording for this category.",
+    "addressee_name_required": "Write who the notice is for.",
+    "addressee_email_required": "Write the e-mail address it is for.",
+    "addressee_email_not_valid": "The e-mail address is not valid.",
+    "officer_name_required": "Write the authorised officer's name.",
+    "officer_rank_required": "Write the officer's rank.",
+    "authorisation_order_no_required": "Write the authorisation order number.",
+    "authorisation_order_date_required": "Choose the authorisation order date.",
+    "authorisation_order_date_in_future": "The authorisation order date is in the future.",
+    "provisions_required": "Type the legal provisions. THADAM never guesses them.",
+    "checker_wrote_the_notice": "You wrote this notice, so a different Reviewer must approve it.",
+    "checker_reviewed_a_record": "You decided on or approved this case, so a different Reviewer must approve the notice.",
+    "record_has_a_newer_decision": "The case has a newer decision than this notice. Return it and write a new one."
   }
 }

@@ -54,6 +54,7 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - **15 Dec (owner): finish F13-F22 without stopping between features; commit and push after each.** F07-F12 committed and pushed (8275be5).
 - F13 DONE backend 15 Dec: migration 0014, sealed evidence bundle ZIP with the 12 PS (n) items, `app/bundlecheck.py` stdlib verifier, own WACZ writer. Full `test.ps1` backend 1204 passed + 2 test faults fixed and re-run (144 passed in the affected files), UI 69, isolation 20/20; mutation 23/23. DECISIONS C31. Commit 72bb45e.
 - F14 DONE backend 15 Dec: migration 0015, draft Section 79(3)(b) notice DOCX + PDF (python-docx, LibreOffice in `doc-worker`), two human decisions then a third person's approval, checked in the DB. Legal provisions typed by the officer (`gov.legal_mapping` empty: owner's table needed). Full `test.ps1` backend 1258 passed, UI 69, isolation 20/20; mutation 26/26. DECISIONS C32.
+- F15 built 15 Dec, full `test.ps1` result still to be checked: screens Triage queue + Case view, `app/triage_api.py`, UI 91 tests. DECISIONS C33. F16 and F17 are drafts only, in git-ignored `lab-output/wip_F16_F17/` (HANDOFF §6).
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 

@@ -74,11 +74,11 @@ export interface UserRow extends Me {
   created_at: string
 }
 
-type Answer = { status: number; body: unknown } | null // null: the server could not be reached
+export type Answer = { status: number; body: unknown } | null // null: the server could not be reached
 
 // Every request that changes something carries this header; the server refuses changes without it
 // (a page on another site cannot add it). DECISIONS D20.
-async function request(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<Answer> {
+export async function request(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<Answer> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') {
     headers['X-Requested-With'] = 'thadam'
@@ -163,7 +163,7 @@ export async function logout(): Promise<void> {
 export type Call<T> =
   | { kind: 'ok'; value: T } | { kind: 'signed_out' } | { kind: 'error'; status: number; detail?: string } | { kind: 'unreachable' }
 
-function toCall<T>(a: Answer, ok: number, valid: (x: unknown) => x is T): Call<T> {
+export function toCall<T>(a: Answer, ok: number, valid: (x: unknown) => x is T): Call<T> {
   if (a === null) return { kind: 'unreachable' }
   if (a.status === ok && valid(a.body)) return { kind: 'ok', value: a.body }
   if (a.status === 401) return { kind: 'signed_out' }

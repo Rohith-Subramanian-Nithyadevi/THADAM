@@ -165,3 +165,61 @@ nav .sect.gap { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(-
 .tok { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: #ffffff; border: 1px solid var(--line); padding: 0 3px; }
 .pager { display: flex; gap: 12px; margin-top: 8px; }
 .back { margin-bottom: 6px; }
+
+/* F15 Triage queue and Case view (wireframes 03 and 04). Red/amber/green only for risk and status, always with words. */
+.lv-low { color: var(--ok-ink); background: var(--ok-bg); border-color: var(--ok-line); }
+.lv-medium { color: var(--lab-ink); background: var(--lab-bg); border-color: #d9b45c; }
+.lv-high { color: var(--bad-ink); background: var(--bad-bg); border-color: var(--bad-line); }
+.lv-critical { color: #ffffff; background: var(--bad-ink); border-color: var(--bad-ink); }
+.wrap { overflow-wrap: anywhere; }
+.bad { color: var(--bad-ink); }
+.pad { padding: 8px 12px; margin: 8px 0; }
+a { color: var(--navy-ink); }
+.queue .filters { display: grid; grid-template-columns: minmax(0, 1fr) 170px 225px auto; gap: 14px; align-items: end; margin-bottom: 10px; }
+.queue .filters label { margin-top: 0; }
+.queue td, .queue th, .case td, .case th { padding: 6px 10px; font-size: 13.5px; }
+.queue .badge, .case .badge { white-space: normal; }
+.nw { white-space: nowrap; }
+.box.list { overflow-x: auto; }
+.case .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.case .right { position: sticky; top: 0; max-height: calc(100vh - 130px); overflow: auto; }
+.case h1.site { font-size: 18px; overflow-wrap: anywhere; }
+.case h2.part { font-size: 15px; margin: 14px 0 2px; color: var(--navy); }
+.numbers { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; padding: 8px 14px; margin: 8px 0 10px; }
+.numbers > div { font-size: 12.5px; color: var(--ink-2); }
+.numbers b { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.numbers .stat { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.case .warn2 { color: var(--lab-ink); background: var(--lab-bg); border-left: 4px solid var(--lab-bar); padding: 6px 12px; font-size: 13px; margin: 0 0 10px; }
+.tabs { flex-wrap: wrap; }
+.tabs.sub button { font-size: 12.5px; padding: 2px 10px; }
+.case td.flagacts { width: 178px; text-align: right; }
+.case .ev { background: var(--sand-1); border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; margin-top: 6px; }
+button.mini { font: inherit; font-size: 12.5px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--navy-ink); border-radius: 3px;
+  background: #ffffff; color: var(--navy); cursor: pointer; }
+button.mini[aria-pressed='true'] { background: var(--navy); color: var(--on-navy); }
+.vals { margin: 0; padding-left: 18px; }
+dl.vals { padding-left: 0; }
+dl.vals > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; }
+dl.vals dt { color: var(--ink-2); font-size: 12.5px; }
+dl.vals dd { margin: 0; }
+.visit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.shot { margin: 0; padding: 8px; }
+.shot img { display: block; max-width: 100%; max-height: 420px; border: 1px solid var(--line); }
+.facts { margin: 0; padding: 4px 12px; }
+.facts > div { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.facts > div:last-child { border-bottom: 0; }
+.facts dt { color: var(--ink-2); font-size: 12.5px; }
+.facts dd { margin: 0; font-size: 13.5px; }
+.field.narrow { width: 320px; }
+.narrtext .text { background: var(--sand-1); border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.case .right .body { padding: 8px 14px 12px; }
+.case .state { margin: 0 0 6px; }
+.case fieldset { border: 0; padding: 0; margin: 6px 0 0; }
+.case legend { font-weight: 600; font-size: 13.5px; padding: 0; }
+label.radio { display: flex; gap: 8px; font-weight: 400; margin: 4px 0; align-items: baseline; }
+.case textarea.field { resize: vertical; }
+.approve { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0; margin: 8px 0; }
+.history { margin-top: 12px; }
+.history ul { margin: 0; padding-left: 16px; font-size: 13px; }
+.rowacts { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }

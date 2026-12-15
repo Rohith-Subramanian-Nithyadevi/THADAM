@@ -206,7 +206,8 @@ def human_states(conn: psycopg.Connection, indicator_id: int, run_id: int) -> di
 
 def view(conn: psycopg.Connection, record_id: int) -> dict | None:
     row = conn.execute(
-        "SELECT r.id, r.created_at, c.id, c.ncrp_ack_no, i.id, i.type::text, i.value_norm, app.record_state(r.id)::text "
+        "SELECT r.id, r.created_at, c.id, c.ncrp_ack_no, i.id, i.type::text, i.value_norm, app.record_state(r.id)::text, "
+        "(SELECT max(cr.id) FROM app.complaint_revision cr WHERE cr.complaint_id = c.id), c.is_synthetic "
         "FROM app.record r JOIN app.complaint c ON c.id = r.complaint_id JOIN app.indicator i ON i.id = r.indicator_id "
         "WHERE r.id = %s", (record_id,)).fetchone()
     if row is None:
@@ -224,6 +225,8 @@ def view(conn: psycopg.Connection, record_id: int) -> dict | None:
     prop = conn.execute("SELECT id, created_at, website_type_top3, confidence::text, abstained, is_synthetic "
                         "FROM app.classification_proposal WHERE record_id = %s ORDER BY id DESC LIMIT 1",
                         (record_id,)).fetchone()
+    others = conn.execute("SELECT o.id, i.value_norm FROM app.record o JOIN app.indicator i ON i.id = o.indicator_id "
+                          "WHERE o.complaint_id = %s AND o.id <> %s ORDER BY o.id LIMIT 50", (row[2], record_id)).fetchall()
     final = [d for d in decisions if d[1] not in KEEP_STATE]
     wt = None
     if final and final[-1][3]:
@@ -246,7 +249,9 @@ def view(conn: psycopg.Connection, record_id: int) -> dict | None:
         else:
             approval = {"state": "pending"}
     return {
-        "id": row[0], "created_at": row[1], "complaint": {"id": row[2], "ncrp_ack_no": row[3]},
+        "id": row[0], "created_at": row[1], "complaint": {"id": row[2], "ncrp_ack_no": row[3],
+                                                                     "revision_id": row[8], "synthetic": row[9]},
+        "other_websites": [{"id": o[0], "value": o[1]} for o in others],
         "website": {"id": row[4], "type": row[5], "value": row[6]}, "state": row[7], "website_type": wt, "fraud_type": ft,
         "approval": approval,
         "proposal": None if prop is None else {"id": prop[0], "created_at": prop[1], "website_type_top3": prop[2],

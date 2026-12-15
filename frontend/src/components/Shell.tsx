@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
 
-export type Page = 'health' | 'users' | 'intake'
+export type Page = 'health' | 'users' | 'intake' | 'queue' | 'case'
 
 interface Props {
   networkMode: NetworkMode | null // null until the server has answered: never guessed
@@ -27,8 +27,8 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
   // Only screens that work for this role are listed (no menu item for a feature that does not work).
   type Item = { page: Page; href: string; label: string }
   const work: Item[] = me && (me.role === 'analyst' || me.role === 'reviewer')
-    ? [{ page: 'intake', href: '/intake', label: t('nav.intake') }]
-    : []
+    ? [{ page: 'intake', href: '/intake', label: t('nav.intake') }, { page: 'queue', href: '/queue', label: t('nav.queue') }]
+    : me?.role === 'auditor' ? [{ page: 'queue', href: '/queue', label: t('nav.queue') }] : []
   const admin: Item[] = me
     ? [
         { page: 'health', href: '/', label: t('nav.health') },
@@ -39,7 +39,7 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
     <a
       key={item.page}
       href={item.href}
-      aria-current={item.page === page ? 'page' : undefined}
+      aria-current={item.page === page || (item.page === 'queue' && page === 'case') ? 'page' : undefined}
       onClick={(e) => go(e, item.page)}
     >
       <span className="n" />

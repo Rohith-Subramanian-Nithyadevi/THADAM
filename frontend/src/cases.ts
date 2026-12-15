@@ -1,0 +1,212 @@
+// F15: calls behind the Triage queue and the Case view. Same rules as api.ts: anything that is not a well-formed
+// answer counts as an error, never as a result.
+import { request, toCall, type Call } from './api'
+
+const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+const has = <T>(...keys: string[]) => (x: unknown): x is T => obj(x) && keys.every((k) => k in x)
+
+export type Level = 'low' | 'medium' | 'high' | 'critical'
+export type Step = 'to_decide' | 'to_approve' | 'done'
+export type ReviewState =
+  | 'ai_proposed' | 'under_review' | 'confirmed' | 'rejected' | 'modified' | 'needs_examination' | 'benign_false_positive'
+
+export interface WebsiteType { code: string; label_ps: string; label_ta: string; official?: boolean }
+
+export interface ScoreNumbers {
+  level: Level | null
+  red_flag_pct: string | null
+  pct_label: string
+  coverage_pct: string | null
+  red_flags: number
+  evaluated_criteria: number
+  applicable_criteria: number
+}
+
+export interface QueueRow {
+  id: number
+  ncrp_ack_no: string
+  website: { id: number; type: string; value: string }
+  batch_id: number
+  created_at: string
+  step: Step
+  returned: boolean
+  state: ReviewState
+  website_type: WebsiteType | null
+  score: ScoreNumbers | null
+  status: string
+}
+
+export interface Queue {
+  counts: Record<Step | 'all', number>
+  records: QueueRow[]
+  offset: number
+  limit: number
+}
+
+export interface QueueFilter { step: Step | 'all'; level: Level | 'not_scored' | ''; find: string; sort: 'risk' | 'newest' | 'oldest'; offset: number }
+export const QUEUE_PAGE = 50
+
+const isQueue = (x: unknown): x is Queue =>
+  has('counts', 'records')(x) && Array.isArray((x as Queue).records) && obj((x as Queue).counts)
+
+export async function getQueue(f: QueueFilter): Promise<Call<Queue>> {
+  const q = new URLSearchParams({ step: f.step, sort: f.sort, offset: String(f.offset), limit: String(QUEUE_PAGE) })
+  if (f.level) q.set('level', f.level)
+  if (f.find.trim()) q.set('find', f.find.trim())
+  return toCall(await request('GET', `/api/v1/records?${q}`), 200, isQueue)
+}
+
+export interface Decision {
+  id: number
+  action: string
+  state: ReviewState
+  website_type: string | null
+  fraud_type: string | null
+  remarks: string | null
+  evidence: string[]
+  by: string
+  by_role: string
+  at: string
+}
+
+export interface CaseRecord {
+  id: number
+  complaint: { id: number; ncrp_ack_no: string; revision_id: number; synthetic: boolean }
+  website: { id: number; type: string; value: string }
+  other_websites: { id: number; value: string }[]
+  state: ReviewState
+  website_type: WebsiteType | null
+  fraud_type: { code: string; label: string; label_ta: string } | null
+  approval: { state: 'none' | 'pending' | 'approved' | 'returned'; by?: string; at?: string; remark?: string | null }
+  proposal: { id: number; website_type_top3: { code: string; confidence: string }[]; confidence: string | null; abstained: boolean } | null
+  decisions: Decision[]
+  approvals: { id: number; decision: string; decision_id: number; remark: string | null; by: string; at: string }[]
+}
+
+export interface Flag {
+  id: number
+  rule_code: string
+  title_en: string
+  title_ta: string
+  ps_reference: string | null
+  family: string
+  weight: number
+  applicable: boolean
+  result: boolean | null
+  reason_en: string
+  reason_ta: string
+  evidence: unknown
+  human: { state: 'confirmed' | 'rejected'; by: string; at: string; remark: string | null; current: boolean } | null
+}
+
+export interface Score extends ScoreNumbers {
+  run_id: number
+  computed_at: string
+  hard_rule_code: string | null
+  config: { version: number; sha256: string; active: boolean }
+  flags: Flag[]
+}
+
+export interface Correlation {
+  status: { primary: string; secondary: string[]; facts: { status: string; source: string; reason: string | null; since: string }[] }
+  reports: { complaints: number; batches: number; first: string | null; last: string | null }
+  lookalikes: { domain: string; method: string; score: number; brand: string | null; direction: string }[]
+}
+
+export interface CaptureRow { job_id: number; capture_id: number | null; state: string; outcome: string | null; finished_at: string | null; requested_at: string }
+export interface Capture {
+  capture_id: number
+  input_url: string
+  final_url: string | null
+  outcome: string
+  detail: string | null
+  http_status: number | null
+  finished_at: string
+  page_title: string | null
+  screenshot_sha256: string | null
+  hops: { no: number; url: string; status: number | null; location: string | null; ip: string | null }[]
+  files: { kind: string; sha256: string; size: number; mime: string }[]
+  blocked_requests: { method: string; url: string; reason: string }[]
+}
+
+export interface IntelField { field: string; state: 'available' | 'none' | 'unknown'; value?: unknown; source?: string | null; reason?: string | null; disagreement?: unknown }
+export interface Intel { domain: string; fields: IntelField[] }
+
+export interface IndicatorRow { indicator_id: number; type: string; value: string; source_field: string; role: string; role_source: string }
+
+export interface Bundle { id: number; manifest_sha256: string; created_by: string; created_at: string; has_wacz: boolean }
+export interface PsItem { no: number; name: string; status: 'available' | 'not available'; value: unknown; files: string[]; reason?: string }
+export interface Checked { valid: boolean; files_checked: number; problems: { file: string; problem: string }[] }
+
+export interface NoticeRow { id: number; ref_no: string; created_at: string; created_by: string; state: string }
+export interface Prepared {
+  template: { code: string; subject_en: string; subject_ta: string }
+  suggested_addressees: { role: string; name: string; email: string }[]
+  configured_provisions: string | null
+  label: string
+}
+export interface NoticeInput {
+  record_ids: number[]
+  addressee_name: string
+  addressee_email: string
+  officer_name: string
+  officer_rank: string
+  authorisation_order_no: string
+  authorisation_order_date: string | null
+  provisions: string
+}
+
+export interface FraudTypes {
+  note: string
+  categories: { code: string; label: string; label_ta: string }[]
+  fraud_types: { code: string; category: string | null; label: string; label_ta: string }[]
+}
+
+const get = async <T>(path: string, ok: (x: unknown) => x is T) => toCall(await request('GET', path), 200, ok)
+const post = async <T>(path: string, body: unknown, ok: (x: unknown) => x is T, code = 201) =>
+  toCall(await request('POST', path, body), code, ok)
+
+export const getRecord = (id: number) => get(`/api/v1/records/${id}`, has<{ record: CaseRecord }>('record'))
+export const getScore = (site: number) => get(`/api/v1/websites/${site}/score`, has<{ score: Score | null }>('score'))
+export const getCorrelation = (site: number) =>
+  get(`/api/v1/indicators/${site}/correlation`, has<Correlation>('status', 'reports', 'lookalikes'))
+export const getCaptures = (site: number) =>
+  get(`/api/v1/websites/${site}/captures`, has<{ captures: CaptureRow[] }>('captures'))
+export const getCapture = (id: number) => get(`/api/v1/captures/${id}`, has<Capture>('capture_id', 'hops', 'files'))
+export const getIntel = (site: number) => get(`/api/v1/domains/${site}/intel`, has<Intel>('domain', 'fields'))
+export const getIndicators = (rev: number) =>
+  get(`/api/v1/revisions/${rev}/indicators`, has<{ indicators: IndicatorRow[]; extracted: boolean }>('indicators'))
+export const getWebsiteTypes = () => get('/api/v1/website-types', has<{ website_types: WebsiteType[] }>('website_types'))
+export const getFraudTypes = () => get('/api/v1/fraud-types', has<FraudTypes>('fraud_types', 'categories'))
+export const getBundles = (rec: number) =>
+  get(`/api/v1/records/${rec}/evidence-bundles`, has<{ bundles: Bundle[] }>('bundles'))
+export const getBundle = (id: number) =>
+  get(`/api/v1/evidence-bundles/${id}`, has<{ bundle: Bundle; manifest: { ps_items: PsItem[] } }>('bundle', 'manifest'))
+export const getNotices = (rec: number) =>
+  get(`/api/v1/notices?record_id=${rec}`, has<{ notices: NoticeRow[] }>('notices'))
+export const prepareNotice = (rec: number) =>
+  get(`/api/v1/notices/prepare?record_id=${rec}`, has<Prepared>('template', 'suggested_addressees'))
+
+export const decide = (rec: number, body: Record<string, unknown>) =>
+  post(`/api/v1/records/${rec}/decisions`, body, has<{ state: ReviewState }>('decision_id', 'state'))
+export const approveRecord = (rec: number, decision: 'approved' | 'returned', remark?: string) =>
+  post(`/api/v1/records/${rec}/approval`, { decision, ...(remark ? { remark } : {}) }, has<object>('approval_id'))
+export const confirmFlag = (flag: number, state: 'confirmed' | 'rejected') =>
+  post(`/api/v1/flags/${flag}/confirmation`, { state }, has<object>('confirmation_id'))
+export const makeBundle = (rec: number) =>
+  post(`/api/v1/records/${rec}/evidence-bundles`, undefined, has<{ bundle: Bundle; manifest: { ps_items: PsItem[] } }>('bundle'))
+export const verifyBundle = (id: number) =>
+  post(`/api/v1/evidence-bundles/${id}/verify`, undefined, has<Checked>('valid', 'files_checked', 'problems'), 200)
+export const draftNotice = (body: NoticeInput) => post('/api/v1/notices', body, has<NoticeRow>('id', 'ref_no', 'state'))
+export const approveNotice = (id: number, decision: 'approved' | 'returned', remark?: string) =>
+  post(`/api/v1/notices/${id}/approval`, { decision, ...(remark ? { remark } : {}) }, has<object>('approval_id'))
+
+/** Ask for new work: 201 = queued now, 200 = one is already waiting or was made in the last hour. */
+async function ask(path: string): Promise<Call<{ fresh: boolean }>> {
+  const a = await request('POST', path)
+  if (a && (a.status === 200 || a.status === 201) && obj(a.body)) return { kind: 'ok', value: { fresh: a.status === 201 } }
+  return toCall<{ fresh: boolean }>(a, -1, (_x): _x is { fresh: boolean } => false)
+}
+export const askCapture = (site: number) => ask(`/api/v1/websites/${site}/captures`)
+export const askIntel = (site: number) => ask(`/api/v1/domains/${site}/intel`)
+export const askScore = (site: number) => ask(`/api/v1/websites/${site}/score`)
