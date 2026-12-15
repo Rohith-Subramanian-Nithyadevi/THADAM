@@ -14,7 +14,7 @@ function New-Secret {
     return [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
 }
 
-$secretNames = @('POSTGRES_PASSWORD', 'THADAM_OWNER_DB_PASSWORD', 'THADAM_APP_DB_PASSWORD', 'REDIS_PASSWORD', 'THADAM_APP_KEY')
+$secretNames = @('POSTGRES_PASSWORD', 'THADAM_OWNER_DB_PASSWORD', 'THADAM_APP_DB_PASSWORD', 'REDIS_PASSWORD', 'THADAM_APP_KEY', 'CAPTURE_BUS_PASSWORD', 'CAPTURE_BUS_WORKER_PASSWORD')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Get-TextKey([string]$appKey) {

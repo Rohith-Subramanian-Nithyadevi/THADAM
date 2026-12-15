@@ -4,7 +4,8 @@ Analyst, Reviewer and Auditor (ARCHITECTURE §5). Values are returned as plain t
 text, never as live links. Snippets of complaint text are not returned here: reading complaint text goes
 through the narrative endpoint, which is audited.
 
-F07: each indicator says who proposed its role (`role_source`: "model" or "none"); a model's role is a
+F07: each indicator says who proposed its role (`role_source`: "model", "form" = fixed by code from the portal or
+suspect field it was typed into (14 Dec 2026), or "none"); a model's role is a
 suggestion for a person to check. `role_pass` says whether the model has read this revision and how it went.
 """
 
@@ -17,6 +18,55 @@ from app.db import get_db
 
 router = APIRouter(prefix="/api/v1", tags=["indicators"])
 readers = require_role("analyst", "reviewer", "auditor")
+
+
+@router.get("/indicators/{indicator_id}/correlation")
+def indicator_correlation(indicator_id: int, response: Response, user: CurrentUser = Depends(readers),
+                          conn: psycopg.Connection = Depends(get_db)) -> dict:
+    """F08: one primary status by precedence plus secondary tags, the facts behind them, how often complaints
+    mentioned it, its domain parts, and every look-alike with the similarity that fired and its score."""
+    ind = conn.execute("SELECT id, type::text, value_norm, value_display FROM app.indicator WHERE id = %s",
+                       (indicator_id,)).fetchone()
+    if ind is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    primary, tags = conn.execute("SELECT app.primary_status(%s)::text, app.status_tags(%s)::text[]",
+                                 (indicator_id, indicator_id)).fetchone()
+    facts = conn.execute(
+        "SELECT f.status::text, f.source, f.reason, f.valid_from FROM app.indicator_status_fact f "
+        "JOIN cfg.status_precedence p ON p.status = f.status WHERE f.indicator_id = %s AND f.valid_to IS NULL "
+        "ORDER BY p.rank DESC, f.valid_from", (indicator_id,)).fetchall()
+    reports = conn.execute(
+        "SELECT count(DISTINCT cr.complaint_id), count(DISTINCT br.batch_id), min(b.uploaded_at), max(b.uploaded_at) "
+        "FROM app.sighting s JOIN app.complaint_revision cr ON cr.id = s.complaint_revision_id "
+        "JOIN app.batch_row br ON br.complaint_revision_id = s.complaint_revision_id "
+        "JOIN app.batch b ON b.id = br.batch_id WHERE s.indicator_id = %s", (indicator_id,)).fetchone()
+    dom = conn.execute("SELECT registrable, label, suffix, unicode_form, skeleton, label_len FROM app.domain "
+                       "WHERE indicator_id = %s", (indicator_id,)).fetchone()
+    url = conn.execute("SELECT scheme, host, path, query_kept, domain_id FROM app.url WHERE indicator_id = %s",
+                       (indicator_id,)).fetchone()
+    looks = conn.execute(
+        "SELECT m.matched_domain, m.method::text, m.score, b.name, 'resembles' FROM app.lookalike_match m "
+        "LEFT JOIN cfg.brand b ON b.id = m.brand_id WHERE m.indicator_id = %(id)s "
+        "UNION ALL "
+        "SELECT d.registrable, m.method::text, m.score, NULL, 'resembled_by' FROM app.lookalike_match m "
+        "JOIN app.domain d ON d.indicator_id = m.indicator_id WHERE m.matched_indicator_id = %(id)s "
+        "ORDER BY 3 DESC, 1, 2", {"id": indicator_id}).fetchall()
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "indicator": {"id": ind[0], "type": ind[1], "value": ind[2], "display": ind[3]},
+        "status": {"primary": primary, "secondary": list(tags),
+                   "facts": [{"status": f[0], "source": f[1], "reason": f[2], "since": f[3].isoformat()}
+                             for f in facts]},
+        "reports": {"complaints": reports[0], "batches": reports[1],
+                    "first": reports[2].isoformat() if reports[2] else None,
+                    "last": reports[3].isoformat() if reports[3] else None},
+        "domain": None if dom is None else {"registrable": dom[0], "label": dom[1], "suffix": dom[2],
+                                            "unicode_form": dom[3], "skeleton": dom[4], "label_len": dom[5]},
+        "url": None if url is None else {"scheme": url[0], "host": url[1], "path": url[2], "query": url[3],
+                                         "domain_indicator_id": url[4]},
+        "lookalikes": [{"domain": r[0], "method": r[1], "score": float(r[2]), "brand": r[3], "direction": r[4]}
+                       for r in looks],
+    }
 
 
 @router.get("/revisions/{revision_id}/indicators")
@@ -43,6 +93,6 @@ def revision_indicators(revision_id: int, response: Response, user: CurrentUser 
                                               "at": rp[3].isoformat()},
         "indicators": [{"indicator_id": r[0], "type": r[1], "value": r[2], "display": r[3], "source_field": r[4],
                         "span": [r[5], r[6]] if r[5] is not None else None, "extractor": r[7], "role": r[8],
-                        "role_source": "model" if r[9] else "none"}
+                        "role_source": "model" if r[9] else ("form" if r[8] != "unknown" else "none")}
                        for r in rows],
     }

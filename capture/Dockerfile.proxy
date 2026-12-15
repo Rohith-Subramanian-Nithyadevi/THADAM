@@ -1,0 +1,9 @@
+# egress-proxy (F09, DECISIONS C10): our own standard-library proxy, the capture browser's only way out.
+FROM python:3.12.16-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN groupadd --gid 10003 egress && useradd --uid 10003 --gid egress --no-create-home --shell /usr/sbin/nologin egress
+WORKDIR /srv
+COPY capture/egress_proxy ./egress_proxy
+USER egress
+EXPOSE 3128 3130
+CMD ["python", "-m", "egress_proxy.proxy"]

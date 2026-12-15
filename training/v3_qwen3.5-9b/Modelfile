@@ -1,0 +1,6 @@
+# THADAM role labeller, v3 LoRA of Qwen3.5 9B (prompt roles-2026.12.14b).
+# On the THADAM laptop: ollama create thadam-roles-v3-9b -f Modelfile
+FROM ./thadam-roles-v3-9b-q4_k_m.gguf
+RENDERER qwen3.5
+PARSER qwen3.5
+PARAMETER temperature 0

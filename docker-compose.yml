@@ -88,12 +88,21 @@ services:
       <<: *backend-env
       # F06: the worker reads complaint text to find indicators. It gets the text-only key, never the app key.
       THADAM_TEXT_KEY: ${THADAM_TEXT_KEY:?run scripts/init-env.ps1}
+      # F09: sends capture jobs and takes results on the capture-bus (its own ACL user "worker").
+      CAPTURE_BUS_WORKER_PASSWORD: ${CAPTURE_BUS_WORKER_PASSWORD:?run scripts/init-env.ps1}
+      CAPTURE_ONLINE: ${CAPTURE_ONLINE:-false}
+      DNS_ONLINE: ${DNS_ONLINE:-false}
+      RDAP_ONLINE: ${RDAP_ONLINE:-false}
+      WHOIS_ONLINE: ${WHOIS_ONLINE:-false}
     command: ["celery", "-A", "app.worker", "worker", "-Q", "celery", "--loglevel=INFO", "--concurrency=2",
               "--hostname=worker@%h"]
     volumes:
       - blobs:/data/blobs
+      - capture_outbox:/outbox
     # "egress" lets the worker reach the host model runtime (and, from later features, switchable lookups).
-    networks: [internal, egress]
+    # "capture_bus" (internal): jobs to and results from the capture service.
+    # F10: lookup_proxy = RDAP/WHOIS/IP RDAP through the egress-proxy; lab = the lab DNS in lab mode (internal only).
+    networks: [internal, egress, capture_bus, lookup_proxy, lab]
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -142,16 +151,85 @@ services:
       THADAM_OWNER_DB_PASSWORD: ${THADAM_OWNER_DB_PASSWORD:?run scripts/init-env.ps1}
       THADAM_APP_KEY: ${THADAM_APP_KEY:?run scripts/init-env.ps1}
       THADAM_TEXT_KEY: ${THADAM_TEXT_KEY:?run scripts/init-env.ps1}
+      CAPTURE_BUS_WORKER_PASSWORD: ${CAPTURE_BUS_WORKER_PASSWORD:?run scripts/init-env.ps1}
     volumes:
       - blobs:/data/blobs
+      - capture_outbox:/outbox
       - ./:/repo:ro
-    # "lab": the F03 lab tests reach the scam lab (scripts/test.ps1 starts it). Both networks are internal.
-    networks: [internal, lab]
+    # "lab": the F03 lab tests reach the scam lab (scripts/test.ps1 starts it). "capture_bus": the F09 live capture
+    # tests send jobs to the real capture service. All three networks are internal.
+    networks: [internal, lab, capture_bus]
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
       worker: { condition: service_started }
       beat: { condition: service_started }
+
+  # ---------------------------------------------------------------- website capture (F09, DECISIONS C9, C10)
+  # capture-bus: a separate Redis, only for capture jobs and results. ACL users: "worker" (capture:* keys) and
+  # "capture" (may only take jobs and return results). No persistence: a lost job is re-sent by the worker.
+  capture-bus:
+    image: redis:8.2.13-bookworm
+    restart: unless-stopped
+    environment:
+      CAPTURE_BUS_PASSWORD: ${CAPTURE_BUS_PASSWORD:?run scripts/init-env.ps1}
+      CAPTURE_BUS_WORKER_PASSWORD: ${CAPTURE_BUS_WORKER_PASSWORD:?run scripts/init-env.ps1}
+    command:
+      - sh
+      - -c
+      - >-
+        exec redis-server --save '' --appendonly no --user default off
+        --user worker on ">$$CAPTURE_BUS_WORKER_PASSWORD" '~capture:*' '+@all' '-@admin' '-@dangerous'
+        --user capture on ">$$CAPTURE_BUS_PASSWORD" '~capture:jobs' '%W~capture:results:*' '-@all' '+blpop' '+rpush' '+ping'
+    security_opt: ["no-new-privileges:true"]
+    networks: [capture_bus]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$CAPTURE_BUS_WORKER_PASSWORD\" redis-cli --user worker ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # egress-proxy: the SSRF guard and the ONLY service on an outside network (proxy_egress). It also joins the internal
+  # lab network so lab mode can reach the scam lab, resolving names through the lab DNS only.
+  egress-proxy:
+    build: { context: ., dockerfile: capture/Dockerfile.proxy }
+    image: thadam-egress-proxy:0.1.0
+    restart: unless-stopped
+    environment:
+      NETWORK_MODE: ${NETWORK_MODE:-offline}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [capture_proxy, lookup_proxy, proxy_egress, lab]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3130/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # capture: Playwright Chromium. Only internal networks (capture_bus, capture_proxy): no route out except the proxy.
+  # No database, no blob store; its one secret is its own capture-bus password.
+  capture:
+    build: { context: ., dockerfile: capture/Dockerfile }
+    image: thadam-capture:0.1.0
+    restart: unless-stopped
+    environment:
+      CAPTURE_BUS_PASSWORD: ${CAPTURE_BUS_PASSWORD:?run scripts/init-env.ps1}
+      CHROMIUM_SANDBOX: ${CHROMIUM_SANDBOX:-1}
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/capture
+    shm_size: "512m"
+    cap_drop: [ALL]
+    # Docker default seccomp + one rule so Chromium's own sandbox can start (capture/seccomp/README.md).
+    security_opt: ["no-new-privileges:true", "seccomp=./capture/seccomp/chromium.json"]
+    volumes:
+      - capture_outbox:/outbox
+    networks: [capture_bus, capture_proxy]
+    depends_on:
+      capture-bus: { condition: service_healthy }
+      egress-proxy: { condition: service_healthy }
 
   # ---------------------------------------------------------------- scam lab (F03), only with --profile lab
   # SYNTHETIC sites and lab DNS/RDAP/WHOIS/CA. Alone on the internal "lab" network: no internet, no port on
@@ -205,6 +283,13 @@ networks:
     internal: true   # no internet: db, redis and inter-service traffic
   ui: {}
   egress: {}
+  capture_bus:
+    internal: true   # F09: worker <-> capture-bus <-> capture
+  capture_proxy:
+    internal: true   # F09: capture <-> egress-proxy (the capture container's only way out)
+  lookup_proxy:
+    internal: true   # F10: worker <-> egress-proxy (domain lookups that connect to a server)
+  proxy_egress: {}   # F09: egress-proxy alone; outside traffic for live visits (off unless CAPTURE_ONLINE)
   lab:
     internal: true   # scam lab: no internet
     ipam:
@@ -215,5 +300,6 @@ volumes:
   pgdata:
   redisdata:
   blobs:
+  capture_outbox:   # F09: files from the capture service; the worker re-hashes them and moves them to blobs
   lab_ca_private:   # lab CA private key: lab-infra only
   lab_tls:          # lab CA certificate + one certificate/key per lab host: written by lab-infra, read by lab-web

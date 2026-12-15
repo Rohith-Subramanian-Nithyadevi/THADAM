@@ -281,15 +281,16 @@ def test_no_cell_could_run_as_a_spreadsheet_formula(tmp_path):
             assert not cell[:1] in ("=", "+", "-", "@", "\t", "\r"), cell
 
 
-def test_narratives_cover_four_languages(tmp_path):
+def test_narratives_cover_english_tamil_and_tanglish_only(tmp_path):
     rows = _csv_rows(_generate(tmp_path).csv)[1:]
     narr = [r[NCRP_LAYOUT.index("Crime_Additional_Information")] for r in rows]
     tamil = [n for n in narr if re.search(r"[஀-௿]", n)]
-    hindi = [n for n in narr if re.search(r"[ऀ-ॿ]", n)]
-    latin = [n for n in narr if not re.search(r"[஀-௿ऀ-ॿ]", n)]
+    latin = [n for n in narr if not re.search(r"[஀-௿]", n)]
     tanglish = [n for n in latin if re.search(r"\b(naan|enaku|panna|sonnanga|anuppunen)\b", n, re.I)]
     english = [n for n in latin if n not in tanglish]
-    assert tamil and hindi and tanglish and english
+    assert tamil and tanglish and english
+    # No other Indian script (Hindi removed, owner decision 14 Dec 2026).
+    assert not any(re.search(r"[ऀ-୿ఀ-෿]", n) for n in narr)
 
 
 def test_some_narratives_repeat_the_complainants_own_mobile(tmp_path):

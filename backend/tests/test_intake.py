@@ -141,7 +141,7 @@ def test_narrative_encryption_round_trip(settings):
 @pytest.mark.parametrize("text,lang", [
     ("I paid money to a UPI ID", "en"),
     ("UPI க்கு ரூ.2000 செலுத்தினேன்", "ta"),
-    ("मैंने ₹2000 भेजे", "hi"),
+    ("मैंने ₹2000 भेजे", "unknown"),  # not a supported language (owner, 14 Dec)
     ("Naan Rs 2000 anuppunen, reply varala", "tanglish"),
     ("I paid. பணம் போனது", "mixed"),
 ])
@@ -341,7 +341,9 @@ def test_mapping_only_for_a_waiting_batch(client, analyst, generated):
 def test_canonical_fields_are_labelled_placeholder(client, analyst):
     r = client.get(f"{API}/ncrp-fields").json()
     assert r["notice"] == "PLACEHOLDER - NOT THE OFFICIAL SCHEMA"
-    assert [f["code"] for f in r["fields"]] == LAYOUT
+    # The 25 working-reference columns, then the four portal fields added by migration 0013 (owner, 14 Dec 2026).
+    assert [f["code"] for f in r["fields"]] == LAYOUT + ["Sub_Sub_Category", "Lost_Money_INR", "Lost_Crypto",
+                                                         "Reported_By"]
     assert all(f["is_placeholder"] for f in r["fields"])
     pii_fields = {f["code"] for f in r["fields"] if f["is_pii"]}
     assert pii_fields == {"Complainant_Name", "Complainant_Mobile", "Complainant_Email"}
@@ -408,7 +410,8 @@ def test_processing_builds_complaints_and_clears_the_staged_narrative(client, an
     assert q(db, "SELECT state FROM app.work_item WHERE stage = 'extract'") == [("queued",)]  # F06 follows
     assert [e[3]["ok"] for e in events(db, "batch.processed")] == [120]
     langs = {r[0] for r in q(db, "SELECT narrative_lang FROM app.complaint_revision")}
-    assert {"en", "ta", "hi", "tanglish"} <= langs
+    assert {"en", "ta", "tanglish"} <= langs
+    assert "hi" not in langs
     # Parsed values
     (amount, when) = q(db, "SELECT fraud_amount, complaint_datetime FROM app.complaint_revision r "
                            "JOIN app.complaint c ON c.id = r.complaint_id ORDER BY c.ncrp_ack_no LIMIT 1")[0]

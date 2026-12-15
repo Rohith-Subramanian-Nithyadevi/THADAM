@@ -1,0 +1,66 @@
+F08 correlation and look-alikes - measurements, 13 Dec 2026
+Machine: teammate laptop, i5-13420H, 15.6 GB RAM, Docker Desktop (containers get 7.6 GB, 12 CPUs).
+All data SYNTHETIC. All numbers MEASURED on this machine unless marked otherwise.
+
+1. Look-alike rules on the frozen SYNTHETIC set
+   python -m tools.eval_lookalike --misses
+   (set: backend/tools/data/SYNTHETIC_lookalike_eval_v1.jsonl, 655 pairs, sha256 b63dceb9...,
+    made by tools/make_lookalike_eval.py, seed 20261213, byte-identical on two runs)
+
+thresholds: max_edit=2 min_jw=0.9 short_label=5
+PSL 2026-12-12_19-33-27_UTC  confusables 18.0.0
+
+kind                     pairs  flagged  (positives: recall; negatives: false-positive rate)
+brand_lure                  40       40  1.000
+delete_one                  40       40  1.000
+digit_for_letter            40       40  1.000
+homoglyph                   40       40  1.000
+hyphen                      40       40  1.000
+insert_one                  40       40  1.000
+rn_for_m                    10       10  1.000
+substitute_one              40       39  0.975
+tld_variant                 40       40  1.000
+transpose                   40       39  0.975
+two_edits                   40       39  0.975
+different_short_code        45        0  0.000
+unrelated                  200        1  0.005
+
+TP 407  FP 1  FN 3  TN 244
+precision 0.998  recall 0.993  F1 0.995  (MEASURED, SYNTHETIC pairs)
+methods fired: edit_distance 327, jaro_winkler 319, brand_lure 80, confusable_skeleton 57, tld_variant 40
+time 334.9 ms for 655 pairs = 1,956 pairs/s (MEASURED, one core)
+
+wrong pairs:
+  SYNTHETIC-LA-0034 substitute_one       new=tnway.top known=tnpay.top fired=-
+  SYNTHETIC-LA-0037 transpose            new=tpnay.online known=tnpay.top fired=-
+  SYNTHETIC-LA-0038 two_edits            new=tpaw.top known=tnpay.top fired=-
+  SYNTHETIC-LA-0582 unrelated            new=vellorebank.shop known=velloreloan.test fired=['jaro_winkler']
+
+Reading it:
+- All 3 misses are on the 5-letter name "tnpay": the short-name rule (1 edit at most, two signals needed) is
+  the price of 0 of 45 different short codes being flagged.
+- The false alarm is two invented names sharing a place-name prefix (Jaro-Winkler rewards a shared start).
+- The set was written by the same person as the rules, from the dossier's list of tricks. It shows the rules do
+  what they say; it is NOT an estimate of real-world precision or recall (none is available: no labelled real data).
+- brand_lure 80 = 40 lure pairs + the 40 tld_variant pairs (the whole name equals the keyword there). In the app,
+  brand_lure only runs against cfg.brand keywords.
+
+2. Candidate search in PostgreSQL (tools/bench_lookalike.py 50000)
+   50,000 random SYNTHETIC domains; 200 probes, half of them a one-letter change of a stored name.
+
+   version of the query                      median     p95      note
+   one WHERE with OR                         187 ms     230 ms   full table read every time
+   UNION of three lookups                      2 ms     199 ms   first run; next run 178 ms median (plan flipped)
+   UNION + prepare=False                     178 ms     208 ms   planner still chose the full read
+   UNION + SET LOCAL enable_seqscan=off       23.6 ms    30.5 ms  run 1   <- built
+                                              23.3 ms    30.7 ms  run 2
+   With the built version: the original of every one-letter variant came back as a candidate (100 of 100).
+   Why: the planner costs the trigram index at 1848 and the full read at 1289 for "label % x", so it picks the
+   full read (197 ms actual) over the index (25 ms actual). enable_seqscan is switched off only for that one
+   statement and put back right after (app/correlate.py candidates()).
+   Estimate (DERIVED): 500 new domains in a batch at 50,000 known domains ~ 500 x 24 ms = 12 s.
+   Possible later improvement (needs a migration change, owner's call): a GiST trigram index with nearest-first
+   ordering ("<->", LIMIT n) always uses the index and has no similarity cut-off for short names.
+
+3. Tests
+   test_correlate.py 39 tests; mutation check tools/mutate_correlate.sh 14/14 caught (each "1 failed").

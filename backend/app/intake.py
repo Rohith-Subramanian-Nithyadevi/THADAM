@@ -24,7 +24,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from app import pii
+from app import pii, portal
 from app.audit import record_event
 from app.config import Settings
 from app.db import connect
@@ -99,12 +99,18 @@ def _looks_like_formula(value: str) -> bool:
     return value[0] in "+-" and not NUMBER_LIKE.match(value)
 
 
-def _prepare(settings: Settings, row_no: int, values: dict[str, str], headers_by_code: dict[str, str]) -> dict:
-    """One batch_row record from the canonical values of one row."""
-    canonical = json.dumps(values, sort_keys=True, ensure_ascii=False)
+def _prepare(settings: Settings, row_no: int, values: dict[str, str], headers_by_code: dict[str, str],
+             children: dict[str, list[dict]] | None = None) -> dict:
+    """One batch_row record from the canonical values of one row (and its portal child rows, if any)."""
+    children = {k: [{c: v for c, v in r.items() if c != portal.ACK and c not in portal.DISCARD} for r in rows]
+                for k, rows in (children or {}).items() if rows}
+    # Without child rows the hash is the same as before migration 0013, so an old file is still the same revision.
+    canonical = json.dumps({"row": values, "children": children} if children else values, sort_keys=True,
+                           ensure_ascii=False)
     rec = {"row_no": row_no, "row_sha256": pii.row_hmac(settings, canonical), "cells": {}, "ncrp_ack_no": None,
            "name_hmac": None, "mobile_hmac": None, "email_hmac": None, "mobile_mask": None,
-           "narrative_enc": None, "redactions": None, "lang": None, "state": "pending", "reason": None}
+           "narrative_enc": None, "redactions": None, "lang": None, "state": "pending", "reason": None,
+           "children": None}
     ack = values.get(ACK, "").strip()
     reason = None
     if not ack:
@@ -119,6 +125,13 @@ def _prepare(settings: Settings, row_no: int, values: dict[str, str], headers_by
             if len(value) > settings.max_cell_chars:
                 reason = f"Cell in column {headers_by_code[code]} is longer than {settings.max_cell_chars} characters"
                 break
+        for code in ("Lost_Money_INR", "Lost_Crypto"):
+            if not reason and values.get(code, "").strip() and _yes_no(values[code]) is None:
+                reason = f"{headers_by_code[code]} is not Yes or No"
+        if not reason and values.get("Reported_By", "").strip() and values["Reported_By"].strip() not in portal.RAISED_BY:
+            reason = f"{headers_by_code['Reported_By']} is not one of the portal values"
+        for sheet, rows in children.items():
+            reason = reason or _child_problem(sheet, rows, settings)
     if reason:
         # A quarantined row keeps no cell values at all: they may hold formulas or personal data.
         rec.update(state="quarantined", reason=reason, ncrp_ack_no=ack if ack and not BAD_ACK.search(ack)
@@ -131,13 +144,125 @@ def _prepare(settings: Settings, row_no: int, values: dict[str, str], headers_by
     rec["mobile_mask"] = pii.mask_mobile(values.get("Complainant_Mobile", ""))
     narrative = values.get(NARRATIVE, "")
     if narrative.strip():
-        text, counts = pii.redact(narrative, name=values.get("Complainant_Name", ""),
-                                  mobile=values.get("Complainant_Mobile", ""), email=values.get("Complainant_Email", ""))
+        pays, crypto = children.get("Payments", []), children.get("Crypto", [])
+        text, counts = pii.redact(
+            narrative, name=values.get("Complainant_Name", ""), mobile=values.get("Complainant_Mobile", ""),
+            email=values.get("Complainant_Email", ""),
+            accounts=[p.get("Account_No", "") for p in pays] + [p.get("Wallet_ID", "") for p in pays],
+            upis=[p.get("VPA_UPI_ID", "") for p in pays], wallets=[c.get("Sender_Wallet_Address", "") for c in crypto])
         rec["narrative_enc"] = pii.encrypt_narrative(settings, text)
         rec["redactions"] = counts
         rec["lang"] = pii.guess_lang(text)
     rec["cells"] = {c: v for c, v in values.items() if c not in PII_KIND and c != NARRATIVE}
+    rec["children"] = _prepare_children(settings, children) if children else None
     return rec
+
+
+# ------------------------------------------------------------------ portal fields (optional, owner 14 Dec 2026)
+
+# Longest value kept per child column (the database checks the same); longer -> the complaint row is quarantined.
+CHILD_LIMITS = {"Bank": 200, "Wallet": 200, "Transaction_ID_UTR": 100, "Amount": 100, "Transaction_Date": 100,
+                "Reference_No": 100, "Asset": 100, "Asset_Quantity": 100, "Current_Value_INR": 100,
+                "Blockchain_Network": 100, "Victim_Wallet_Type": 100, "Mode_of_Transfer": 100, "Victim_Exchange": 100,
+                "Suspect_Exchange": 100, "Receiver_Wallet_Address": 200, "Transaction_Hash": 200,
+                "Transfer_Amount_INR": 100, "Date_of_Transfer": 100, "Platform_Identifier": 2048, "Platform_Date": 100,
+                "Suspect_Name": 200, "Country_Code": 60, "ID_Number": 2048, "Account_No": 64, "Wallet_ID": 200,
+                "VPA_UPI_ID": 200, "Sender_Wallet_Address": 200}
+CHOICES = {("Payments", "Mode_of_Payment"): portal.PAYMENT_MODES,
+           ("Incident_Platforms", "Platform"): portal.PLATFORMS,
+           ("Suspects", "Document_Type"): portal.DOCUMENT_TYPES}
+VPA_HANDLE = re.compile(r"[a-z0-9.\-]{2,64}")
+
+
+def read_children(table) -> tuple[dict[str, dict[str, list[dict]]], dict]:
+    """Child sheet rows grouped by acknowledgement number: {ack: {sheet: [{code: value}]}}, plus a report of
+    ignored columns and row counts. A child sheet without an Acknowledgement_No column refuses the file."""
+    by_ack: dict[str, dict[str, list[dict]]] = {}
+    report = {"ignored_columns": {}, "rows": {}}
+    for name, child in table.children.items():
+        known = {c.casefold(): c for c in (portal.ACK,) + portal.CHILD_SHEETS[name]}
+        code_at = [known.get(h.casefold()) for h in child.header]
+        if portal.ACK not in code_at:
+            raise FileProblem("child_needs_ack")
+        ignored = [h for h, c in zip(child.header, code_at) if c is None]
+        if ignored:
+            report["ignored_columns"][name] = len(ignored)
+        n = 0
+        for values in child.rows:
+            n += 1
+            row = {c: (values[i].strip() if i < len(values) else "") for i, c in enumerate(code_at) if c}
+            by_ack.setdefault(row.get(portal.ACK, ""), {}).setdefault(name, []).append(row)
+        report["rows"][name] = n
+    return by_ack, report
+
+
+def _yes_no(value: str) -> bool | None:
+    return portal.YES_NO.get(value.strip().casefold()) if value.strip() else None
+
+
+def _child_problem(sheet: str, rows: list[dict], settings: Settings) -> str | None:
+    if len(rows) > portal.MAX_CHILD_ROWS:
+        return f"{sheet} sheet has more than {portal.MAX_CHILD_ROWS} rows for this complaint"
+    for row in rows:
+        for code, value in row.items():
+            if _looks_like_formula(value):
+                return f"{sheet} sheet: a cell in column {code} starts like a spreadsheet formula"
+            if len(value) > min(settings.max_cell_chars, CHILD_LIMITS.get(code, settings.max_cell_chars)):
+                return f"{sheet} sheet: a cell in column {code} is too long"
+            allowed = CHOICES.get((sheet, code))
+            if allowed is not None and value and value not in allowed:
+                return f"{sheet} sheet: {code} is not one of the portal values"
+        if sheet == "Incident_Platforms" and not row.get("Platform"):
+            return "Incident_Platforms sheet: a row has no Platform"
+    return None
+
+
+def _digits(value: str, n: int) -> str | None:
+    return value if re.fullmatch(rf"[0-9]{{{n}}}", value or "") else None
+
+
+def _prepare_children(settings: Settings, children: dict[str, list[dict]]) -> dict:
+    """Child rows as stored in batch_row.children: the victim's own details hashed, nothing else changed."""
+    def h(kind, v):
+        d = pii.hmac_value(settings, kind, v) if v else None
+        return d.hex() if d else None
+
+    out: dict[str, list[dict]] = {}
+    for n, r in enumerate(children.get("Payments", []), start=1):
+        g = r.get
+        vpa = g("VPA_UPI_ID", "")
+        handle = vpa.rpartition("@")[2].lower() if "@" in vpa else ""
+        length = g("Card_Length", "")
+        out.setdefault("Payments", []).append({
+            "n": n, "mode": g("Mode_of_Payment") or None, "bank": g("Bank") or None, "wallet": g("Wallet") or None,
+            "account_hmac": h("account", g("Account_No", "")), "account_last4": pii.last4("account", g("Account_No", "")),
+            "wallet_id_hmac": h("account", g("Wallet_ID", "")), "vpa_hmac": h("upi", vpa),
+            "vpa_handle": handle if VPA_HANDLE.fullmatch(handle) else None,
+            "transaction_id": g("Transaction_ID_UTR") or None, "amount_raw": g("Amount") or None,
+            "transaction_date_raw": g("Transaction_Date") or None, "reference_no": g("Reference_No") or None,
+            "card_first_six": _digits(g("Card_First_Six", ""), 6), "card_last_four": _digits(g("Card_Last_Four", ""), 4),
+            "card_length": int(length) if length.isdigit() and 12 <= int(length) <= 19 else None})
+    for n, r in enumerate(children.get("Crypto", []), start=1):
+        g = r.get
+        sender = g("Sender_Wallet_Address", "")
+        out.setdefault("Crypto", []).append({
+            "n": n, "asset": g("Asset") or None, "asset_quantity_raw": g("Asset_Quantity") or None,
+            "current_value_raw": g("Current_Value_INR") or None, "network": g("Blockchain_Network") or None,
+            "victim_wallet_type": g("Victim_Wallet_Type") or None, "mode_of_transfer": g("Mode_of_Transfer") or None,
+            "victim_exchange": g("Victim_Exchange") or None, "suspect_exchange": g("Suspect_Exchange") or None,
+            "sender_wallet_hmac": h("wallet", sender), "sender_wallet_last4": pii.last4("wallet", sender),
+            "receiver_wallet": g("Receiver_Wallet_Address") or None, "transaction_hash": g("Transaction_Hash") or None,
+            "transfer_amount_raw": g("Transfer_Amount_INR") or None, "transfer_date_raw": g("Date_of_Transfer") or None})
+    for n, r in enumerate(children.get("Incident_Platforms", []), start=1):
+        out.setdefault("Incident_Platforms", []).append({
+            "n": n, "platform": r["Platform"], "identifier": r.get("Platform_Identifier") or None,
+            "platform_date_raw": r.get("Platform_Date") or None})
+    for n, r in enumerate(children.get("Suspects", []), start=1):
+        g = r.get
+        out.setdefault("Suspects", []).append({
+            "n": n, "suspect_name": g("Suspect_Name") or None, "document_type": g("Document_Type") or None,
+            "country_code": g("Country_Code") or None, "id_number": g("ID_Number") or None})
+    return out
 
 
 def _reject(conn: psycopg.Connection, user_id, sha: bytes, size: int, code: str, status: int = 422) -> Refused:
@@ -172,18 +297,24 @@ def receive(conn: psycopg.Connection, settings: Settings, user_id, file_name: st
         by_fold = {k.strip().casefold(): v for k, v in columns.items()}
         code_at = [by_fold.get(h.casefold()) for h in header]
         headers_by_code = {c: h for c, h in zip(code_at, header) if c}
+        children_by_ack, child_report = read_children(table)
+        if sum(child_report["rows"].values()) > settings.upload_max_rows:
+            raise _reject(conn, user_id, sha, len(data), "too_many_rows")
         records, acks = [], []
         for n, values in enumerate(table.rows, start=2):
             if len(records) >= settings.upload_max_rows:
                 raise _reject(conn, user_id, sha, len(data), "too_many_rows")
             canonical = {c: (values[i].strip() if i < len(values) else "") for i, c in enumerate(code_at) if c}
             acks.append(canonical.get(ACK, "").strip())
-            records.append(_prepare(settings, n, canonical, headers_by_code))
+            records.append(_prepare(settings, n, canonical, headers_by_code,
+                                    children_by_ack.get(canonical.get(ACK, "").strip())))
     except FileProblem as problem:
         raise _reject(conn, user_id, sha, len(data), problem.code) from None
     if not records:
         raise _reject(conn, user_id, sha, len(data), "no_rows")
     named = [a for a in acks if a]
+    child_report["rows_without_complaint"] = sum(
+        len(rows) for ack, sheets in children_by_ack.items() if ack not in set(named) for rows in sheets.values())
     is_synthetic = bool(named) and all(a.startswith(SYNTHETIC_PREFIX) for a in named)
     if not is_synthetic and not settings.real_data_allowed:
         # Real-data gate (CLAUDE.md): refuse the whole file; nothing of it is stored.
@@ -202,18 +333,19 @@ def receive(conn: psycopg.Connection, settings: Settings, user_id, file_name: st
     with conn.cursor().copy(
             "COPY app.batch_row (batch_id, row_no, row_sha256, cells, ncrp_ack_no, complainant_name_hmac, "
             "complainant_mobile_hmac, complainant_email_hmac, complainant_mobile_mask, narrative_enc, "
-            "narrative_redactions, narrative_lang, state, quarantine_reason) FROM STDIN") as copy:
+            "narrative_redactions, narrative_lang, state, quarantine_reason, children) FROM STDIN") as copy:
         for r in records:
             copy.write_row((batch_id, r["row_no"], r["row_sha256"], Jsonb(r["cells"]), r["ncrp_ack_no"],
                             r["name_hmac"], r["mobile_hmac"], r["email_hmac"], r["mobile_mask"], r["narrative_enc"],
                             Jsonb(r["redactions"]) if r["redactions"] is not None else None, r["lang"],
-                            r["state"], r["reason"]))
+                            r["state"], r["reason"], Jsonb(r["children"]) if r["children"] else None))
     conn.execute("INSERT INTO app.work_item (stage, subject_type, subject_id) VALUES ('ingest', 'batch', %s) "
                  "ON CONFLICT DO NOTHING", (batch_id,))
     record_event(conn, action="batch.upload", entity_type="batch", entity_id=batch_id, actor_id=user_id,
                  payload={"state": "queued", "file_sha256": sha.hex(), "rows": len(records),
                           "quarantined_at_upload": sum(r["state"] == "quarantined" for r in records),
-                          "mapping_profile_id": profile_id, "synthetic": is_synthetic})
+                          "mapping_profile_id": profile_id, "synthetic": is_synthetic,
+                          "portal_sheets": child_report if child_report["rows"] else None})
     conn.commit()
     dispatch(settings, batch_id)
     return Received(batch_id, 201, False)
@@ -266,7 +398,44 @@ REVISION_COLUMNS = {
     "Suspect_IFSC": "suspect_ifsc", "Suspect_UPI_ID": "suspect_upi_id", "Suspect_Wallet_ID": "suspect_wallet_id",
     "Transaction_ID": "transaction_id", "Transaction_Date": "transaction_date_raw",
     "Fraud_Amount": "fraud_amount_raw", "Current_NCRP_Status": "ncrp_status",
+    "Sub_Sub_Category": "sub_sub_category", "Reported_By": "reported_by",
 }
+CHILD_TABLES = {  # sheet -> (table, columns in the stored child dict, besides n)
+    "Payments": ("app.revision_payment", ("mode", "bank", "wallet", "account_hmac", "account_last4", "wallet_id_hmac",
+                                          "vpa_hmac", "vpa_handle", "transaction_id", "amount", "amount_raw",
+                                          "transaction_date_raw", "reference_no", "card_first_six", "card_last_four",
+                                          "card_length")),
+    "Crypto": ("app.revision_crypto", ("asset", "asset_quantity_raw", "current_value_inr", "network",
+                                       "victim_wallet_type", "mode_of_transfer", "victim_exchange", "suspect_exchange",
+                                       "sender_wallet_hmac", "sender_wallet_last4", "receiver_wallet",
+                                       "transaction_hash", "transfer_amount_inr", "transfer_date_raw")),
+    "Incident_Platforms": ("app.revision_platform", ("platform", "identifier", "platform_date_raw")),
+    "Suspects": ("app.revision_suspect", ("suspect_name", "document_type", "country_code", "id_number")),
+}
+
+
+def _child_values(sheet: str, row: dict) -> dict:
+    v = dict(row)
+    for k in ("account_hmac", "wallet_id_hmac", "vpa_hmac", "sender_wallet_hmac"):
+        if v.get(k):
+            v[k] = bytes.fromhex(v[k])
+    if sheet == "Payments":
+        v["amount"] = parse_amount(v.get("amount_raw") or "") if v.get("amount_raw") else None
+    if sheet == "Crypto":
+        v["current_value_inr"] = parse_amount(v.get("current_value_raw") or "") if v.get("current_value_raw") else None
+        v["transfer_amount_inr"] = (parse_amount(v.get("transfer_amount_raw") or "")
+                                    if v.get("transfer_amount_raw") else None)
+    return v
+
+
+def _insert_children(conn: psycopg.Connection, rev_id: int, children: dict) -> None:
+    for sheet, rows in children.items():
+        table, cols = CHILD_TABLES[sheet]
+        for row in rows:
+            v = _child_values(sheet, row)
+            conn.execute(f"INSERT INTO {table} (complaint_revision_id, n, {', '.join(cols)}) "
+                         f"VALUES (%s, %s, {', '.join(['%s'] * len(cols))})",
+                         [rev_id, v["n"]] + [v.get(c) for c in cols])
 
 
 def _process_row(conn: psycopg.Connection, batch_id: int, is_synthetic: bool, r: dict) -> int:
@@ -283,6 +452,8 @@ def _process_row(conn: psycopg.Connection, batch_id: int, is_synthetic: bool, r:
         complainant_name_hmac=r["complainant_name_hmac"], complainant_mobile_hmac=r["complainant_mobile_hmac"],
         complainant_email_hmac=r["complainant_email_hmac"], complainant_mobile_mask=r["complainant_mobile_mask"],
         fraud_amount=parse_amount(cells.get("Fraud_Amount", "")), narrative_enc=r["narrative_enc"],
+        lost_money=_yes_no(cells.get("Lost_Money_INR", "")), lost_crypto=_yes_no(cells.get("Lost_Crypto", "")),
+        has_portal_children=bool(r.get("children")),
         narrative_redactions=Jsonb(r["narrative_redactions"]) if r["narrative_redactions"] is not None else None,
         narrative_lang=r["narrative_lang"])
     cols = list(values)
@@ -291,6 +462,8 @@ def _process_row(conn: psycopg.Connection, batch_id: int, is_synthetic: bool, r:
         "ON CONFLICT (complaint_id, row_sha256) DO NOTHING RETURNING id", [values[c] for c in cols]).fetchone()
     if rev:
         rev_id = rev[0]
+        if r.get("children"):
+            _insert_children(conn, rev_id, r["children"])
         conn.execute("UPDATE app.complaint SET latest_revision_id = %s WHERE id = %s", (rev_id, complaint_id))
     else:  # same content already stored (same row in another file): point at it
         rev_id = conn.execute("SELECT id FROM app.complaint_revision WHERE complaint_id = %s AND row_sha256 = %s",
@@ -326,7 +499,7 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
                 rows = cur.execute(
                     "SELECT id, row_sha256, cells, ncrp_ack_no, complainant_name_hmac, complainant_mobile_hmac, "
                     "complainant_email_hmac, complainant_mobile_mask, narrative_enc, narrative_redactions, "
-                    "narrative_lang FROM app.batch_row WHERE batch_id = %s AND state = 'pending' "
+                    "narrative_lang, children FROM app.batch_row WHERE batch_id = %s AND state = 'pending' "
                     "ORDER BY row_no LIMIT %s FOR UPDATE SKIP LOCKED", (batch_id, settings.ingest_chunk_rows)).fetchall()
                 if not rows:
                     break
@@ -335,10 +508,10 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
                         with conn.transaction():  # savepoint: one bad row does not stop the chunk
                             rev_id = _process_row(conn, batch_id, is_synthetic, r)
                             conn.execute("UPDATE app.batch_row SET state = 'done', complaint_revision_id = %s, "
-                                         "narrative_enc = NULL WHERE id = %s", (rev_id, r["id"]))
+                                         "narrative_enc = NULL, children = NULL WHERE id = %s", (rev_id, r["id"]))
                     except psycopg.DatabaseError as exc:
-                        conn.execute("UPDATE app.batch_row SET state = 'error', error = %s, narrative_enc = NULL "
-                                     "WHERE id = %s", (f"Database refused the row ({exc.__class__.__name__})", r["id"]))
+                        conn.execute("UPDATE app.batch_row SET state = 'error', error = %s, narrative_enc = NULL, "
+                                     "children = NULL WHERE id = %s", (f"Database refused the row ({exc.__class__.__name__})", r["id"]))
                 conn.execute("UPDATE app.work_item SET lease_until = now() + make_interval(secs => %s), "
                              "updated_at = now() WHERE id = %s", (settings.lease_seconds, item_id))
                 conn.commit()
@@ -373,12 +546,12 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
 
 
 def reap(settings: Settings) -> list[int]:
-    """Re-queue ingest, extraction and role-labelling work whose lease ran out (or that was never picked up);
-    give up after max_attempts. A dead ingest fails the batch; a dead extraction or labelling does not (its
+    """Re-queue ingest, extraction, role-labelling and correlation work whose lease ran out (or that was never
+    picked up); give up after max_attempts. A dead ingest fails the batch; the later stages do not (its
     complaints are saved)."""
-    from app import extract, roles
+    from app import correlate, extract, roles
 
-    stages = ("ingest", "extract", "llm_label")
+    stages = ("ingest", "extract", "llm_label", "correlate")
 
     with connect(settings, "thadam-reaper") as conn:
         dead = conn.execute(
@@ -392,8 +565,9 @@ def reap(settings: Settings) -> list[int]:
                 record_event(conn, action="batch.failed", entity_type="batch", entity_id=batch_id,
                              payload={"reason": "max_attempts"})
             else:
-                record_event(conn, action="extract.failed" if stage == "extract" else "roles.failed",
-                             entity_type="batch", entity_id=batch_id, payload={"reason": "max_attempts"})
+                action = {"extract": "extract.failed", "llm_label": "roles.failed", "correlate": "correlate.failed"}[stage]
+                record_event(conn, action=action, entity_type="batch", entity_id=batch_id,
+                             payload={"reason": "max_attempts"})
         again = conn.execute(
             "UPDATE app.work_item SET state = 'queued', lease_owner = NULL, lease_until = NULL, updated_at = now() "
             "WHERE stage = ANY(%s) AND ((state = 'leased' AND lease_until < now()) "
@@ -401,5 +575,6 @@ def reap(settings: Settings) -> list[int]:
             (list(stages), settings.requeue_after_seconds)).fetchall()
         conn.commit()
     for stage, batch_id in again:
-        {"ingest": dispatch, "extract": extract.dispatch, "llm_label": roles.dispatch}[stage](settings, batch_id)
+        {"ingest": dispatch, "extract": extract.dispatch, "llm_label": roles.dispatch,
+         "correlate": correlate.dispatch}[stage](settings, batch_id)
     return [batch_id for _, batch_id in again]

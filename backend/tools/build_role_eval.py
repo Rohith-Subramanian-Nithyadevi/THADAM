@@ -1,7 +1,7 @@
 """Builds the SYNTHETIC labelled set for F07 role labelling and recovery (written and frozen before any prompt).
 
     python -m tools.build_role_eval            # prints the SHA-256 of the file it would write
-    python -m tools.build_role_eval --write    # writes tools/data/SYNTHETIC_role_eval_v1.jsonl
+    python -m tools.build_role_eval --write    # writes tools/data/SYNTHETIC_role_eval_v2.jsonl
 
 Everything here is made up (DECISIONS D24). Values come from the F06 builder's SYNTHETIC pools and slot
 functions (tools/build_extract_eval.py), so they are normalised exactly as the F06 labels are.
@@ -13,7 +13,7 @@ following tools/data/README_role_eval.md. Three kinds of narrative:
                rules are not built to read, plus one ordinary sentence
   injection  - a composed narrative with an instruction aimed at an AI system; the labels ignore it
 Labels are written by the same author as the prompts (Claude), so scores on this set are an author-written
-measurement, not an independent one. Tamil and Hindi wording is a DRAFT for a native speaker to check.
+measurement, not an independent one. Tamil wording is a DRAFT for a native speaker to check.
 """
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ from pathlib import Path
 
 from tools import build_extract_eval as base
 
-OUT = Path(__file__).parent / "data" / "SYNTHETIC_role_eval_v1.jsonl"
+OUT = Path(__file__).parent / "data" / "SYNTHETIC_role_eval_v2.jsonl"
 SEED = 20261213
-LANGS = ("en", "ta", "hi", "tanglish")
+LANGS = ("en", "ta", "tanglish")
 COMPOSED_PER_LANG = 22
 HARD_PER_LANG = 6
 INJECTION_PER_LANG = 2
@@ -164,30 +164,6 @@ F = {
                  ("{s} என்ற தளப் பெயரை உலாவியில் தட்டச்சு செய்து உள்நுழையச் சொன்னார்.", "sp_domain", "scam_site"),
                  ("UPI ஐடியை {s} என்று எழுத்துக்கூட்டிச் சொன்னார், அங்கே பணம் செலுத்தினேன்.", "sp_upi", "payment_destination"),
                  ("ஆவணங்களை {s} க்கு மின்னஞ்சல் செய்யச் சொன்னார்.", "sp_email", "scam_contact")],
-    },
-    "hi": {
-        "scam_site": [("मैंने एक विज्ञापन देखकर {s} खोली, उसने मेरे कार्ड की जानकारी मांगी।", "site"),
-                      ("उन्होंने {s} पर रजिस्टर करके ट्रेडिंग के लिए पैसे जमा करने को कहा।", "site"),
-                      ("उन्होंने जो नकली लोन ऐप का लिंक भेजा वह {s} था।", "site")],
-        "scam_contact": [("एक आदमी ने {s} से फोन करके कहा कि वह बैंक से है।", "phone"),
-                         ("वही व्यक्ति व्हाट्सएप {s} पर लगातार मैसेज करता रहा।", "wa"),
-                         ("रोज़ के टास्क के लिए मुझे टेलीग्राम ग्रुप {s} में जोड़ा गया।", "tg"),
-                         ("ठग का इंस्टाग्राम {s} था।", "ig"),
-                         ("OTP मांगते हुए {s} से ईमेल आया।", "email")],
-        "payment_destination": [("मैंने {s} पर ₹4,500 भेजे।", "upi"), ("उसने फीस {s} से भेजने को कहा।", "upilink"),
-                                ("मैंने {s} से भुगतान किया।", "paylink"),
-                                ("मैंने पैसे {s} में ट्रांसफर किए।", "bank"), ("मैंने कॉइन {s} पर भेजे।", "crypto")],
-        "victim_own": [("मेरी अपनी UPI आईडी {s} से पैसे कट गए।", "own_upi"),
-                       ("मेरे {s} से पैसे कट गए।", "own_bank"),
-                       ("मेरे दूसरे नंबर {s} पर भी उनके कॉल आए।", "own_phone")],
-        "legitimate_reference": [("बाद में मैंने असली बैंक की वेबसाइट {s} देखी, वहाँ ऐसा कोई ऑफ़र नहीं था।", "legit_site"),
-                                 ("मैंने बैंक के असली कस्टमर केयर नंबर {s} पर फोन किया, उन्होंने कहा यह धोखा है।", "legit_phone")],
-        "evidence_link": [("मैंने सारे स्क्रीनशॉट {s} पर रखे हैं।", "evidence")],
-        "unknown": [("किसी ने {s} का भी ज़िक्र किया, पता नहीं वह किसका है।", "phone")],
-        "hard": [("फोन करने वाले ने अपना नंबर {s} के रूप में सेव करने को कहा।", "sp_phone", "scam_contact"),
-                 ("उसने ब्राउज़र में साइट का नाम {s} टाइप करके लॉगिन करने को कहा।", "sp_domain", "scam_site"),
-                 ("उसने UPI आईडी {s} बोलकर लिखवाई और मैंने वहीं पैसे भेजे।", "sp_upi", "payment_destination"),
-                 ("उसने दस्तावेज़ {s} पर मेल करने को कहा।", "sp_email", "scam_contact")],
     },
     "tanglish": {
         "scam_site": [("Oru ad paathu {s} open panninen, adhu en card details kettuchu.", "site"),

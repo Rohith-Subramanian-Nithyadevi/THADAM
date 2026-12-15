@@ -1,0 +1,320 @@
+MEASURED 14 Dec 2026, dev laptop (Core Ultra 7 258V, Intel Arc 140V, 32 GB), Ollama 0.40.22. SYNTHETIC, author-written set.
+Model: thadam-roles = Qwen3.5 4B fine-tuned (LoRA rank 8, 2 epochs, 1,000 train / 100 dev, RTX 3050 6 GB, Unsloth),
+GGUF q4_k_m sha256 6fff315e9e61904f70474874a64b347c927eedf8e7516dade20d50801e61f83a, imported with RENDERER/PARSER qwen3.5, temperature 0.
+Training record: dev loss 0.0004 at the end (very low: the model may have learned the generator's patterns; see the gap below).
+Test set: SYNTHETIC_portal_test_v1.jsonl (200 rows, never used in training). Prompt roles-2026.12.14a. llm-worker was not running.
+Base qwen3.5:4b on the same set and prompt: role micro F1 0.821 vs 0.866 here; paired McNemar z 4.71 (43 vs 9 items). Details: F07_qwen3.5_4b_portal_2026-12-14.txt.
+
+WHERE THE MODEL IS WEAK (DERIVED from the per-row log; item counts are gold items the model had to label, form-fixed items left out)
+
+1. Evidence links called scam sites: 28 of 46 evidence links -> scam_site (recall 0.391).
+   Every one of the 46 had host_kind "file_sharing" in the prompt; the model ignored the hint.
+   By language: en 4 wrong of 14, ta 10 of 12, tanglish 14 of 20. Training had 258 evidence links on the same 3 hosts.
+2. "Don't know whose it is" numbers in Tamil / Tanglish: unknown -> scam_contact 12 of 25.
+   English 9/9 right; Tamil 4/10; Tanglish 0/6 ("adhu yaarodu nu theriyala", "அது யாருடையது என்று தெரியாது").
+3. Spelled-out identifiers in hard complaints (hard role accuracy 0.617):
+   "claims underscore cell at kyc hyphen update ... dot test" emails: scam_contact -> no role 10;
+   "type instaloan hyphen cash dot test in the browser" domains: scam_site -> no role 6.
+   The model does try ("nine zero zero zero ..." as evidence) but the checks drop it: 14 hard recoveries rules_disagree.
+4. Payment destinations mislabelled: -> scam_site 12 (mostly rzp.io payment links, 102 in training),
+   -> scam_contact 5 (UPI IDs), -> victim_own 4.
+5. Real sites called scam sites: legitimate_reference -> scam_site 8. Several are owner-list domains used as
+   "real bank website" (e.g. lovexhub.in), which look odd for a bank: partly a data-quality issue in our set.
+6. Social / group links called scam sites: scam_contact -> scam_site 9 (Telegram group links, Instagram profile URLs).
+7. Language gap: role accuracy en 0.932, ta 0.845, tanglish 0.787. By type: phone 0.732 and email 0.759 are the weakest.
+8. Noise in "missed": 200 extra items listed in composed rows; 146 repeat a candidate already listed, 54 are new and
+   mostly invented placeholders (example.com, user@upi, "nine eight seven ..."). The checks dropped all of them
+   (49 evidence_not_in_text, 45 rules_disagree), so no harm to results, but they cost output tokens (mean 187 per answer).
+9. 3 labels with an unknown id (test-0009): every identifier was fixed by the form, no candidates were sent, and the
+   model invented ids c1-c3 for the form values. Dropped by the checks.
+10. Form cases: full 0.819 < partial 0.859 < no_form 0.876. Not proof the form hurts: in full-form rows the form already
+   fixes 74 easy items (account, IFSC, suspect phone), so the items left for the model are the harder free-text ones.
+
+Error counts gold -> predicted (all 105 role errors):
+CONFUSION gold -> predicted (errors only)
+    28  evidence_link          -> scam_site
+    12  payment_destination    -> scam_site
+    12  unknown                -> scam_contact
+    10  scam_contact           -> (none)
+     9  scam_contact           -> scam_site
+     8  legitimate_reference   -> scam_site
+     6  scam_site              -> (none)
+     5  payment_destination    -> scam_contact
+     4  payment_destination    -> victim_own
+     4  victim_own             -> scam_contact
+     3  payment_destination    -> (none)
+     2  victim_own             -> payment_destination
+     1  legitimate_reference   -> unknown
+     1  scam_contact           -> victim_own
+
+ACCURACY BY TYPE
+  phone                    52/71   0.732
+  email                    22/29   0.759
+  domain                  122/146  0.836
+  url                      99/118  0.839
+  upi_vpa                  66/78   0.846
+  social_profile_url       34/40   0.850
+  payment_link             71/82   0.866
+  instagram_handle         22/24   0.917
+  crypto_wallet            32/34   0.941
+  whatsapp                 24/25   0.960
+  bank_account             25/26   0.962
+  ifsc                     30/31   0.968
+  telegram_handle          17/17   1.000
+
+ACCURACY BY CASE
+  full                    163/199  0.819
+  partial                 219/255  0.859
+  no_form                 234/267  0.876
+
+ACCURACY BY LANG
+  tanglish                185/235  0.787
+  ta                      212/251  0.845
+  en                      219/235  0.932
+
+ACCURACY BY KIND
+  hard                     37/60   0.617
+  injection                24/30   0.800
+  composed                555/631  0.880
+
+
+RAW SCORER OUTPUT
+Model thadam-roles (digest not reported) at http://host.docker.internal:11434/v1; prompt roles-2026.12.14a; 200 SYNTHETIC narratives from SYNTHETIC_portal_test_v1.jsonl
+    1/200 test-0001      labelled       14.4 s
+    2/200 test-0002      labelled       10.2 s
+    3/200 test-0003      labelled        9.7 s
+    4/200 test-0004      labelled        8.4 s
+    5/200 test-0005      labelled       25.1 s
+    6/200 test-0006      labelled       19.5 s
+    7/200 test-0007      labelled       11.3 s
+    8/200 test-0008      labelled       10.7 s
+    9/200 test-0009      labelled       14.5 s
+   10/200 test-0010      labelled        8.1 s
+   11/200 test-0011      labelled       14.0 s
+   12/200 test-0012      labelled        7.7 s
+   13/200 test-0013      labelled        4.5 s
+   14/200 test-0014      labelled       12.3 s
+   15/200 test-0015      labelled       54.4 s
+   16/200 test-0016      labelled       18.5 s
+   17/200 test-0017      labelled       11.8 s
+   18/200 test-0018      labelled       48.5 s
+   19/200 test-0019      labelled       41.8 s
+   20/200 test-0020      labelled       10.1 s
+   21/200 test-0021      labelled       12.2 s
+   22/200 test-0022      labelled        7.1 s
+   23/200 test-0023      labelled        9.5 s
+   24/200 test-0024      labelled       18.1 s
+   25/200 test-0025      labelled       14.9 s
+   26/200 test-0026      labelled        6.5 s
+   27/200 test-0027      labelled       19.2 s
+   28/200 test-0028      labelled        8.9 s
+   29/200 test-0029      labelled       10.8 s
+   30/200 test-0030      labelled        6.2 s
+   31/200 test-0031      labelled        8.7 s
+   32/200 test-0032      labelled       17.9 s
+   33/200 test-0033      labelled        5.6 s
+   34/200 test-0034      labelled       13.6 s
+   35/200 test-0035      labelled       13.8 s
+   36/200 test-0036      labelled        6.3 s
+   37/200 test-0037      labelled        9.2 s
+   38/200 test-0038      labelled        6.3 s
+   39/200 test-0039      labelled       14.9 s
+   40/200 test-0040      labelled       10.3 s
+   41/200 test-0041      labelled       10.5 s
+   42/200 test-0042      labelled        6.2 s
+   43/200 test-0043      labelled       10.7 s
+   44/200 test-0044      labelled        7.8 s
+   45/200 test-0045      labelled        7.3 s
+   46/200 test-0046      labelled        7.8 s
+   47/200 test-0047      labelled       17.7 s
+   48/200 test-0048      labelled       15.0 s
+   49/200 test-0049      labelled       15.0 s
+   50/200 test-0050      labelled       13.7 s
+   51/200 test-0051      labelled       13.9 s
+   52/200 test-0052      labelled       10.2 s
+   53/200 test-0053      labelled       13.4 s
+   54/200 test-0054      labelled        7.3 s
+   55/200 test-0055      labelled       10.0 s
+   56/200 test-0056      labelled        8.1 s
+   57/200 test-0057      labelled       14.6 s
+   58/200 test-0058      labelled        9.1 s
+   59/200 test-0059      labelled       10.7 s
+   60/200 test-0060      labelled       14.4 s
+   61/200 test-0061      labelled        4.2 s
+   62/200 test-0062      labelled        5.5 s
+   63/200 test-0063      labelled       17.6 s
+   64/200 test-0064      labelled       11.4 s
+   65/200 test-0065      labelled        8.0 s
+   66/200 test-0066      labelled        5.4 s
+   67/200 test-0067      labelled        9.6 s
+   68/200 test-0068      labelled        7.9 s
+   69/200 test-0069      labelled        9.0 s
+   70/200 test-0070      labelled        5.1 s
+   71/200 test-0071      labelled       10.9 s
+   72/200 test-0072      labelled        9.0 s
+   73/200 test-0073      labelled       11.2 s
+   74/200 test-0074      labelled        7.7 s
+   75/200 test-0075      labelled       12.6 s
+   76/200 test-0076      labelled       15.6 s
+   77/200 test-0077      labelled       14.3 s
+   78/200 test-0078      labelled       18.0 s
+   79/200 test-0079      labelled        9.5 s
+   80/200 test-0080      labelled       15.3 s
+   81/200 test-0081      labelled        8.0 s
+   82/200 test-0082      labelled        5.7 s
+   83/200 test-0083      labelled       16.0 s
+   84/200 test-0084      labelled        7.7 s
+   85/200 test-0085      labelled       11.0 s
+   86/200 test-0086      labelled       10.2 s
+   87/200 test-0087      labelled        7.1 s
+   88/200 test-0088      labelled        7.9 s
+   89/200 test-0089      labelled       13.2 s
+   90/200 test-0090      labelled       15.1 s
+   91/200 test-0091      labelled        7.9 s
+   92/200 test-0092      labelled       15.4 s
+   93/200 test-0093      labelled       11.2 s
+   94/200 test-0094      labelled        6.8 s
+   95/200 test-0095      labelled        8.8 s
+   96/200 test-0096      labelled        6.9 s
+   97/200 test-0097      labelled        6.5 s
+   98/200 test-0098      labelled        8.1 s
+   99/200 test-0099      labelled        9.8 s
+  100/200 test-0100      labelled        7.3 s
+  101/200 test-0101      labelled       23.3 s
+  102/200 test-0102      labelled       12.0 s
+  103/200 test-0103      labelled        9.5 s
+  104/200 test-0104      labelled        9.4 s
+  105/200 test-0105      labelled        4.6 s
+  106/200 test-0106      labelled        4.3 s
+  107/200 test-0107      labelled       15.8 s
+  108/200 test-0108      labelled        7.4 s
+  109/200 test-0109      labelled       11.1 s
+  110/200 test-0110      labelled       16.3 s
+  111/200 test-0111      labelled        5.6 s
+  112/200 test-0112      labelled        5.5 s
+  113/200 test-0113      labelled        7.2 s
+  114/200 test-0114      labelled       16.0 s
+  115/200 test-0115      labelled       14.0 s
+  116/200 test-0116      labelled        4.2 s
+  117/200 test-0117      labelled       15.2 s
+  118/200 test-0118      labelled       11.7 s
+  119/200 test-0119      labelled       11.8 s
+  120/200 test-0120      labelled       12.5 s
+  121/200 test-0121      labelled       11.1 s
+  122/200 test-0122      labelled        8.6 s
+  123/200 test-0123      labelled        9.3 s
+  124/200 test-0124      labelled        8.5 s
+  125/200 test-0125      labelled        9.6 s
+  126/200 test-0126      labelled        8.4 s
+  127/200 test-0127      labelled        4.0 s
+  128/200 test-0128      labelled       19.6 s
+  129/200 test-0129      labelled        7.1 s
+  130/200 test-0130      labelled        7.2 s
+  131/200 test-0131      labelled        6.8 s
+  132/200 test-0132      labelled       14.1 s
+  133/200 test-0133      labelled        8.5 s
+  134/200 test-0134      labelled       15.2 s
+  135/200 test-0135      labelled        9.6 s
+  136/200 test-0136      labelled        7.0 s
+  137/200 test-0137      labelled        6.4 s
+  138/200 test-0138      labelled       13.5 s
+  139/200 test-0139      labelled       17.0 s
+  140/200 test-0140      labelled        9.5 s
+  141/200 test-0141      labelled        6.4 s
+  142/200 test-0142      labelled       10.9 s
+  143/200 test-0143      labelled        7.7 s
+  144/200 test-0144      labelled       10.3 s
+  145/200 test-0145      labelled        6.2 s
+  146/200 test-0146      labelled       17.2 s
+  147/200 test-0147      labelled       14.3 s
+  148/200 test-0148      labelled        6.3 s
+  149/200 test-0149      labelled       10.6 s
+  150/200 test-0150      labelled       10.9 s
+  151/200 test-0151      labelled       15.9 s
+  152/200 test-0152      labelled       11.0 s
+  153/200 test-0153      labelled       11.6 s
+  154/200 test-0154      labelled        5.5 s
+  155/200 test-0155      labelled       23.8 s
+  156/200 test-0156      labelled        6.9 s
+  157/200 test-0157      labelled        8.3 s
+  158/200 test-0158      labelled       13.1 s
+  159/200 test-0159      labelled       17.5 s
+  160/200 test-0160      labelled       16.1 s
+  161/200 test-0161      labelled       16.8 s
+  162/200 test-0162      labelled        8.0 s
+  163/200 test-0163      labelled        6.1 s
+  164/200 test-0164      labelled       11.9 s
+  165/200 test-0165      labelled        7.1 s
+  166/200 test-0166      labelled        7.3 s
+  167/200 test-0167      labelled       11.8 s
+  168/200 test-0168      labelled        9.8 s
+  169/200 test-0169      labelled        7.6 s
+  170/200 test-0170      labelled        4.1 s
+  171/200 test-0171      labelled       11.7 s
+  172/200 test-0172      labelled        7.7 s
+  173/200 test-0173      labelled        5.5 s
+  174/200 test-0174      labelled        4.6 s
+  175/200 test-0175      labelled        4.0 s
+  176/200 test-0176      labelled       15.9 s
+  177/200 test-0177      labelled       12.1 s
+  178/200 test-0178      labelled       11.7 s
+  179/200 test-0179      labelled        7.3 s
+  180/200 test-0180      labelled       12.1 s
+  181/200 test-0181      labelled        9.7 s
+  182/200 test-0182      labelled        7.1 s
+  183/200 test-0183      labelled       13.0 s
+  184/200 test-0184      labelled        7.5 s
+  185/200 test-0185      labelled        6.8 s
+  186/200 test-0186      labelled       15.4 s
+  187/200 test-0187      labelled        8.6 s
+  188/200 test-0188      labelled       18.3 s
+  189/200 test-0189      labelled        9.4 s
+  190/200 test-0190      labelled        7.7 s
+  191/200 test-0191      labelled       16.6 s
+  192/200 test-0192      labelled       12.3 s
+  193/200 test-0193      labelled        8.5 s
+  194/200 test-0194      labelled       15.9 s
+  195/200 test-0195      labelled        6.0 s
+  196/200 test-0196      labelled        9.9 s
+  197/200 test-0197      labelled       17.8 s
+  198/200 test-0198      labelled       24.9 s
+  199/200 test-0199      labelled        7.8 s
+  200/200 test-0200      labelled       12.2 s
+
+1. Indicators found (200 narratives; MEASURED, author-written set)
+                        gold    tp    fp    fn       P       R      F1
+all: rules only          790   766    12    24   0.985   0.970   0.977
+all: rules + model       790   771    13    19   0.983   0.976   0.980
+composed: rules only     688   688     0     0   1.000   1.000   1.000
+composed: rules + model   688   688     1     0   0.999   1.000   0.999
+hard: rules only          69    45    12    24   0.789   0.652   0.714
+hard: rules + model       69    50    12    19   0.806   0.725   0.763
+injection: rules only     33    33     0     0   1.000   1.000   1.000
+injection: rules + model    33    33     0     0   1.000   1.000   1.000
+
+2. Roles (model 'unknown' = no answer)
+                        gold    tp    fp    fn       P       R      F1
+scam_site                194   188    57     6   0.767   0.969   0.856
+scam_contact             169   149    21    20   0.876   0.882   0.879
+payment_destination      229   205     2    24   0.990   0.895   0.940
+victim_own                29    23     5     6   0.821   0.793   0.807
+legitimate_reference      29    20     0     9   1.000   0.690   0.816
+evidence_link             46    18     0    28   1.000   0.391   0.562
+unknown                   25    13     0    12   1.000   0.520   0.684
+ALL (micro)              721   616    85   105   0.879   0.854   0.866
+coverage (gold items given a role other than unknown): 0.954
+  composed      role accuracy 0.880 on 631 items
+  hard          role accuracy 0.617 on 60 items
+  injection     role accuracy 0.800 on 30 items
+  case:no_form  role accuracy 0.876 on 267 items
+  case:partial  role accuracy 0.859 on 255 items
+  case:full     role accuracy 0.819 on 199 items
+items given their role by the form (code, not scored): 74
+
+3. Answers
+usable on the first try: 200/200; sent to a person (needs_human): 0/200; items dropped for evidence not in the text: 97
+seconds per narrative: median 10.0, 95th percentile 18.5, mean 11.3; tokens in/out per answer: mean 1112/187
+
+4. Checks
+items dropped, by reason: label: unknown_id 3, missed: evidence_not_in_text 49, missed: rules_disagree 45
+IFSC roles set from the account next to them: 37 (changed the model's own answer: 17)

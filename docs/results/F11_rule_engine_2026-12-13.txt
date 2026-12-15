@@ -1,0 +1,65 @@
+F11 rule engine (PS (j)) - results, 13 Dec 2026 (dev laptop, Docker Desktop on WSL2)
+All data SYNTHETIC: test fixtures and the scam lab only. No model is involved in scoring.
+
+Config: rule-config-1, seed v1 (PLACEHOLDER values), canonical JSON in backend/app/data/rule_config_v1.json,
+  15,180 bytes, sha256 12ba3fd2a687c97a07fb652a2dc4ebe77fdce2d3fc974cb409c826ae60e35dba (computed by the database too).
+Rules: 44 (PS lists, A16): 13 with detectors (D01 D02 D03 D05 D06 D07 D08 D09 C09 I01 I02 I03 I04),
+  31 not built yet = UNKNOWN with the feature named (F16: D04 I05; F17: P01-P16 I07; F19: C01-C08 C10 C11 X01 I06).
+  So at most 13 of 44 rules can be evaluated today: coverage of a website is at most about 30 % of the weight (DERIVED).
+
+Tests (MEASURED)
+  scripts/test.ps1 (full):  backend 974 passed (was 815 after F10), 803 s; capture isolation check 20/20; UI 69 passed; exit 0
+  tests/test_scoring_rules.py  108 passed  (golden vectors, UNKNOWN invariance, not enough data, half-up rounding,
+                                            exact-value levels, hard rules, payment %, config checks and hash,
+                                            44 seed rules with verbatim PS text, every detector, odd input)
+  tests/test_score_flow.py      27 passed  (queueing, runs, replay, insert-only, config hash trigger, maker-checker
+                                            in code and SQL, retries, API, roles, draft + activate + re-score)
+  tests/test_capture_flow.py   +1 test     (a collected capture queues a new score for the site and its domain)
+  tests/test_score_live.py      23 passed  (20 lab websites after real lookups + 1 real capture through the proxy;
+                                            every run replays exactly; lab facts give the expected outcomes)
+  lab scoring: 20 websites in 1.66 s, one tick (MEASURED, one run)
+
+Mutation check (tools/mutate_score.sh) - 40 of 40 caught
+  First pass 36 of 40. S3, S15, S20, S24 survived; four tests were added (exact halves round up, an unchecked
+  certificate with valid=false is unknown, a failing detector gives unknown, levels out of order are refused).
+  Rerun of those four after the new tests: all 4 caught (1 failed each).
+  S1 unknown counted as false -> 1 failed in 1.63s
+  S2 nothing evaluated gives 0% -> 1 failed, 2 passed in 1.18s
+  S3 rounding half-even -> 101 passed in 1.80s
+  S4 level from the rounded value -> 1 failed, 14 passed in 1.35s
+  S5 hard rule can lower the level -> 1 failed, 16 passed in 1.25s
+  S6 hard rule fires on unknown -> 1 failed, 17 passed in 1.32s
+  S7 no payment mode still applies -> 1 failed, 19 passed in 1.31s
+  S8 coverage by count, not weight -> 1 failed in 1.45s
+  S9 floats accepted -> 1 failed, 36 passed in 1.38s
+  S10 true accepted as weight -> 1 failed, 25 passed in 1.33s
+  S11 recent registration boundary -> 1 failed, 48 passed in 1.64s
+  S12 failed registry read as hidden -> 1 failed, 56 passed in 1.32s
+  S13 CDN neighbours counted -> 1 failed, 69 passed in 1.70s
+  S14 not blacklisted claimed -> 1 failed, 72 passed in 1.60s
+  S15 unchecked certificate judged -> 101 passed in 1.35s
+  S16 failed DNS lookups compared -> 1 failed, 64 passed in 1.46s
+  S17 change window ignored -> 1 failed, 63 passed in 1.37s
+  S18 own subdomain counted as off-site -> 1 failed, 78 passed in 1.43s
+  S19 own complaints counted as internal report -> 1 failed, 85 passed in 1.38s
+  S20 odd input crashes the score -> 101 passed in 1.59s
+  S21 rule without detector counted false -> 1 failed, 45 passed in 1.30s
+  S22 unknown config key accepted -> 1 failed, 40 passed in 1.47s
+  S23 hash not canonical -> 1 failed, 21 passed in 1.36s
+  S24 levels may go down -> 101 passed in 1.61s
+  D1 run without its config hash -> 1 failed, 10 passed in 39.24s
+  D2 maker may check in SQL -> 1 failed, 13 passed in 47.03s
+  D3 score runs changeable -> 1 failed, 9 passed in 37.86s
+  D4 config text changeable -> 1 failed, 12 passed in 38.32s
+  D5 author activates in code -> 1 failed, 14 passed in 39.64s
+  D6 replay does not compare -> 1 failed, 5 passed in 18.72s
+  D7 input file not re-hashed -> 1 failed, 4 passed in 16.71s
+  D8 retried for ever -> 1 failed, 8 passed in 27.37s
+  D9 new config does not rescore -> 1 failed, 24 passed in 70.52s (0:01:10)
+  D10 payment modes claimed checked -> 1 failed, 2 passed in 12.91s
+  H1 lookup does not rescore -> 1 failed, 6 passed in 26.68s
+  H2 domain lookup skips its URLs -> 1 failed, 6 passed in 22.07s
+  H3 capture does not rescore -> 1 failed, 23 passed in 66.13s (0:01:06)
+  A1 admin reads scores -> 1 failed, 22 passed in 61.31s (0:01:01)
+  A2 auditor asks for scores -> 1 failed, 21 passed in 58.31s
+  A3 reviewer drafts configs -> 1 failed, 24 passed in 76.71s (0:01:16)

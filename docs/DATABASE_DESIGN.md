@@ -136,7 +136,7 @@ Rule (DECISIONS C13): if the **Wing must be able to add a value without a code c
 | `lookalike_method` | tld_variant, edit_distance, jaro_winkler, confusable_skeleton, brand_lure, permutation, html_tlsh, screenshot_phash | Dossier F3 |
 | `capture_outcome` | success, **PS (d) failures:** page_unavailable, login_required, private_profile, account_suspended, access_denied, captcha_bot_protection, geo_blocked, timeout, domain_expired, dns_resolution_failure; **system:** blocked_by_safety_guard, skipped_allow_listed, not_attempted_offline, error_other | PS (d) 10 failure types + 4 honest system outcomes. `geo_blocked` is always stored with `outcome_confidence = 'suspected'` and shown as "Geo-blocked (suspected)" |
 | `artifact_kind` | screenshot, dom_html, visible_text, har, warc, wacz, qr_image, favicon, image_crop, raw_rdap, raw_whois, score_input, docx, pdf, manifest | Design (no `upload` kind: original files are not kept, C5) |
-| `lookup_status` | ok, not_found, error, unknown_offline, disabled | Design (Unknown ≠ Not Found) |
+| `lookup_status` | ok, no_record, timeout, error, refused, offline, switched_off, not_built, skipped (built F10) | Design (Unknown ≠ Not Found) |
 | `tri_state` | true, false, unknown | Dossier §3 hidden requirement |
 | `blacklist_state` | confirmed_blacklisted, reported, suspected, not_found, unknown | PS (f), verbatim set |
 | `review_state` | ai_proposed, under_review, confirmed, rejected, modified, needs_examination, benign_false_positive | PS (l) + dossier F9 |
@@ -388,11 +388,15 @@ As built in F07 (migration 0006): one row per **attempt**. Changes from the tabl
 |---|---|---|---|
 | id | bigint PK | no | |
 | indicator_id | bigint FK indicator | no | The new domain |
-| matched_indicator_id | bigint FK indicator | no | The known domain it resembles |
+| matched_indicator_id | bigint FK indicator | yes | The known domain it resembles, when that domain was seen in a complaint |
+| brand_id | bigint FK cfg.brand | yes | The brand, when the known domain is a brand's genuine site (not an indicator) |
+| matched_domain | text | no | Registrable name compared with (shown on screen) |
 | method | lookalike_method | no | Which similarity fired (always shown) |
 | score | numeric(5,4) | no | 0–1 |
 | computed_at | timestamptz | no | |
-| UNIQUE (indicator_id, matched_indicator_id, method) | | | |
+| CHECK num_nonnulls(matched_indicator_id, brand_id) = 1; UNIQUE (indicator_id, matched_domain, method) | | | |
+
+Built in F08 (migration 0007). **Change from the first design (DECISIONS C23):** `matched_indicator_id` was NOT NULL, but a brand's genuine site is configuration, not an indicator, so a match is to exactly one of an indicator or a brand. Also built in 0007: `app.domain` (registrable, label, suffix, unicode_form, skeleton, label_len, psl_version; gin trigram index on `label`), `app.url`, `app.indicator_status_fact` (one active fact per indicator, status and source; `new` is never stored), `cfg.status_precedence`, `cfg.brand` (plus a `keywords` column), `cfg.allow_list_entry`, and the SQL functions `app.primary_status(id)` and `app.status_tags(id)` that apply §7. The app may only SELECT and INSERT these tables; configuration is read-only to it. A downgrade is refused while facts or matches exist.
 
 ### 4.4 Schema `app` — capture and files
 
@@ -407,20 +411,28 @@ As built in F07 (migration 0006): one row per **attempt**. Changes from the tabl
 | created_by_component | text | no | `capture`, `ingest`, `notice`… |
 | created_at | timestamptz | no | |
 
-**app.capture_job**
+**app.capture_job** — built in F09 (migration 0008). Also the queue: `queued` → `leased` (sent to the capture service) → `done` / `failed`. **Design change (DECISIONS C24e):** the job points at the indicator (a URL or a bare domain; a bare domain has no `app.url` row) and keeps the exact address visited.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id | bigint PK | no | |
-| url_id | bigint FK url(indicator_id) | no | |
-| persona_id | bigint FK cfg.persona | no | Desktop, Android, India locale, referrer… |
+| indicator_id | bigint FK indicator | no | The URL or domain indicator |
+| target_url | text | no | Address visited (a bare domain as `https://<domain>/`) |
+| persona_id | smallint FK cfg.persona | no | Desktop Chrome (default) or Pixel 7; both `en-IN`, `Asia/Kolkata` |
 | reason | text | no | `first_seen`, `monitoring`, `analyst_request` |
-| requested_by | uuid FK app_user | yes | |
-| idempotency_key | text UNIQUE | no | `url_id:persona_id:reason:yyyymmddhh` so retries never double-capture |
+| requested_by | uuid FK app_user | yes | Analyst or reviewer who asked |
+| idempotency_key | text UNIQUE | no | `indicator_id:persona_id:reason:yyyymmddhh` (first-seen: `indicator_id:persona_id:first_seen`) so retries never double-capture |
+| token | text UNIQUE | no | Random job token; the outbox folder name and the proxy tag. Results with an unknown token are refused |
 | state | work_state | no | |
-| sent_at, completed_at | timestamptz | yes | |
+| attempts | smallint | no | Sent at most `capture_max_attempts` (2) times |
+| created_at, sent_at, completed_at | timestamptz | — | |
+| last_error | text | yes | Short reason of the last failed attempt |
 
-**app.capture**: the result of one visit — success or one of the PS failure types.
+`thadam_app`: SELECT, INSERT, UPDATE (no DELETE).
+
+**cfg.persona** (F09): `id smallint`, `name`, `device` (Playwright device name), `locale`, `timezone`, `is_default` (one only), `active`. **cfg.capture_pattern** (F09, PLACEHOLDER): `outcome`, `field` (`title` / `text`), `pattern` (case-insensitive regular expression), `host_suffixes text[]` (empty = any site; private-profile and suspended-account patterns list their platform hosts), `is_placeholder`, `active`, `note`. Seeded with SYNTHETIC lab patterns only; a test keeps the seed equal to the code's defaults.
+
+**app.capture**: the result of one visit — success, one of the 10 PS (d) failure types, or a system outcome (`blocked_by_safety_guard`, `not_attempted_offline`, `skipped_allow_listed`, `error_other`; never shown as a PS failure type). Built in F09; insert-only (the `audit.forbid_change` trigger stops UPDATE/DELETE/TRUNCATE; `thadam_app` has SELECT, INSERT). The same applies to `capture_hop`, `capture_artifact` and `blocked_request`.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
@@ -435,11 +447,11 @@ As built in F07 (migration 0006): one row per **attempt**. Changes from the tabl
 | scheme | text | yes | http / https |
 | started_at, finished_at | timestamptz | no | UTC; IST shown on screens and documents |
 | page_title | text | yes | |
-| egress_ip | inet | yes | The address we visited from |
+| egress_ip | inet | yes | The address we visited from. **Not filled yet in F09** (Unknown) |
 | screenshot_sha256 | bytea FK artifact_blob | yes | PS (d) SHA-256 of the screenshot, computed at write time and re-checked on collect |
 | elements | jsonb | yes | Forms (password/OTP/card/Aadhaar/PAN/UPI fields), login, registration, payment, contact, claims. JSONB: varies per page. |
 | third_party_domains | text[] | yes | Hosts the page loaded from |
-| tls | jsonb | yes | Certificate as seen by the browser |
+| tls | jsonb | yes | Certificate checked separately with Python `ssl` through the proxy (the browser ignores certificate errors so a bad certificate does not hide evidence; C24c): checked, valid, error, which trust (system or lab CA), subject, issuer, dates, SANs |
 | tool_versions | jsonb | no | Playwright, Chromium, our code version |
 | persona_id | bigint FK cfg.persona | no | |
 
@@ -451,26 +463,38 @@ As built in F07 (migration 0006): one row per **attempt**. Changes from the tabl
 
 ### 4.5 Schema `app` — enrichment and intelligence
 
-**app.dns_snapshot**: `id`, `domain_id FK`, `resolver text`, `queried_at`, `status lookup_status`, `a inet[]`, `aaaa inet[]`, `ns text[]`, `mx text[]`, `txt text[]`, `cname text`, `soa jsonb`. A new row each time → our own passive-DNS history (PS (e) "historical DNS/IP" from an authorised source: ourselves).
+**Built in F10 (migration 0009, 13 Dec; DECISIONS C25).** All three snapshot tables are insert-only (UPDATE, DELETE and TRUNCATE stopped by `audit.forbid_change()` triggers; the app role has SELECT, INSERT only). Changes from the design are marked.
 
-**app.registration_snapshot**: merged RDAP + WHOIS for one domain at one time.
+**app.lookup_status** (enum): `ok`, `no_record`, `timeout`, `error`, `refused`, `offline`, `switched_off`, `not_built`, `skipped`. Only `ok` and `no_record` are answers; everything else makes the field **Unknown** with the reason kept in `detail`. *Changed:* no `not_found` value (PS (f) keeps "Not Found" for blacklist checks).
+
+**app.enrich_job**: one requested lookup of one domain, and the queue. `id`, `indicator_id FK domain`, `reason` (first_seen, monitoring, analyst_request), `requested_by FK app_user NULL`, `idempotency_key UNIQUE` (`<id>:first_seen`, or `<id>:analyst_request:<hour>`), `state work_state`, `attempts`, `created_at`, `lease_until`, `completed_at`, `last_error`.
+
+**app.dns_snapshot**: `id`, `domain_id FK`, `job_id FK`, `queried_at`, `resolver text`, `status lookup_status`, `detail text`, `a inet[]`, `aaaa inet[]`, `cname text[]`, `ns text[]`, `mx jsonb` (`[{"preference", "host"}]`), `txt text[]`, `soa jsonb`. A new row each time → our own DNS history (PS (e) "historical DNS/IP" from an authorised source: ourselves). *Changed:* `cname` is a list, `mx` keeps the preference.
+
+**app.registration_snapshot**: merged RDAP + WHOIS for one registrable name at one time.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
-| id, domain_id, queried_at | | no | |
+| id, domain_id, job_id, queried_at | | no (job_id yes) | |
+| registrable | text | no | The name RDAP/WHOIS were asked for (registrable part of the host) |
 | rdap_status, whois_status | lookup_status | no | |
-| registrar | text | yes | |
-| created_on, expires_on | timestamptz | yes | Domain age is computed from `created_on` |
-| domain_statuses | text[] | yes | e.g. clientHold, pendingDelete |
-| abuse_email, legal_email | text | yes | PS (e) |
-| privacy_protected | tri_state | no | |
-| field_sources | jsonb | no | `{"registrar": {"value": "...", "source": "rdap", "fetched_at": "..."}}` — per-field provenance |
-| disagreements | jsonb | yes | Fields where RDAP and WHOIS differ |
-| raw_rdap_sha256, raw_whois_sha256 | bytea FK artifact_blob | yes | Raw responses kept as files |
+| rdap_detail, whois_detail | text | yes | Plain reason when not `ok` |
+| registrar, registrar_iana_id | text | yes | |
+| created_on, expires_on | date | yes | Domain age is computed from `created_on` |
+| statuses | text[] | no | EPP status words, spaced form (`client transfer prohibited`) |
+| abuse_email, contact_email | text | yes | PS (e) abuse and legal/contact email |
+| registrant | text | yes | As published (often a privacy service) |
+| nameservers | text[] | no | As registered (DNS NS is in dns_snapshot) |
+| privacy_protected | boolean | yes | From PLACEHOLDER words; NULL when no registrant was published |
+| field_sources | jsonb | no | `{"registrar": {"source": "rdap", "at": "..."}}` — per-field provenance |
+| disagreements | jsonb | no | `{"created": {"rdap": "...", "whois": "..."}}` — fields where both answered and differ |
+| raw_rdap_sha256, raw_whois_sha256 | bytea FK artifact_blob | yes | Raw answers kept as files |
 
-**app.ip_snapshot**: `id`, `ip_indicator_id FK indicator`, `queried_at`, `asn integer`, `as_org text`, `hosting_org text`, `country text`, `is_cdn tri_state`, `cdn_name text`, `abuse_email text`, `field_sources jsonb`.
+**app.ip_snapshot**: `id`, `ip inet`, `job_id FK`, `queried_at`, `status lookup_status`, `detail`, `network`, `handle`, `ip_range`, `org`, `country`, `asn bigint`, `as_name`, `abuse_email`, `raw_sha256`, `raw_autnum_sha256`. *Changed:* keyed by the address, not an indicator (resolved addresses are not complaint indicators); CDN is worked out when read, not stored. An address answered within 24 h is not asked again.
 
-**app.tls_snapshot**: `id`, `domain_id`, `observed_at`, `issuer text`, `subject text`, `not_before`, `not_after`, `serial text`, `fingerprint_sha256 bytea`, `san text[]`, `source text` (`browser`, `handshake`).
+**cfg.cdn_marker** (PLACEHOLDER - NOT THE OFFICIAL SCHEMA): `kind` (`cname_suffix` whole-label match, or `org_keyword` in the network owner's name), `value`, `cdn_name`, `is_placeholder`, `active`. Seed: the SYNTHETIC lab CDN plus 9 common CDN names from general knowledge, for the owner to review.
+
+**app.tls_snapshot**: **not built** (C25 f). The certificate fields of PS (e) are read from the latest F09 capture's `tls` (the browser-side certificate check), so no second connection to the site is made.
 
 **cfg.intel_source**: `id`, `name text UNIQUE`, `kind text` (internal, feed), `reliability numeric(3,2) CHECK 0..1`, `ttl interval`, `licence_note text`, `authorised boolean`, `enabled boolean`, `needs_key boolean`, `endpoint text`.
 
@@ -522,34 +546,40 @@ As built in F07 (migration 0006): one row per **attempt**. Changes from the tabl
 
 **cfg.rule_family**: `code text PK` (domain_infrastructure, website_content, payment, intelligence_correlation), `label_ps text`.
 
-**cfg.rule_config**: one version of the whole rule set.
+**cfg.rule_config** (built in F11, migration 0010): one version of the whole rule set. DECISIONS C26.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id | bigint PK | no | |
-| version | integer UNIQUE | no | |
-| yaml | text | no | The full config as written |
-| sha256 | bytea UNIQUE | no | Hash of the canonicalised YAML — the **score config hash** |
-| state | config_state | no | `UNIQUE (state) WHERE state='active'` → exactly one active config |
-| authored_by | uuid FK app_user | no | |
-| activated_by | uuid FK app_user | yes | `CHECK (activated_by IS NULL OR activated_by <> authored_by)` — maker-checker |
-| activated_at | timestamptz | yes | |
-| note | text | yes | Why it changed |
+| version | integer UNIQUE | no | 1, 2, 3 … |
+| body | text | no | The full config as **canonical JSON** (sorted keys, no spaces, UTF-8; JSON, not YAML: C26a). Must parse as JSON |
+| sha256 | bytea UNIQUE | no | SHA-256 of `body` — the **score config hash**. Set by a BEFORE INSERT trigger from the text, never by the app |
+| state | config_state | no | draft / active / retired. `UNIQUE (state) WHERE state='active'` → exactly one active config |
+| authored_by | uuid FK app_user | yes | Null only for the seed (version 1) — CHECK |
+| activated_by | uuid FK app_user | yes | `CHECK (activated_by IS NULL OR activated_by <> authored_by)` — maker-checker in the database |
+| activated_at | timestamptz | yes | Required (CHECK) for every non-draft version except the seed |
+| note | text | no | Why it changed. The seed's note says PLACEHOLDER |
+| created_at | timestamptz | no | |
 
-**cfg.rule**: the rules of one config, expanded for querying. `PRIMARY KEY (config_id, rule_code)`.
+A trigger refuses any change to body, sha256, version, author, note or created_at ("save a new version"), any state change other than draft→active, draft→retired, active→retired, any change of an activation once made, and DELETE/TRUNCATE. Version 1 is seeded from `backend/app/data/rule_config_v1.json` (frozen; a test pins its hash `12ba3fd2…5dba`).
+
+**cfg.rule**: the rules of one config, expanded from `body` by an AFTER INSERT trigger, for querying and screens. Never changed. `PRIMARY KEY (config_id, rule_code)`, `UNIQUE (config_id, position)`.
 
 | Column | Type | Meaning |
 |---|---|---|
 | config_id | FK rule_config | |
 | rule_code | text | e.g. `P08`, `D01`, `C07`, `I03`, `X01` |
+| position | smallint | Order in the config (screens list rules in this order) |
 | family | FK rule_family | |
-| ps_reference | text | Verbatim PS bullet it implements |
-| title_en, title_ta | text | Shown to officers |
+| ps_reference | text | Verbatim PS bullet it implements (X01: "Not in the PS: …") |
+| title_en, title_ta | text | Shown to officers (Tamil: drafts, need review) |
 | weight | smallint CHECK 1..10 | |
-| severity | text | |
-| applicability | jsonb | Predicate, e.g. "only when a payment mode exists" |
-| detector | text | Name of the registered detector function |
+| detector | text | Name of the detector function, or `not_built` (then `needs` names the feature, and the result is always UNKNOWN: C26b) |
+| needs | text | e.g. `F17` for a rule whose detector is not built yet |
+| applies_to | text | `all`, or `payment_mode` = applies unless payment modes were checked and none found |
 | counts_for_payment_risk | boolean | True for P01–P16 |
+
+Design change (C26): the 11 Dec design had `severity` and an `applicability` predicate in jsonb. Built: no severity (the PS (j) formula uses weights only), and `applies_to` with two values; anything richer waits for a real need.
 
 **cfg.status_precedence**: `status correlation_status PK`, `rank smallint UNIQUE`. Default (higher wins): blacklisted 60, previously_actioned 50, under_monitoring 40, previously_reported 30, new 10; `whitelisted_benign` 20 **and only if no active fact of rank ≥30 exists** (enforced in `app.primary_status()`).
 
@@ -568,112 +598,113 @@ Default order and conditions (each rule's condition differs from the ones before
 
 On activation the config is back-tested on the fixture set. Activation is **refused if any of the five actions never fires**, which catches a rule hidden behind an earlier one (the 11 Dec design had exactly that bug: Notice was unreachable).
 
-**app.score_run**: one scoring of one website.
+**app.score_job** (F11): one requested scoring of one website; also the queue. `indicator_id FK indicator` (URL or domain), `reason` (first_seen, inputs_changed, analyst_request, config_changed), `requested_by`, `idempotency_key UNIQUE` (analyst requests: one per website per hour), `state work_state`, `attempts`, `created_at`, `lease_until`, `completed_at`, `last_error`. `UNIQUE (indicator_id) WHERE state='queued'` → at most one queued job per website.
+
+**app.score_run**: one scoring of one website. Insert-only (triggers refuse UPDATE, DELETE, TRUNCATE).
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id | bigint PK | no | |
-| url_id | bigint FK url | no | |
+| indicator_id | bigint FK indicator | no | The website: a URL **or** a bare domain (C26c; the 11 Dec design had `url_id`) |
+| job_id | bigint FK score_job | yes | |
 | config_id | bigint FK cfg.rule_config | no | |
-| config_sha256 | bytea | no | Copied for fast verification; trigger checks it equals the config's hash |
+| config_sha256 | bytea | no | Copied for fast verification; a BEFORE INSERT trigger checks it equals the config's hash |
 | inputs_sha256 | bytea FK artifact_blob | no | The **input snapshot file**: canonical JSON of every fact the scorer read (DECISIONS C14). Stored in the blob store, not just hashed |
-| scorer_version | text | no | Code version (git commit) of the scorer. Same snapshot + same config + same scorer version → identical numbers |
-| computed_at | timestamptz | no | |
-| applicable_weight, evaluated_weight, triggered_weight | integer | no | Sums of weights for A, E and triggered |
+| scorer_version | text | no | `scorer-1+` and the first 12 hex of SHA-256 of `app/scoring.py` (C26d). Same snapshot + same config + same scorer version → identical numbers |
+| as_of, computed_at | timestamptz | no | `as_of` is the "now" the rules used (e.g. days since registration) |
+| applicable_weight, evaluated_weight, triggered_weight | integer | no | Sums of weights for A, E and triggered (CHECK triggered ≤ evaluated ≤ applicable) |
 | applicable_count, evaluated_count, triggered_count | smallint | no | PS (j) "number of applicable criteria", "number of red flags" |
-| payment_flag_count, website_flag_count | smallint | no | PS C fields 15, 16 |
-| weighted_score | numeric(6,5) | yes | triggered ÷ evaluated weight; null when nothing evaluated |
-| red_flag_pct | numeric(5,2) | yes | 100 × weighted_score |
-| payment_risk_pct | numeric(5,2) | yes | Same formula over payment rules only; null when no payment rule applies |
-| coverage_pct | numeric(5,2) | no | 100 × evaluated ÷ applicable weight |
-| level | risk_level | yes | From thresholds; raised by hard rules |
-| hard_rule_code | text | yes | Which hard rule set a minimum level |
-| superseded_by | bigint FK score_run | yes | Latest run has null |
+| payment_flag_count, website_flag_count | smallint | no | PS C fields 15, 16 (TRUE payment rules / TRUE other rules; CHECK they add up to triggered_count) |
+| weighted_score | numeric(6,5) | yes | triggered ÷ evaluated weight, half-up; null when nothing evaluated (CHECK) |
+| red_flag_pct | numeric(5,2) | yes | 100 × exact score, half-up; null = "Not enough data" |
+| payment_risk_pct | numeric(5,2) | yes | Same formula over payment rules only; null when no payment rule was evaluated |
+| coverage_pct | numeric(5,2) | yes | 100 × evaluated ÷ applicable weight; null only if no rule applies |
+| level | risk_level | yes | From thresholds on the **exact** value; raised by hard rules; null when not enough data and no hard rule fired |
+| hard_rule_code | text | yes | Set only when a hard rule actually raised the level |
 
-**app.flag_result**: one rule's outcome inside a score run. `UNIQUE (score_run_id, rule_code)`.
+The latest run of a website is the one with the highest id. Design change (C26e): no `superseded_by` column, because filling it would be an UPDATE on an insert-only table.
+
+**app.flag_result**: one rule's outcome inside a score run. Insert-only. `UNIQUE (score_run_id, rule_code)`, `CHECK (applicable OR result IS NULL)`.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
-| id, score_run_id, rule_code | | no | |
-| applicable | boolean | no | Predicate held |
-| result | tri_state | yes | Null when not applicable |
+| id, score_run_id, rule_code, family | | no | |
+| applicable | boolean | no | |
+| result | boolean | yes | TRUE / FALSE; null = UNKNOWN (or not applicable) |
 | weight | smallint | no | Copied from the rule |
-| evidence | jsonb | no | Pointers: `[{"kind":"blob","sha256":"..","locator":{...}}, {"kind":"row","table":"intel_hit","id":7}]` |
-| reason_en, reason_ta | text | no | Deterministic text from the rule template |
-| explanation | text | yes | Model's paraphrase of rule + evidence (may not add facts) |
-| explanation_llm_call_id | bigint FK llm_call | yes | |
+| evidence | jsonb | no | Pointers, e.g. `[{"kind":"capture","id":7,"field":"tls"}, {"kind":"domain","value":".."}]` |
+| reason_en, reason_ta | text | no | Deterministic text from the detector (Tamil: drafts). Unknown always says why |
 
-**app.flag_confirmation**: append-only. `id`, `flag_result_id FK`, `state flag_human_state`, `reviewer_id uuid FK`, `remark text`, `at`. Latest row = current state.
+Not built yet: `explanation` / `explanation_llm_call_id` (the model's paraphrase, F18). **app.flag_confirmation** is in §4.8 (F12). **cfg.action_rule** above comes with the output record (F21); what-if and back-test with F27.
+
 
 ### 4.8 Schema `gov` / `app` — classification, records and review
 
-**gov.website_type**: `code text PK`, `label_ps text` (verbatim PS (k)), `label_ta text`, `sort smallint`, `is_official boolean` (true for the 21), `active boolean`.
+**gov.website_type** (built F12, migration 0011): `code text PK`, `label_ps text UNIQUE` (verbatim PS (k); "Suspicious website – category undetermined" with an en dash), `label_ta text` (drafts), `sort smallint UNIQUE`, `is_official boolean` (true for the 21), `active boolean`.
 
-**gov.fraud_type**: `code text PK`, `label text`, `label_ta text`, `is_placeholder boolean DEFAULT true`, `active boolean`. Seed: owner's 21 + `suspicious_category_undetermined`.
+**gov.fraud_type**: `code text PK`, `label text`, `label_ta text`, `is_placeholder boolean DEFAULT true`, `active boolean`. Seed: owner's 21 + `suspicious_category_undetermined`. **Built 13 Dec (migration 0012)** from the owner's list: `gov.fraud_category` (code, label, label_ta, sort, is_placeholder) with 6 rows, and `gov.fraud_type` (code, category_code FK, label, label_ta, sort, is_placeholder, active) with 23 sub-categories + `category_undetermined` (no category, for abstention). All PLACEHOLDER. `app.review_decision.fraud_type_code` (FK) is allowed only for accept, modify and select another category (CHECK `fraud_type_only_with_a_category`).
 
 **gov.classification_signal**: `code text PK`, `label_ps text` — the 12 PS (k) signals.
 
 **gov.classification_signal_feature**: `signal_code FK`, `feature_group text`, `PRIMARY KEY (signal_code, feature_group)`. Maps owner's 12 technical groups onto the PS signals (for example "Lexical & URL Signals" → "URL/domain characteristics"; "Visual & Structural Fingerprints" → "Similarity with previously classified websites").
 
-**app.classification_proposal**
+**app.classification_proposal** (built F12, filled by F20): one AI suggestion for a record. Insert-only.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
-| id, url_id, created_at | | no | |
-| complaint_revision_id | bigint FK | yes | Narrative used, if any |
-| website_type_top3 | jsonb | no | `[{"code":..,"confidence":..,"evidence":[..]}]` |
-| fraud_type_top3 | jsonb | no | same |
+| id, record_id, created_at | | no | Per record (complaint x website), because the narrative is an input |
+| website_type_top3 | jsonb | no | `[{"code":..,"confidence":..,"evidence":[..]}]`, 1 to 3 entries |
+| fraud_type_top3 | jsonb | yes | same; null until the fraud type list exists |
 | confidence | numeric(4,3) | no | Of the top choice (PS C "AI Confidence") |
 | abstained | boolean | no | True → "Suspicious website – category undetermined" |
 | signals_used | jsonb | no | Which of the 12 PS signals had data, which were Unknown |
 | llm_call_id | bigint FK llm_call | yes | |
+| is_synthetic | boolean | no | Tests insert SYNTHETIC proposals until F20 exists |
 
-**app.record**: the PS "consolidated record": one per (complaint, website). `UNIQUE (complaint_id, url_id)`. Columns: `id`, `complaint_id FK`, `url_id FK`, `created_at`.
+**app.record** (built F12): the PS "consolidated record", one per complaint × website named in it (a URL or a domain, as written; a domain seen only inside an e-mail address counts). `id`, `complaint_id FK`, `indicator_id FK indicator` (the design had `url_id`), `batch_id FK` (first seen), `created_at`; `UNIQUE (complaint_id, indicator_id)`. Created by correlation (F08) for each batch. Insert-only. The record's state is `app.record_state(id)`: the latest decision that is not a remark or evidence; with none, `ai_proposed` if a proposal exists, else `under_review`.
 
-**app.review_decision**: append-only; the latest row gives the current `review_state`.
+**app.review_decision**: insert-only.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id, record_id | | no | |
-| action | review_action | no | One of the PS (l) actions |
-| resulting_state | review_state | no | |
-| website_type_code | text FK gov.website_type | yes | Set on accept/modify/select other |
-| fraud_type_code | text FK gov.fraud_type | yes | |
-| proposal_id | bigint FK classification_proposal | yes | What the reviewer was shown |
-| remarks | text | yes | PS C "Reviewer Remarks" |
-| evidence_sha256 | bytea[] | yes | Supporting evidence files |
-| decided_by | uuid FK app_user | no | Must have role reviewer |
+| action | review_action | no | One of the 8 record actions of PS (l) |
+| resulting_state | review_state | no | CHECK ties it to the action (accept → confirmed, reject → rejected, modify / select another → modified, further examination → needs_examination, benign → benign_false_positive). For add_remark and record_evidence the trigger sets the current state: they never change it |
+| website_type_code | text FK gov.website_type | yes | Required (CHECK) for accept, modify, select another; `benign_legitimate` for benign |
+| proposal_id | bigint FK classification_proposal | yes | Required (CHECK) for accept, reject, modify; must belong to the same record (trigger) |
+| remarks | text ≤ 2000 | yes | PS C "Reviewer Remarks"; required for add_remark |
+| evidence_sha256 | bytea[] ≤ 20 | no | Supporting evidence files; each must be in `app.artifact_blob` (trigger); required for record_evidence |
+| decided_by | uuid FK app_user | no | Must be the transaction's user and an active **Analyst or Reviewer** (trigger; owner decision 13 Dec) |
 | decided_at | timestamptz | no | |
 
-**app.approval**: maker-checker for records, notices and rule configs.
+**app.approval**: maker-checker for records and rule configs (notices join in F14). Insert-only.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id | bigint PK | no | |
-| subject_type | text CHECK IN ('record','notice','rule_config') | no | |
+| subject_type | text CHECK IN ('record','rule_config') | no | 'notice' is added with notices (F14) |
 | subject_id | bigint | no | |
-| maker_id | uuid FK app_user | no | **Set by the trigger**, never by the caller (see below) |
-| checker_id | uuid FK app_user | no | Must equal the transaction's user (`current_setting('app.user_id')`) |
-| decision | text CHECK IN ('approved','returned') | no | |
+| decision_id | bigint FK review_decision | yes | For a record: the decision approved (set by the trigger); null for a rule config (CHECK) |
+| maker_id | uuid FK app_user | no | **Set by the trigger**, never by the caller |
+| checker_id | uuid FK app_user | no | Must equal the transaction's user |
+| decision | text CHECK IN ('approved','returned') | no | A return needs a remark (CHECK) |
 | remark | text | yes | |
 | at | timestamptz | no | |
 | CHECK (maker_id <> checker_id) | | | Last line of defence |
 
-`BEFORE INSERT` trigger `app.enforce_maker_checker()` (DECISIONS C15). It:
-1. **Derives the maker from the subject** and overwrites `maker_id`:
-   - record → author of its latest `review_decision`;
-   - notice → `notice.created_by`;
-   - rule_config → `authored_by`.
+`UNIQUE (subject_type, subject_id, coalesce(decision_id, 0)) WHERE decision = 'approved'`: a decision is approved once.
 
-   Insert is refused if the subject does not exist or has no author.
-2. Requires `checker_id = current_setting('app.user_id')::uuid`. The API sets this with `SET LOCAL` at the start of every transaction, from the logged-in session.
-3. Requires the checker is `is_active` and has role `reviewer`.
-4. Requires checker ≠ maker.
-5. For a notice: requires checker ≠ every user who made a `review_decision` on any record in the notice.
+`BEFORE INSERT` trigger `app.enforce_maker_checker()` (DECISIONS C15, C27). It:
+1. Requires `checker_id = current_setting('app.user_id')::uuid` (the API sets it with `set_config(..., true)` for every request), the checker active, and role `reviewer`.
+2. Record: takes the latest decision that is not a remark or evidence; refuses if there is none or its state is not final (confirmed, modified, rejected, benign_false_positive); sets `decision_id` and `maker_id` from it; refuses a checker who made **any** such decision on the record since its last approval (not just the latest: otherwise A decides, B decides again, A approves); refuses a second approval of the same decision.
+3. Rule config: maker = `authored_by`; the config must be a draft; the author cannot approve. F11 activation now writes this row (and keeps its own CHECK).
+4. Notice (F14): maker = `notice.created_by`, and the checker must not have decided on any of its records.
 
 **Honest limit:** the database cannot authenticate a person. It trusts the API's per-transaction user setting. This catches bugs and accidental bypass; it does not stop someone who holds the app's database password and forges `app.user_id`. That risk is covered by keeping the password in `.env` on the machine only and by the audit chain.
 
 Consequence for the demo: at least **two Reviewer accounts** are needed (one decides, the other approves), plus Analyst, Admin and Auditor. These are seeded as SYNTHETIC demo accounts, with passwords generated at setup and never in the repo.
+
+**app.flag_confirmation** (built F12): insert-only. `id`, `flag_result_id FK`, `state flag_human_state` (confirmed or rejected; pending = no row), `remark`, `confirmed_by uuid` (transaction user, active Analyst or Reviewer: trigger), `at`. Only a TRUE or FALSE outcome can be confirmed (trigger). It never changes the score. The score view shows the latest confirmation per rule for the website, marked `current` when it was made on the run shown.
 
 **app.action_suggestion**: `id`, `record_id FK`, `computed_at`, `action action_recommended`, `matched_rule_position smallint`, `config_id FK`, `reasons jsonb`. Latest row feeds the 24-field view.
 
@@ -808,6 +839,14 @@ Note: the PS gives values like "Yes/No" for fields 13 and 14. Where our flag is 
 
 ---
 
+**Optional NCRP portal fields (built 14 Dec 2026, migration 0013, DECISIONS C29; names PLACEHOLDER - NOT THE OFFICIAL SCHEMA).**
+`app.complaint_revision` gains `sub_sub_category`, `lost_money bool`, `lost_crypto bool`, `reported_by` (CHECK: Self / On behalf of someone known to me), `has_portal_children bool DEFAULT false`, and CHECK `narrative_lang_supported` (en, ta, tanglish, mixed, unknown; NOT VALID, so old rows are not re-checked). `app.batch_row.children jsonb` holds a complaint's child rows only until the worker has stored them (set to NULL on done and on error). Four insert-only child tables (thadam_app: SELECT, INSERT; readonly: SELECT), one row per portal table row, FK to the revision:
+- `app.revision_payment`: mode (CHECK, 7 portal modes), bank, wallet, `account_hmac` + `account_last4`, `wallet_id_hmac`, `vpa_hmac` + `vpa_handle`, transaction_id, amount numeric + amount_raw, transaction_date_raw, reference_no, card_first_six, card_last_four, card_length. The account, wallet ID and UPI ID are the **victim's own** (owner, 14 Dec): never stored in clear. Card holder mobile / e-mail are not stored.
+- `app.revision_crypto`: asset, quantity, value, network, victim wallet type, mode of transfer, exchanges, `sender_wallet_hmac` + last 4 (victim's own), receiver_wallet (suspect, clear), transaction_hash, transfer_amount_inr, date raw. Victim wallet name is not stored.
+- `app.revision_platform`: platform NOT NULL (CHECK, 12 portal platforms), identifier, platform_date_raw. Evidence file name is not stored.
+- `app.revision_suspect`: suspect_name, document_type (CHECK, 13 portal types), country_code, id_number.
+Child sheets are optional: a CSV or one-sheet XLSX keeps its old row hash (children are hashed only when present). F06 reads platforms, suspects (cyber identifiers only; PAN, voter, driving licence, government and other ID documents are not read) and the crypto receiver into `app.sighting` with `source_field` `platform_<name>` / `suspect_doc_<type>` / `crypto_receiver` (rules `tier1-2026.12.14`). F07 gives those sightings, and those from the old Suspect_* columns, the field's role by code: `role` set, `llm_call_id` NULL.
+
 ## 5. Keys, constraints and indexes — each with the query it serves
 
 | Index / constraint | Query it serves |
@@ -825,15 +864,18 @@ Note: the PS gives values like "Yes/No" for fields 13 and 14. Where our flag is 
 | `sighting(indicator_id, complaint_revision_id)` | "Which complaints mention this?" — counts for Previously Reported |
 | `sighting(complaint_revision_id)` | Case view: indicators of a complaint |
 | `indicator_status_fact(indicator_id) WHERE valid_to IS NULL` partial | Current status of an indicator |
-| `capture(job_id)` UNIQUE; `capture_job(url_id, finished)`; `capture(url? via job)` | Latest capture of a URL |
+| `capture(job_id)` UNIQUE; `capture_job(indicator_id)`; `capture_job(state, sent_at) WHERE state IN (queued, leased)` (built F09) | Latest capture of a website; the open-job queue |
 | `artifact_blob(sha256)` PK | File lookup by hash |
 | `dns_snapshot(domain_id, queried_at DESC)` | Latest DNS + monitoring diff |
 | `registration_snapshot(domain_id, queried_at DESC)` | Latest registration |
-| `ip_snapshot(ip_indicator_id, queried_at DESC)` | Latest ASN/org |
+| `ip_snapshot(ip, queried_at)` (F10) | Latest owner/AS of an address; 24 h reuse check |
+| `enrich_job(state, lease_until) WHERE state IN ('queued','leased')` (F10) | Next lookups to run, expired leases |
 | `intel_feed_entry(value_type, value_norm)` | Blacklist lookup in local mirrors |
 | `intel_check(indicator_id, checked_at DESC)` | Latest blacklist state |
 | `payment_finding(identifier_id)` | "Which sites use this UPI ID?" (beneficiary dossier, repeated payment IDs) |
-| `score_run(url_id) WHERE superseded_by IS NULL` partial UNIQUE | Current score of a website; also guarantees one current score |
+| `score_run (indicator_id, id DESC)` | Current (latest) score of a website, and its history (F11; replaces the planned `superseded_by` index, C26e) |
+| `score_job(indicator_id) WHERE state='queued'` partial UNIQUE | At most one queued scoring per website |
+| `score_job(state, lease_until) WHERE state IN ('queued','leased')` | The score tick finds work and expired leases |
 | `rule_config(state) WHERE state='active'` partial UNIQUE | Exactly one active config |
 | `review_decision(record_id, decided_at DESC)` | Current review state |
 | `record(complaint_id, url_id)` UNIQUE | One consolidated record per complaint × website |
@@ -879,14 +921,16 @@ The triage queue (screen 2) is ordered by `risk × campaign size × reported los
 - coverage % = 100 × Σweight(E) ÷ Σweight(A). Always shown next to the percentage.
 - UNKNOWN never raises or lowers the percentage; it only lowers coverage.
 - If E is empty, the percentage is **null (shown "Not enough data")**, never 0%.
-- Levels (config, default): Low < 25, Medium 25–49.99, High 50–74.99, Critical ≥ 75. Hard rules can raise the minimum level and are recorded in `hard_rule_code`.
+- Levels (config, seed PLACEHOLDER): Low < 25, Medium 25–49.99, High 50–74.99, Critical ≥ 75, compared on the exact fraction (so 49.996% is Medium even though it shows as 50.00%). Hard rules (seed: D07 blacklisted → at least High, P08 illegal gateway → at least High) fire only on TRUE, can only raise the level, and are recorded in `hard_rule_code`.
+- Arithmetic is exact (fractions); shown values are rounded half-up: score 5 places, percentages 2.
+- A rule whose detector is not built yet (31 of 44 at F11) is applicable and UNKNOWN with the reason "detector not built yet (Fxx)" (C26b). So coverage is honest about what THADAM cannot check yet.
 
-**Score config hash and reproducibility.** `cfg.rule_config.sha256` = SHA-256 of the canonicalised YAML (sorted keys, normalised whitespace). Every `score_run` stores:
+**Score config hash and reproducibility.** `cfg.rule_config.sha256` = SHA-256 of the canonical JSON text (sorted keys, no spaces, UTF-8; C26a), computed by the database. Every `score_run` stores:
 - that hash;
 - `inputs_sha256`, pointing to the **stored input snapshot file** (canonical JSON of every fact the scorer read: flag inputs, intel states, payment findings, registration dates…);
 - `scorer_version`.
 
-The F11 test loads the snapshot file and the config YAML, runs the scorer at that version, and must reproduce every number exactly. A hash alone could only prove which inputs were read, not recompute them (review point 5). Snapshots are small JSON files (a few KB each [ESTIMATED]), deduplicated by the blob store when inputs repeat.
+The F11 tests load the snapshot file and the config text, run the scorer, and must reproduce every number and every rule outcome exactly (`app.score.verify_run`). A hash alone could only prove which inputs were read, not recompute them (review point 5). Snapshots are small JSON files (a few KB each [ESTIMATED]), deduplicated by the blob store when inputs repeat.
 
 ## 8. Append-only audit log and evidence hash chain (enforced in the database)
 

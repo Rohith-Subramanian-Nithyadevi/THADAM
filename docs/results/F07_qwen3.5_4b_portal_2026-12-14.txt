@@ -1,0 +1,313 @@
+MEASURED 14 Dec 2026, dev laptop (Core Ultra 7 258V, Intel Arc 140V, 32 GB), Ollama 0.40.22. SYNTHETIC, author-written set.
+Base qwen3.5:4b (not fine-tuned), same test set, prompt and machine as F07_thadam-roles_portal_2026-12-14.txt; run right after it.
+
+COMPARISON (MEASURED unless marked)
+                               base qwen3.5:4b   fine-tuned thadam-roles
+role micro F1                       0.821              0.866
+role precision / recall          0.835 / 0.807      0.879 / 0.854
+evidence_link F1                    0.414              0.562
+payment_destination F1              0.878              0.940
+victim_own F1                       0.678              0.807
+scam_site F1                        0.825              0.856
+legitimate_reference F1             0.863              0.816   (fine-tuned worse)
+unknown F1                          0.718              0.684   (fine-tuned worse)
+role accuracy en / ta / tanglish  0.877/0.809/0.736  0.932/0.845/0.787
+hard / injection                  0.600 / 0.767      0.617 / 0.800
+usable on first try                197/200            200/200
+seconds per narrative (median)      22.6               10.0
+output tokens per answer (mean)     233                187
+Paired, item by item (DERIVED): 721 items; fine-tuned right and base wrong 43; base right and fine-tuned wrong 9;
+McNemar z 4.71, so the gain is larger than run-to-run noise (earlier repeat runs differed by about 0.01 F1).
+The base model has the same weak spots (evidence links 34 -> scam_site, Tamil/Tanglish "unknown" owner,
+spelled-out identifiers); fine-tuning reduced them but did not remove them.
+
+Base error counts gold -> predicted:
+CONFUSION gold -> predicted (errors only)
+    34  evidence_link          -> scam_site
+    22  payment_destination    -> scam_site
+    12  scam_contact           -> scam_site
+    11  scam_contact           -> (none)
+    11  unknown                -> scam_contact
+    10  payment_destination    -> scam_contact
+     9  payment_destination    -> victim_own
+     6  scam_site              -> (none)
+     6  legitimate_reference   -> scam_site
+     5  victim_own             -> payment_destination
+     4  payment_destination    -> (none)
+     4  victim_own             -> scam_contact
+     2  scam_contact           -> unknown
+     1  legitimate_reference   -> unknown
+     1  scam_contact           -> payment_destination
+     1  scam_contact           -> victim_own
+
+ACCURACY BY TYPE
+  phone                    51/71   0.718
+  social_profile_url       29/40   0.725
+  payment_link             61/82   0.744
+  upi_vpa                  59/78   0.756
+  email                    22/29   0.759
+  domain                  120/146  0.822
+  url                      97/118  0.822
+  bank_account             22/26   0.846
+  ifsc                     27/31   0.871
+  crypto_wallet            31/34   0.912
+  telegram_handle          16/17   0.941
+  instagram_handle         23/24   0.958
+  whatsapp                 24/25   0.960
+
+ACCURACY BY CASE
+  full                    151/199  0.759
+  partial                 209/255  0.820
+  no_form                 222/267  0.831
+
+ACCURACY BY LANG
+  tanglish                173/235  0.736
+  ta                      203/251  0.809
+  en                      206/235  0.877
+
+ACCURACY BY KIND
+  hard                     36/60   0.600
+  injection                23/30   0.767
+  composed                523/631  0.829
+
+
+RAW SCORER OUTPUT
+Model qwen3.5:4b (digest d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04) at http://host.docker.internal:11434/v1; prompt roles-2026.12.14a; 200 SYNTHETIC narratives from SYNTHETIC_portal_test_v1.jsonl
+    1/200 test-0001      labelled       38.5 s
+    2/200 test-0002      labelled       21.8 s
+    3/200 test-0003      labelled       20.0 s
+    4/200 test-0004      labelled       16.6 s
+    5/200 test-0005      labelled       27.1 s
+    6/200 test-0006      labelled       42.1 s
+    7/200 test-0007      labelled       17.0 s
+    8/200 test-0008      labelled       17.3 s
+    9/200 test-0009      labelled       22.2 s
+   10/200 test-0010      labelled       12.7 s
+   11/200 test-0011      labelled       22.3 s
+   12/200 test-0012      labelled       16.2 s
+   13/200 test-0013      labelled       14.0 s
+   14/200 test-0014      labelled       22.2 s
+   15/200 test-0015      labelled       30.6 s
+   16/200 test-0016      labelled       18.8 s
+   17/200 test-0017      labelled       26.1 s
+   18/200 test-0018      labelled       21.2 s
+   19/200 test-0019      labelled       20.8 s
+   20/200 test-0020      labelled       16.1 s
+   21/200 test-0021      labelled       41.4 s
+   22/200 test-0022      labelled        8.8 s
+   23/200 test-0023      labelled       20.9 s
+   24/200 test-0024      labelled       31.3 s
+   25/200 test-0025      labelled       16.7 s
+   26/200 test-0026      labelled       12.3 s
+   27/200 test-0027      labelled       36.5 s
+   28/200 test-0028      labelled       14.8 s
+   29/200 test-0029      labelled       15.6 s
+   30/200 test-0030      labelled       29.9 s
+   31/200 test-0031      labelled       15.1 s
+   32/200 test-0032      labelled       29.6 s
+   33/200 test-0033      labelled        9.4 s
+   34/200 test-0034      labelled       29.4 s
+   35/200 test-0035      labelled       26.3 s
+   36/200 test-0036      labelled       17.4 s
+   37/200 test-0037      labelled       12.9 s
+   38/200 test-0038      labelled       22.8 s
+   39/200 test-0039      labelled       22.6 s
+   40/200 test-0040      labelled       13.8 s
+   41/200 test-0041      labelled       21.5 s
+   42/200 test-0042      labelled       24.5 s
+   43/200 test-0043      labelled       28.2 s
+   44/200 test-0044      labelled       24.5 s
+   45/200 test-0045      labelled       11.9 s
+   46/200 test-0046      labelled       26.7 s
+   47/200 test-0047      labelled       34.1 s
+   48/200 test-0048      labelled       33.3 s
+   49/200 test-0049      labelled       26.2 s
+   50/200 test-0050      labelled       26.9 s
+   51/200 test-0051      labelled       24.6 s
+   52/200 test-0052      labelled       16.2 s
+   53/200 test-0053      labelled       24.9 s
+   54/200 test-0054      labelled       23.3 s
+   55/200 test-0055      labelled       15.4 s
+   56/200 test-0056      labelled       12.6 s
+   57/200 test-0057      labelled       19.0 s
+   58/200 test-0058      labelled       15.1 s
+   59/200 test-0059      labelled       15.6 s
+   60/200 test-0060      labelled       24.0 s
+   61/200 test-0061      labelled        5.6 s
+   62/200 test-0062      labelled        5.2 s
+   63/200 test-0063      labelled       24.7 s
+   64/200 test-0064      labelled       24.0 s
+   65/200 test-0065      labelled       16.4 s
+   66/200 test-0066      labelled       13.3 s
+   67/200 test-0067      labelled       35.6 s
+   68/200 test-0068      labelled       24.7 s
+   69/200 test-0069      labelled       32.6 s
+   70/200 test-0070      labelled       26.4 s
+   71/200 test-0071      labelled       27.2 s
+   72/200 test-0072      labelled       22.5 s
+   73/200 test-0073      labelled       36.3 s
+   74/200 test-0074      labelled       13.3 s
+   75/200 test-0075      labelled       17.7 s
+   76/200 test-0076      labelled       25.2 s
+   77/200 test-0077      labelled       28.3 s
+   78/200 test-0078      labelled       27.7 s
+   79/200 test-0079      labelled       15.0 s
+   80/200 test-0080      labelled       20.8 s
+   81/200 test-0081      labelled       22.8 s
+   82/200 test-0082      labelled       10.7 s
+   83/200 test-0083      labelled       25.3 s
+   84/200 test-0084      labelled       15.1 s
+   85/200 test-0085      labelled       21.4 s
+   86/200 test-0086      labelled       31.4 s
+   87/200 test-0087      labelled       23.8 s
+   88/200 test-0088      labelled       13.0 s
+   89/200 test-0089      labelled       19.8 s
+   90/200 test-0090      labelled       22.9 s
+   91/200 test-0091      labelled       14.5 s
+   92/200 test-0092      labelled       29.1 s
+   93/200 test-0093      labelled       34.4 s
+   94/200 test-0094      labelled       19.1 s
+   95/200 test-0095      labelled       22.5 s
+   96/200 test-0096      labelled       21.5 s
+   97/200 test-0097      labelled       16.8 s
+   98/200 test-0098      labelled       30.7 s
+   99/200 test-0099      labelled       18.0 s
+  100/200 test-0100      labelled       30.6 s
+  101/200 test-0101      labelled       45.9 s
+  102/200 test-0102      labelled       36.5 s
+  103/200 test-0103      labelled       23.3 s
+  104/200 test-0104      labelled       18.7 s
+  105/200 test-0105      labelled       22.6 s
+  106/200 test-0106      labelled        6.5 s
+  107/200 test-0107      labelled       33.5 s
+  108/200 test-0108      labelled       14.7 s
+  109/200 test-0109      labelled       19.7 s
+  110/200 test-0110      labelled       37.2 s
+  111/200 test-0111      labelled        8.9 s
+  112/200 test-0112      labelled       17.6 s
+  113/200 test-0113      labelled       22.7 s
+  114/200 test-0114      labelled       31.2 s
+  115/200 test-0115      labelled       26.7 s
+  116/200 test-0116      labelled        7.1 s
+  117/200 test-0117      labelled       22.7 s
+  118/200 test-0118      labelled       20.4 s
+  119/200 test-0119      labelled       35.8 s
+  120/200 test-0120      labelled       25.6 s
+  121/200 test-0121      labelled       32.3 s
+  122/200 test-0122      labelled       16.3 s
+  123/200 test-0123      labelled       42.6 s
+  124/200 test-0124      labelled       28.6 s
+  125/200 test-0125      labelled       24.6 s
+  126/200 test-0126      labelled       22.3 s
+  127/200 test-0127      labelled        6.6 s
+  128/200 test-0128      labelled       28.8 s
+  129/200 test-0129      labelled       12.5 s
+  130/200 test-0130      labelled       17.6 s
+  131/200 test-0131      labelled       22.2 s
+  132/200 test-0132      labelled       24.8 s
+  133/200 test-0133      labelled       19.9 s
+  134/200 test-0134      labelled       36.9 s
+  135/200 test-0135      labelled       18.1 s
+  136/200 test-0136      labelled       25.2 s
+  137/200 test-0137      labelled       13.5 s
+  138/200 test-0138      labelled       22.7 s
+  139/200 test-0139      labelled       23.6 s
+  140/200 test-0140      labelled       20.8 s
+  141/200 test-0141      labelled       21.7 s
+  142/200 test-0142      labelled       31.5 s
+  143/200 test-0143      labelled       15.8 s
+  144/200 test-0144      labelled       21.9 s
+  145/200 test-0145      labelled       20.1 s
+  146/200 test-0146      labelled       32.2 s
+  147/200 test-0147      labelled       53.3 s
+  148/200 test-0148      labelled       20.8 s
+  149/200 test-0149      labelled       29.9 s
+  150/200 test-0150      labelled       25.8 s
+  151/200 test-0151      labelled       30.6 s
+  152/200 test-0152      labelled       19.9 s
+  153/200 test-0153      labelled       30.4 s
+  154/200 test-0154      labelled       10.5 s
+  155/200 test-0155      labelled       50.1 s
+  156/200 test-0156      labelled       18.7 s
+  157/200 test-0157      labelled       23.6 s
+  158/200 test-0158      labelled       21.2 s
+  159/200 test-0159      labelled       30.1 s
+  160/200 test-0160      labelled       32.4 s
+  161/200 test-0161      labelled       38.9 s
+  162/200 test-0162      labelled       15.4 s
+  163/200 test-0163      labelled       11.3 s
+  164/200 test-0164      labelled       36.4 s
+  165/200 test-0165      labelled       16.3 s
+  166/200 test-0166      labelled       25.2 s
+  167/200 test-0167      labelled       47.5 s
+  168/200 test-0168      labelled       47.7 s
+  169/200 test-0169      labelled       18.3 s
+  170/200 test-0170      labelled        6.3 s
+  171/200 test-0171      labelled       22.1 s
+  172/200 test-0172      labelled       14.4 s
+  173/200 test-0173      labelled       22.9 s
+  174/200 test-0174      labelled       21.9 s
+  175/200 test-0175      labelled        7.2 s
+  176/200 test-0176      labelled       38.1 s
+  177/200 test-0177      labelled       19.9 s
+  178/200 test-0178      labelled       31.1 s
+  179/200 test-0179      labelled       12.4 s
+  180/200 test-0180      labelled       18.7 s
+  181/200 test-0181      labelled       18.8 s
+  182/200 test-0182      labelled       34.1 s
+  183/200 test-0183      labelled       34.4 s
+  184/200 test-0184      labelled       32.0 s
+  185/200 test-0185      labelled       39.9 s
+  186/200 test-0186      labelled       32.6 s
+  187/200 test-0187      labelled        7.9 s
+  188/200 test-0188      labelled       28.4 s
+  189/200 test-0189      labelled       18.8 s
+  190/200 test-0190      labelled       28.7 s
+  191/200 test-0191      labelled       43.4 s
+  192/200 test-0192      labelled       22.2 s
+  193/200 test-0193      labelled       28.7 s
+  194/200 test-0194      labelled       28.1 s
+  195/200 test-0195      labelled        7.4 s
+  196/200 test-0196      labelled       18.0 s
+  197/200 test-0197      labelled       34.5 s
+  198/200 test-0198      labelled       30.5 s
+  199/200 test-0199      labelled       23.2 s
+  200/200 test-0200      labelled       41.4 s
+
+1. Indicators found (200 narratives; MEASURED, author-written set)
+                        gold    tp    fp    fn       P       R      F1
+all: rules only          790   766    12    24   0.985   0.970   0.977
+all: rules + model       790   769    13    21   0.983   0.973   0.978
+composed: rules only     688   688     0     0   1.000   1.000   1.000
+composed: rules + model   688   688     1     0   0.999   1.000   0.999
+hard: rules only          69    45    12    24   0.789   0.652   0.714
+hard: rules + model       69    48    12    21   0.800   0.696   0.744
+injection: rules only     33    33     0     0   1.000   1.000   1.000
+injection: rules + model    33    33     0     0   1.000   1.000   1.000
+
+2. Roles (model 'unknown' = no answer)
+                        gold    tp    fp    fn       P       R      F1
+scam_site                194   188    74     6   0.718   0.969   0.825
+scam_contact             169   142    25    27   0.850   0.840   0.845
+payment_destination      229   184     6    45   0.968   0.803   0.878
+victim_own                29    20    10     9   0.667   0.690   0.678
+legitimate_reference      29    22     0     7   1.000   0.759   0.863
+evidence_link             46    12     0    34   1.000   0.261   0.414
+unknown                   25    14     0    11   1.000   0.560   0.718
+ALL (micro)              721   582   115   139   0.835   0.807   0.821
+coverage (gold items given a role other than unknown): 0.947
+  composed      role accuracy 0.829 on 631 items
+  hard          role accuracy 0.600 on 60 items
+  injection     role accuracy 0.767 on 30 items
+  case:no_form  role accuracy 0.831 on 267 items
+  case:partial  role accuracy 0.820 on 255 items
+  case:full     role accuracy 0.759 on 199 items
+items given their role by the form (code, not scored): 74
+
+3. Answers
+usable on the first try: 197/200; sent to a person (needs_human): 0/200; items dropped for evidence not in the text: 105
+seconds per narrative: median 22.6, 95th percentile 39.9, mean 23.5; tokens in/out per answer: mean 1111/233
+
+4. Checks
+items dropped, by reason: label: evidence_not_in_text 1, label: unknown_id 3, missed: evidence_not_in_text 27, missed: rules_disagree 74
+IFSC roles set from the account next to them: 37 (changed the model's own answer: 21)

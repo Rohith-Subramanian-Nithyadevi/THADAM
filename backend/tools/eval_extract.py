@@ -18,7 +18,7 @@ from pathlib import Path
 
 from app import extract
 
-SET_PATH = Path(__file__).parent / "data" / "SYNTHETIC_extract_eval_v1.jsonl"
+SET_PATH = Path(__file__).parent / "data" / "SYNTHETIC_extract_eval_v2.jsonl"
 
 
 @dataclass
@@ -118,7 +118,7 @@ def main() -> None:
     print(_line("ALL (micro)", res.total))
     print()
     print(head.replace("    ", "lang", 1))
-    for lang in ("en", "ta", "hi", "tanglish"):
+    for lang in ("en", "ta", "tanglish"):
         print(_line(lang, res.by_lang[lang]))
     print(f"\n{len(rows)} narratives in {res.seconds:.3f} s ({1000 * res.seconds / len(rows):.2f} ms each, MEASURED)")
     if "--lab" in sys.argv:

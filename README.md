@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\lab-ncrp.ps1 -Seed 1 -Rows 20
 The files go to the `lab-output` folder (not in git). The column layout is the owner's working reference:
 **PLACEHOLDER - NOT THE OFFICIAL SCHEMA**. Every file name, sheet and row says SYNTHETIC. The same seed and row
 count always make byte-identical files (the script prints their SHA-256). Complaint narratives are in English,
-Tamil, Hindi and Tanglish; the Tamil and Hindi wording is a draft that needs a native speaker's check.
+Tamil and Tanglish (Hindi removed, owner decision 14 Dec 2026); the Tamil wording is a draft that needs a native speaker's check.
 All phone numbers, UPI IDs, IFSC codes and account numbers come from one fixed list in `lab/labkit/catalog.py`.
 They have a real-looking format, so a made-up phone number could belong to a real person: never call or message
 them.
@@ -150,7 +150,7 @@ is (suspect, victim, someone else) is **not decided yet** (role `unknown` until 
 in the audit log (`extract.batch`). The screen comes with F15; until then the list is at
 `GET /api/v1/revisions/{id}/indicators` (Analyst, Reviewer, Auditor).
 
-To measure the rules on the frozen SYNTHETIC test set (224 complaints in English, Tamil, Hindi and Tanglish,
+To measure the rules on the frozen SYNTHETIC test set (168 complaints in English, Tamil and Tanglish,
 written by the team, not real complaints), and on 2,000 complaints from the lab file generator:
 
 ```powershell

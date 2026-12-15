@@ -1,0 +1,12 @@
+﻿id,language,writer,complaint_text,items,notes
+EXAMPLE-1,en,(your name or initials),"A man called me from +91 90000 10101 saying my bank KYC had expired. He sent a link quickprofit-trade.test/kyc and I entered my card details there. I paid Rs 4,999 to quickprofit.desk@labupi. Later the real bank site onlinesbi.sbi said there was no such message.","phone | +919000010101 | scam_contact
+url | http://quickprofit-trade.test/kyc | scam_site
+domain | quickprofit-trade.test | scam_site
+upi_vpa | quickprofit.desk@labupi | payment_destination
+domain | onlinesbi.sbi | legitimate_reference",Delete EXAMPLE rows or leave them: they are skipped.
+EXAMPLE-2,tanglish,(your name or initials),"Instagram la oru loan ad paathen. Avan number nine oh oh oh oh one oh one three eight nu sonnan, adhula WhatsApp pannen. Processing fee nu loan.fee.counter@labupi ku 2,500 anuppinen. Screenshots ellam en anna labdrive.test/s/abc la vechirukkaan.","phone | +919000010138 | scam_contact
+upi_vpa | loan.fee.counter@labupi | payment_destination
+url | http://labdrive.test/s/abc | evidence_link
+domain | labdrive.test | evidence_link","Spoken number: the rules read it, so no 'as written' part is needed."
+EXAMPLE-3,ta,(your name or initials),"வேலை தருவதாகச் சொல்லி ஒருவர் +91 80000 10101 இலிருந்து அழைத்தார். பதிவுக் கட்டணமாக task.payout@labupi க்கு ரூ. 1,500 அனுப்பினேன். அதன் பிறகு அவர் அழைப்பை எடுக்கவில்லை.","phone | +918000010101 | scam_contact
+upi_vpa | task.payout@labupi | payment_destination",

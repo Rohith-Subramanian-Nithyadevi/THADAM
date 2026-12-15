@@ -81,7 +81,8 @@ class FakeRuntime:
         return next(m["content"] for m in self.requests[i]["body"]["messages"] if m["role"] == "system")
 
 
-CANDIDATE = re.compile(r'\{"id": "(c\d+)", "type": "([a-z_]+)", "value": "([^"]*)"(?:, "as_written": "(?:[^"\\]|\\.)*")?\}')
+CANDIDATE = re.compile(r'\{"id": "(c\d+)", "type": "([a-z_]+)", "value": "([^"]*)"(?:, "as_written": "(?:[^"\\]|\\.)*")?'
+                       r'(?:, "host_kind": "[a-z_]+")?\}')
 
 
 def candidates(user_message: str) -> dict[tuple[str, str], str]:

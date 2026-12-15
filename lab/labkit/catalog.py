@@ -78,6 +78,47 @@ REGISTRARS = (
 )
 
 
+# F10 (SYNTHETIC): one site behind a lab "CDN" (its name is a CNAME to an edge name), one site whose WHOIS
+# record disagrees with its RDAP record, and the lab's IP networks and AS (private-use AS numbers, RFC 6996).
+CDN_SUFFIX = "edge.lab-cdn.test"
+CDN_NAME = "Lab CDN (SYNTHETIC)"
+CDN_HOSTS = {"festival-deals-shop.test": f"festival-deals-shop.{CDN_SUFFIX}"}
+WHOIS_DIFFERS = {"green-garden-tips.test": {"created": date(2025, 9, 14), "registrar": 1}}
+IP_NETWORKS = (
+    {"start": "10.231.203.0", "end": "10.231.203.127", "handle": "LAB-NET-1", "name": "LAB-HOSTING-NET",
+     "org": "Lab Hosting Pvt Ltd (SYNTHETIC)", "country": "IN", "asn": 64512,
+     "abuse_email": "abuse@lab-hosting.test"},
+    {"start": "10.231.203.128", "end": "10.231.203.255", "handle": "LAB-NET-2", "name": "LAB-SPARE-NET",
+     "org": "Lab Spare Space (SYNTHETIC)", "country": "IN", "asn": 64513, "abuse_email": "abuse@lab-spare.test"},
+)
+AUTNUMS = {64512: "LAB-HOSTING-AS (SYNTHETIC)", 64513: "LAB-SPARE-AS (SYNTHETIC)"}
+
+
+def ip_network(addr: str) -> dict | None:
+    """The lab RIR's record for an IPv4 address, or None outside the lab networks."""
+    import ipaddress
+
+    try:
+        ip = ipaddress.IPv4Address(addr)
+    except ValueError:
+        return None
+    for net in IP_NETWORKS:
+        if ipaddress.IPv4Address(net["start"]) <= ip <= ipaddress.IPv4Address(net["end"]):
+            return net
+    return None
+
+
+def whois_registration(name: str) -> dict | None:
+    """What the lab WHOIS says: the RDAP record, except for the hosts in WHOIS_DIFFERS (on purpose)."""
+    reg = registration(name)
+    if reg is None or name not in WHOIS_DIFFERS:
+        return reg
+    change = WHOIS_DIFFERS[name]
+    other = REGISTRARS[change["registrar"]]
+    return {**reg, "created": change["created"], "registrar": other["name"], "registrar_iana_id": other["iana_id"],
+            "abuse_email": other["abuse_email"], "abuse_phone": other["abuse_phone"]}
+
+
 def registration(name: str) -> dict | None:
     """The lab registry's record for a domain, or None if the name is not registered."""
     host = HOSTS.get(name)
@@ -119,5 +160,9 @@ IFSC_CODES = ("LABB0001234", "LABK0004521", "LABS0007788", "LABU0000415")
 BANK_ACCOUNTS = ("50100123456781", "60200987654312", "31000456789023", "12340056781234", "90876543210011")
 # Tron-style strings with a made-up body; the checksum is not valid, so they cannot be a real wallet.
 WALLETS = ("TLABsyntheticWa11etAddre55000001", "TLABsyntheticWa11etAddre55000002")
+# The victim's own side (portal payment table "Victim Account Details" and crypto sender wallet), SYNTHETIC.
+VICTIM_ACCOUNTS = ("70300111222331", "70300111222332", "70300111222333", "70300111222334", "70300111222335")
+VICTIM_UPI_IDS = ("lab.victim01@labupi", "lab.victim02@labupi", "lab.victim03@labupi", "lab.victim04@labupi")
+VICTIM_WALLETS = ("TLABsyntheticVictimWa11et0000001", "TLABsyntheticVictimWa11et0000002")
 SOCIAL_HANDLES = ("social-lab.test/quickprofit_signals", "social-lab.test/easyloan_offers",
                   "social-lab.test/daily_task_jobs", "social-lab.test/refund_support_desk")

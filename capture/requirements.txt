@@ -1,0 +1,6 @@
+# capture service (F09). Installed on top of mcr.microsoft.com/playwright/python:v1.66.0-noble, which carries the
+# matching browsers (chromium-1259) but not the Python package. Pinned with their dependencies.
+playwright==1.66.0
+redis==8.2.0
+# dependency of playwright (pip freeze in the built image, 13 Dec 2026)
+greenlet==3.5.6

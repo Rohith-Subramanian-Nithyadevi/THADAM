@@ -1,0 +1,75 @@
+F10 domain intelligence (PS (e), 18 fields) - results, 13 Dec 2026 (dev laptop, Docker Desktop on WSL2)
+All lookups are to the SYNTHETIC scam lab only (lab mode), through the egress-proxy. No live registry, resolver or site was asked.
+
+Field list: the 18 PS (e) items, counted from the official PS PDF on 13 Dec (FEATURES had said 17).
+Library: dnspython 2.9.2 (ISC, no dependencies, wheel 360,455 bytes, sha256 af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8).
+RDAP, IP RDAP and WHOIS readers: own code (app/enrich.py), DECISIONS C25.
+
+Tests (MEASURED)
+  scripts/test.ps1 (full):  backend 815 passed (was 715 after F09), 638 s; capture isolation check 20/20; UI 69 passed; exit 0
+  tests/test_enrich_rules.py   39 passed   (field list, RDAP/WHOIS reading, merge, hostile input, CDN, 18-field profile)
+  tests/test_enrich_flow.py    22 passed   (queueing, gate, storage, insert-only, retries, API, roles)
+  tests/test_enrich_live.py    27 passed   (real lookups of 20 lab domains through the proxy, one real capture for TLS)
+  lab lookups: 20 domains in 4.7 s and 4.9 s in two runs (MEASURED, one worker, one tick)
+
+Mutation check (tools/mutate_enrich.sh) - 21 of 21 caught
+  G1 offline mode looks up -> 1 failed, 5 passed in 18.03s
+  G2 switches ignored -> 1 failed, 6 passed in 19.87s
+  G3 lab mode looks up any name -> 1 failed, 8 passed in 24.95s
+  G4 private addresses looked up online -> 1 failed, 11 passed in 32.88s
+  G5 online registry lookups pretend to be built -> 1 failed, 7 passed in 25.96s
+  R1 WHOIS before RDAP -> 1 failed, 8 passed in 1.16s
+  R2 disagreement not flagged -> 1 failed, 9 passed in 1.15s
+  R3 no record counted as no answer -> 1 failed, 28 passed in 1.16s
+  R4 failed registry shown as none -> 1 failed, 26 passed in 1.23s
+  R5 unchecked certificate shown -> 1 failed, 35 passed in 1.26s
+  R6 CDN suffix matches part of a label -> 1 failed, 22 passed in 1.17s
+  R7 privacy service not seen -> 1 failed, 13 passed in 1.37s
+  R8 values not cut to size -> 1 failed, 7 passed in 1.12s
+  R9 status spelling is a disagreement -> 1 failed, 11 passed in 1.30s
+  F1 raw answers not kept -> 1 failed, 2 passed in 12.98s
+  F2 retried for ever -> 1 failed, 10 passed in 30.16s
+  F3 shared address looked up again -> 1 failed, 2 passed in 10.15s
+  F4 registry asked for the host, not the registrable name -> 1 failed, 3 passed in 12.35s
+  F5 auditor may ask for lookups -> 1 failed, 19 passed in 51.60s
+  M1 DNS snapshots changeable -> 1 failed, 12 passed in 33.84s
+  X1 port 43 open to any tag -> 1 failed, 71 passed in 3.95s
+
+Two lab domains after real lookups (lab mode), then offline (script in the scratchpad, not in the repo)
+  tick: {'done': 2, 'retried': 0, 'failed': 0} mode: lab
+
+  === green-garden-tips.test === (the lab domain whose WHOIS disagrees with RDAP)
+  Domain registrar                  available "Lab Registrar One (SYNTHETIC)" [rdap]  DISAGREE whois "Example Names Lab Ltd (SYNTHETIC)"
+  Registration details              available registrant "SYNTHETIC lab registrant (privacy service)", privacy_protected true [rdap]
+  Domain creation date              available "2026-09-14" [rdap]  DISAGREE whois "2025-09-14"
+  Domain expiry date                available "2027-09-14" [rdap]
+  Domain status                     available ["client transfer prohibited"] [rdap]
+  Abuse contact email               available "abuse@lab-registrar-one.test" [rdap]  DISAGREE whois "abuse@example-names-lab.test"
+  Legal/contact email               none      RDAP and WHOIS answered but did not publish it
+  DNS information                   available {"a": ["10.231.203.80"], "soa": {...}} [DNS (lab DNS 10.231.203.53)]
+  Nameservers                       available ["ns1.lab-dns.test", "ns2.lab-dns.test"]
+  MX records                        available ["10 mx.lab-mail.test"]
+  Resolved IP address               available ["10.231.203.80"]
+  Hosting provider/organisation     available ["10.231.203.80: Lab Hosting Pvt Ltd (SYNTHETIC)"] [IP RDAP]
+  ASN                               available ["AS64512 LAB-HOSTING-AS (SYNTHETIC)"] [IP RDAP]
+  CDN/proxy information             none      no known CDN or proxy found (the CDN list is PLACEHOLDER and may be incomplete)
+  SSL/TLS certificate information   unknown   no certificate check recorded yet (the site has not been captured over HTTPS)
+  Certificate issuer                unknown   (same reason)
+  Certificate validity              unknown   (same reason)
+  Historical DNS/IP information     available {"lookups": 1, "address_sets": [{"a": ["10.231.203.80"], ...}]} [THADAM's own lookups]
+
+  === festival-deals-shop.test === (the lab domain behind a lab CDN name)
+  DNS information                   available {"a": ["10.231.203.80"], "cname": ["festival-deals-shop.edge.lab-cdn.test"], ...}
+  CDN/proxy information             available {"cdn": "Lab CDN (SYNTHETIC)", "why": "name points to festival-deals-shop.edge.lab-cdn.test"}
+  (other fields as above, no disagreement)
+
+  Certificate fields: in test_enrich_live.py, quickprofit-trade.test is captured first (F09), and then its three
+  certificate fields are available (issuer from the SYNTHETIC lab CA, valid true, source "capture <id>").
+
+  Offline (NETWORK_MODE=offline), same two domains:
+  tick: {'done': 2, 'retried': 0, 'failed': 0} mode: offline
+  all 18 fields unknown, e.g.
+  Domain registrar                  unknown   RDAP: network mode is offline: no lookup made; WHOIS: network mode is offline: no lookup made
+  DNS information                   unknown   DNS: network mode is offline: no lookup made
+  Historical DNS/IP information     unknown   no lookup has answered yet; the history starts with the first answered DNS lookup
+  The words "not found" appear nowhere (checked in test_enrich_flow.py and test_enrich_live.py).

@@ -20,7 +20,7 @@ COMPOSE = yaml.safe_load((REPO / "docker-compose.yml").read_text(encoding="utf-8
 SERVICES = COMPOSE["services"]
 
 SECRET_NAMES = ("POSTGRES_PASSWORD", "THADAM_OWNER_DB_PASSWORD", "THADAM_APP_DB_PASSWORD", "REDIS_PASSWORD",
-                "THADAM_APP_KEY", "THADAM_TEXT_KEY")
+                "THADAM_APP_KEY", "THADAM_TEXT_KEY", "CAPTURE_BUS_PASSWORD", "CAPTURE_BUS_WORKER_PASSWORD")
 
 
 def test_only_api_publishes_ports():
@@ -71,7 +71,8 @@ def test_dockerfile_base_images_pinned():
                 if ":" not in image:
                     continue  # stage name like "FROM base AS test"
                 tag = image.split(":", 1)[1]
-                assert re.match(r"^\d+\.\d+\.\d+", tag), f"{dockerfile}: {line}"
+                # Microsoft's Playwright image tags start with "v" (v1.66.0-noble); still an exact release.
+                assert re.match(r"^v?\d+\.\d+\.\d+", tag), f"{dockerfile}: {line}"
 
 
 def test_no_privileged_containers():
@@ -202,7 +203,91 @@ def test_only_lab_infra_holds_the_lab_ca_key():
     assert all(v.endswith(":ro") for v in web_mounts), web_mounts
 
 
-def test_no_app_service_joins_the_lab_yet():
-    """F03: only the tests container talks to the lab. The worker joins it in F10, the egress proxy in F09."""
+def test_only_the_tests_the_egress_proxy_and_the_worker_join_the_lab():
+    """F03: the tests container talks to the lab. F09: the egress-proxy joins it (lab mode visits go through it; the
+    capture container itself never joins). F10: the worker joins it to ask the lab DNS in lab mode."""
     members = {n for n in SERVICES if "lab" in _nets(n)}
-    assert members == {"lab-infra", "lab-web", "tests"}
+    assert members == {"lab-infra", "lab-web", "tests", "egress-proxy", "worker"}
+    assert "lab" not in _nets("api") and "lab" not in _nets("llm-worker")
+    assert "lab" not in _nets("capture")
+
+
+# ---------------------------------------------------------------- F09 capture (DECISIONS C9, C10)
+
+def test_capture_has_no_route_out_except_the_proxy():
+    """The browser container sits only on internal networks: the capture-bus and its link to the egress-proxy."""
+    assert sorted(_nets("capture")) == ["capture_bus", "capture_proxy"]
+    for net in _nets("capture"):
+        assert COMPOSE["networks"][net].get("internal") is True, net
+
+
+def test_the_proxy_is_alone_on_the_outside_network():
+    members = sorted(n for n in SERVICES if "proxy_egress" in _nets(n))
+    assert members == ["egress-proxy"]
+    assert COMPOSE["networks"]["proxy_egress"].get("internal") is not True
+    assert sorted(n for n in SERVICES if "capture_proxy" in _nets(n)) == ["capture", "egress-proxy"]
+
+
+def test_capture_holds_only_its_capture_bus_password():
+    env = _env("capture")
+    assert [s for s in SECRET_NAMES if s in env] == ["CAPTURE_BUS_PASSWORD"]
+    assert not any(str(v).startswith(("blobs:", "pgdata:", "redisdata:")) for v in SERVICES["capture"].get("volumes", []))
+    assert "internal" not in _nets("capture")  # no database, no main Redis
+
+
+def test_only_the_bus_and_the_capture_service_know_the_capture_password():
+    assert {n for n in SERVICES if "CAPTURE_BUS_PASSWORD" in _env(n)} == {"capture", "capture-bus"}
+    assert {n for n in SERVICES if "CAPTURE_BUS_WORKER_PASSWORD" in _env(n)} == {"capture-bus", "worker", "tests"}
+
+
+def test_capture_bus_is_internal_and_separate_from_the_main_redis():
+    assert _nets("capture-bus") == ["capture_bus"]
+    assert COMPOSE["networks"]["capture_bus"].get("internal") is True
+    assert "REDIS_PASSWORD" not in _env("capture-bus") and "REDIS_PASSWORD" not in _env("capture")
+
+
+def test_capture_and_proxy_are_locked_down():
+    for name in ("capture", "egress-proxy"):
+        svc = SERVICES[name]
+        assert not svc.get("ports"), name
+        assert svc.get("cap_drop") == ["ALL"], name
+        assert svc.get("read_only") is True, name
+        assert "no-new-privileges:true" in svc.get("security_opt", []), name
+
+
+def test_live_visits_are_off_by_default():
+    assert "CAPTURE_ONLINE=false" in (REPO / ".env.example").read_text(encoding="utf-8").splitlines()
+    assert _env("worker")["CAPTURE_ONLINE"] == "${CAPTURE_ONLINE:-false}"
+
+
+def test_chromium_sandbox_on_with_the_reviewed_seccomp_profile():
+    """Owner decision 13 Dec: Chromium's own sandbox stays on; Docker's default seccomp + two reviewed rules."""
+    import hashlib
+    import json
+
+    assert _env("capture")["CHROMIUM_SANDBOX"] == "${CHROMIUM_SANDBOX:-1}"
+    users = {n for n, s in SERVICES.items() if any("seccomp=" in o for o in s.get("security_opt", []))}
+    assert users == {"capture"}
+    path = REPO / "capture" / "seccomp" / "chromium.json"
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == \
+        "360320158fabd319e8bf2b1b3e8ce0efa69ae290d0487a3d3004ce7df0d52ec1"
+    added = [r for r in json.loads(path.read_text(encoding="utf-8"))["syscalls"] if "THADAM" in r.get("comment", "")]
+    assert [r["names"] for r in added] == [["clone", "unshare"], ["chroot"]]
+
+
+# ---------------------------------------------------------------- F10 domain lookups
+
+def test_lookups_reach_the_proxy_on_their_own_internal_network():
+    """The worker's RDAP/WHOIS lookups go through the egress-proxy, on a network the capture container is not on."""
+    assert COMPOSE["networks"]["lookup_proxy"].get("internal") is True
+    assert sorted(n for n in SERVICES if "lookup_proxy" in _nets(n)) == ["egress-proxy", "worker"]
+
+
+def test_internet_lookups_are_off_by_default():
+    """F10: DNS, RDAP and WHOIS each have their own switch, off unless the owner turns it on (only the worker)."""
+    example = (REPO / ".env.example").read_text(encoding="utf-8").splitlines()
+    for switch in ("DNS_ONLINE", "RDAP_ONLINE", "WHOIS_ONLINE"):
+        assert f"{switch}=false" in example, switch
+        assert _env("worker")[switch] == f"${{{switch}:-false}}", switch
+        for name in ("api", "beat", "llm-worker", "capture", "egress-proxy"):
+            assert switch not in _env(name), (name, switch)

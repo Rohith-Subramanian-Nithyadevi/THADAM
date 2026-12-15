@@ -10,3 +10,10 @@ frontend/dist/
 *.egg-info/
 # SYNTHETIC NCRP files written by scripts/lab-ncrp.ps1
 lab-output/
+# Trained model files (GBs; share them outside git) and the packed training kits (same files as training/)
+/THADAM_*_artifacts/
+/THADAM_*.zip
+*.gguf
+*.safetensors
+# Owner's capture of the NCRP portal: holds a real person's details, never commit
+/input_ncrp/

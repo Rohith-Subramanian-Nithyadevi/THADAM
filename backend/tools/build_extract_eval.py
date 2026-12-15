@@ -1,7 +1,7 @@
 """Builds the SYNTHETIC labelled set for F06 indicator extraction (written and frozen before any rule).
 
     python -m tools.build_extract_eval            # prints the SHA-256 of the file it would write
-    python -m tools.build_extract_eval --write    # writes tools/data/SYNTHETIC_extract_eval_v1.jsonl
+    python -m tools.build_extract_eval --write    # writes tools/data/SYNTHETIC_extract_eval_v2.jsonl
 
 Everything here is made up (DECISIONS D24, C21). Domains are under `.test` or carry the word
 "synthetic"; phone numbers, UPI IDs, IFSC codes and bank accounts come from the scam-lab catalogue
@@ -11,7 +11,7 @@ text "SYNTHETIC wallet n" and have valid checksums but belong to no one we know 
 Labels: each narrative lists the indicators a careful human would write down, as (type, normalised value)
 pairs, following tools/data/README_extract_eval.md. Labels are written here by the same author as the
 extraction rules (Claude), so scores on this set are an author-written measurement, not an independent one.
-Tamil and Hindi wording is a DRAFT for a native speaker to check.
+Tamil wording is a DRAFT for a native speaker to check.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import random
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).parent / "data" / "SYNTHETIC_extract_eval_v1.jsonl"
+OUT = Path(__file__).parent / "data" / "SYNTHETIC_extract_eval_v2.jsonl"
 SEED = 20261212
 
 # ---------------------------------------------------------------- SYNTHETIC values (lab catalogue, D24)
@@ -103,7 +103,6 @@ WALLETS = (
     ("ETH wallet", "0x" + _seed(5).hex()),
 )
 
-DEVANAGARI = str.maketrans("0123456789", "०१२३४५६७८९")
 
 
 # ---------------------------------------------------------------- slots: (surface, [(type, value), ...])
@@ -141,8 +140,6 @@ def slot_phone(r: random.Random, k: int, lang: str):
     num = PHONES[k % len(PHONES)]
     v = k % 5
     surf = (num, f"{num[:5]} {num[5:]}", f"+91 {num[:5]} {num[5:]}", f"+91-{num}", f"0{num[:5]} {num[5:]}")[v]
-    if lang == "hi" and k % 4 == 1:
-        surf = surf.translate(DEVANAGARI)
     return surf, [("phone", e164(num))]
 
 
@@ -226,7 +223,7 @@ def slot_paylink(r: random.Random, k: int):
 
 def slot_bank(r: random.Random, k: int, lang: str):
     acct, ifsc = ACCOUNTS[k % len(ACCOUNTS)], IFSC[k % len(IFSC)]
-    kw = {"en": "account number", "ta": "கணக்கு எண்", "hi": "खाता संख्या", "tanglish": "account number"}[lang]
+    kw = {"en": "account number", "ta": "கணக்கு எண்", "tanglish": "account number"}[lang]
     v = k % 4
     if v == 1:
         acct_s = " ".join(acct[i:i + 4] for i in range(0, len(acct), 4))
@@ -285,22 +282,6 @@ FRAMES = {
         ("USDT வாங்கி {s} க்கு அனுப்பச் சொன்னார்கள்.", "crypto"),
         ("போலி உள்நுழைவு பக்கம் {s} இல் இருந்தது.", "ip"),
     ),
-    "hi": (
-        ("मैंने {s} पर ज़्यादा मुनाफ़े का विज्ञापन देखा।", "site"),
-        ("उन्होंने {s} से ऐप डाउनलोड करने को कहा।", "site"),
-        ("{s} से कॉल आया कि मेरा KYC खत्म हो गया है।", "phone"),
-        ("उन्होंने व्हाट्सएप {s} पर बात करने को कहा।", "wa"),
-        ("मुझे टेलीग्राम ग्रुप {s} में जोड़ दिया गया।", "tg"),
-        ("इंस्टाग्राम पेज {s} पर नकली रिव्यू थे।", "ig"),
-        ("फेसबुक पेज {s} पर सस्ते ऑफर दिखाए गए।", "fb"),
-        ("{s} से नकली रिफंड ईमेल आया।", "email"),
-        ("मैंने UPI आईडी {s} पर ₹25,000 भेजे।", "upi"),
-        ("मेरे फ़ोन पर {s} भुगतान अनुरोध आया।", "upilink"),
-        ("प्रोसेसिंग फीस {s} से भरी।", "paylink"),
-        ("मैंने {s} में पैसे जमा कराए।", "bank"),
-        ("USDT खरीदकर {s} पर भेजने को कहा।", "crypto"),
-        ("नकली लॉगिन पेज {s} पर था।", "ip"),
-    ),
     "tanglish": (
         ("{s} la high return nu ad paathen.", "site"),
         ("{s} la irundhu app download panna sonnanga.", "site"),
@@ -327,8 +308,6 @@ NEGATIVE = {
     "ta": ("இது 05-12-2026 அன்று மாலை 6:15 மணிக்கு நடந்தது.", "மொத்த இழப்பு ரூ.1,50,000.",
            "UTR எண் 412345678901.", "என்னை [COMPLAINANT_MOBILE] இல் தொடர்பு கொள்ளவும்.",
            "பின்கோடு 600001."),
-    "hi": ("यह 12/11/2026 को सुबह 10:30 बजे हुआ।", "कुल नुकसान ₹1,50,000।", "UTR नंबर 412345678901 था।",
-           "मुझसे [COMPLAINANT_MOBILE] पर संपर्क करें।", "पिनकोड 110001।"),
     "tanglish": ("Idhu 12/11/2026 andru kaalai 10:30 ku nadandhuchu.", "Total loss Rs.1,50,000.",
                  "UTR number 4123 5678 9012.", "Ennai [COMPLAINANT_MOBILE] la contact pannunga.",
                  "Order ID ORD-77812."),
@@ -386,27 +365,6 @@ HAND = {
         ("instaloan-cash dot test என்ற தளம், UPI loan.fee.counter@labupi.",
          [("domain", "instaloan-cash.test"), ("upi_vpa", "loan.fee.counter@labupi")]),
         ("ரூ.1,00,000 இழப்பு; UTR 4123 5678 9012; [COMPLAINANT_MOBILE] என் எண்.", []),
-    ),
-    "hi": (
-        ("मैंने gov-scheme-subsidy.test/apply पर फॉर्म भरा।",
-         [("url", "http://gov-scheme-subsidy.test/apply"), ("domain", "gov-scheme-subsidy.test")]),
-        ("कॉल ९०००० १०३२३ से आया था।", [("phone", "+919000010323")]),
-        ("subsidy.reg@labupi पर ₹10,000 भेजे और फिर subsidy.reg@labupi पर ₹5,000।",
-         [("upi_vpa", "subsidy.reg@labupi")]),
-        ("खाता संख्या 31000456789023 IFSC LABS0007788 में पैसे जमा किए।",
-         [("bank_account", "31000456789023"), ("ifsc", "LABS0007788")]),
-        ("फेसबुक पेज facebook.com/labloanhelpline पर विज्ञापन था।",
-         [("facebook_profile", "facebook.com/labloanhelpline"),
-          ("social_profile_url", "https://facebook.com/labloanhelpline")]),
-        ("किसी ने फ़ोन किया और पैसे कट गए, नंबर याद नहीं।", []),
-        ("व्हाट्सएप ग्रुप https://chat.whatsapp.com/LbX7k2Qw9ZtYh3mN में जोड़ा गया।",
-         [("whatsapp", "chat.whatsapp.com/LbX7k2Qw9ZtYh3mN")]),
-        ("hr.recruit@task-earn-daily.test से नौकरी का ईमेल आया, साइट https://task-earn-daily.test थी।",
-         [("email", "hr.recruit@task-earn-daily.test"), ("url", "https://task-earn-daily.test/"),
-          ("domain", "task-earn-daily.test")]),
-        ("upi://pay?pa=kyc.verify.desk@labupi&am=999 लिंक से भुगतान किया।",
-         [("payment_link", "upi://pay?pa=kyc.verify.desk@labupi"), ("upi_vpa", "kyc.verify.desk@labupi")]),
-        ("कुल नुकसान ₹75,000; पिनकोड 110001; UTR 412345678901।", []),
     ),
     "tanglish": (
         ("quickprofit.desk@labupi ku 3 times Rs 10,000 anuppunen.", [("upi_vpa", "quickprofit.desk@labupi")]),

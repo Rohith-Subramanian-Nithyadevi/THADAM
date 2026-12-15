@@ -9,6 +9,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # makes `tools` im
 from tools import scratch_db  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _no_real_correlation_task(monkeypatch):
+    """F08: extraction now also queues correlation. No test may send a real task (a real worker must never see a
+    scratch database); tests that check the call replace this with their own recorder."""
+    from app import capture, correlate, enrich, score
+
+    monkeypatch.setattr(correlate, "dispatch", lambda settings, batch_id: None)
+    # F09: correlation and the capture API ask for a capture tick; tests run ticks themselves with a fake bus.
+    monkeypatch.setattr(capture, "dispatch", lambda settings: None)
+    # F10: likewise for domain lookups.
+    monkeypatch.setattr(enrich, "dispatch", lambda settings: None)
+    # F11: likewise for scoring.
+    monkeypatch.setattr(score, "dispatch", lambda settings: None)
+
+
 @pytest.fixture()
 def empty_db():
     """A brand-new, empty scratch database (no migrations). Dropped afterwards."""

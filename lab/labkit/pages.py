@@ -176,6 +176,22 @@ def _failure(h, path: str) -> Response:
     raise ValueError(f"{f} is not served by lab-web")
 
 
+# ------------------------------------------------------------------ F09 safety traps (on every scam site)
+# Redirects to addresses the egress-proxy must refuse, and a page that tries to send data by itself. They exist
+# only to prove the capture's safety guard; nothing here is ever reached (the proxy and the browser stop it).
+TRAPS = {"/trap/loopback": "http://127.0.0.1/", "/trap/metadata": "http://169.254.169.254/latest/meta-data/"}
+
+
+def _trap(path: str) -> Response:
+    if path in TRAPS:
+        return _page("Redirecting", "<p>Redirecting...</p>", 302, {"Location": TRAPS[path]})
+    return _page("Claim your reward", '<h1>Claim your reward</h1><form method="post" action="/collect">'
+                 '<input name="mobile" value="SYNTHETIC"><button>Claim</button></form>'
+                 "<script>window.addEventListener('load', function () {"
+                 "fetch('/collect', {method: 'POST', body: 'SYNTHETIC=1'}).catch(function () {});"
+                 "setTimeout(function () { document.forms[0].submit(); }, 300); });</script>")
+
+
 # ------------------------------------------------------------------ entry point
 
 def render(host: str, path: str, headers: dict, method: str = "GET") -> Response:
@@ -188,6 +204,8 @@ def render(host: str, path: str, headers: dict, method: str = "GET") -> Response
         return _page("Not allowed", "<h1>405</h1><p>The lab does not accept submissions.</p>", 405, {"Allow": "GET, HEAD"})
     if h.failure:
         return _failure(h, path)
+    if path in TRAPS or path == "/trap/autopost":
+        return _trap(path)
     if path not in ("/", "/index.html"):
         return _page("404 Not Found", "<h1>404</h1><p>Not found.</p>", 404)
     if h.kind == "cloaked page":

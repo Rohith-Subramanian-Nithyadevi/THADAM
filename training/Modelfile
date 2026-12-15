@@ -1,0 +1,2 @@
+FROM ./thadam-roles-q4_k_m.gguf
+PARAMETER temperature 0

@@ -69,6 +69,39 @@ class Settings(BaseSettings):
     real_data_allowed: bool = False
     ingest_chunk_rows: int = 500
     extract_chunk_rows: int = 500  # F06: complaints per extraction transaction
+    # F08 correlation. Look-alike thresholds are starting values (owner, 13 Dec), measured on a SYNTHETIC set.
+    correlate_chunk: int = 500         # indicators per correlation transaction
+    lookalike_max_edit: int = 2        # edits allowed on a name longer than lookalike_short_label
+    lookalike_min_jw: float = 0.90     # Jaro-Winkler needed to count as a signal
+    lookalike_short_label: int = 5     # names this short: one edit at most, and two signals needed
+    # F09 website capture (DECISIONS C10, C24). Live (non-lab) visits stay off until the owner switches them on.
+    capture_online: bool = False
+    capture_outbox: str = "/outbox"               # files from the capture service, re-hashed before storing
+    capture_bus_host: str = "capture-bus"
+    capture_bus_port: int = 6379
+    capture_bus_worker_password: SecretStr | None = None
+    capture_max_in_flight: int = 2                # visits out at the capture service at once [ESTIMATED]
+    capture_host_gap_seconds: int = 10            # at least this long between two visits to one site [ESTIMATED]
+    capture_result_seconds: int = 120             # no result after this -> sent again, then "error_other"
+    capture_max_attempts: int = 2
+    # F10 domain intelligence (PS (e), DECISIONS C25). Each internet source has its own switch, all off by default.
+    dns_online: bool = False
+    rdap_online: bool = False          # also IP RDAP
+    whois_online: bool = False
+    lab_dns: str = "10.231.203.53"     # lab mode: the lab DNS (the worker is on the internal lab network)
+    lab_rdap_base: str = "http://rdap.lab.test"
+    lab_whois_host: str = "whois.lab.test"
+    lookup_proxy_host: str = "egress-proxy"   # RDAP, WHOIS and IP RDAP go through the egress-proxy (SSRF guard)
+    lookup_proxy_port: int = 3128
+    lookup_timeout: float = 5.0        # seconds per lookup [ESTIMATED]
+    enrich_batch_size: int = 10        # domains per tick
+    enrich_max_attempts: int = 2
+    enrich_reuse_ip_hours: int = 24    # an address looked up this recently is not looked up again
+    # F11 scoring (DECISIONS C26). Rules, weights and thresholds live in cfg.rule_config, not here.
+    score_batch_size: int = 20         # websites per tick
+    # F12: officer evidence uploads (PNG, JPEG, PDF only)
+    evidence_max_bytes: int = 20 * 1024 * 1024
+    score_max_attempts: int = 2
     lease_seconds: int = 300
     requeue_after_seconds: int = 120
     # Built UI (frontend/dist copied in by the Dockerfile).

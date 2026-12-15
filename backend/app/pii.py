@@ -15,6 +15,7 @@ import base64
 import hashlib
 import hmac
 import re
+import unicodedata
 from functools import lru_cache
 
 from cryptography.fernet import Fernet
@@ -23,7 +24,9 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from app.config import Settings
 
-TOKENS = {"name": "[COMPLAINANT_NAME]", "mobile": "[COMPLAINANT_MOBILE]", "email": "[COMPLAINANT_EMAIL]"}
+TOKENS = {"name": "[COMPLAINANT_NAME]", "mobile": "[COMPLAINANT_MOBILE]", "email": "[COMPLAINANT_EMAIL]",
+          # the victim's own payment details from the portal payment and crypto rows (owner, 14 Dec 2026)
+          "account": "[COMPLAINANT_ACCOUNT]", "upi": "[COMPLAINANT_UPI]", "wallet": "[COMPLAINANT_WALLET]"}
 
 
 @lru_cache(maxsize=8)
@@ -53,6 +56,12 @@ def normalise(kind: str, value: str) -> str:
         return value.casefold()
     if kind == "name":
         return " ".join(value.casefold().split())
+    if kind == "account":
+        return re.sub(r"[\s-]", "", value).upper()
+    if kind == "upi":
+        return value.casefold()
+    if kind == "wallet":
+        return value.lower() if value.lower().startswith(("0x", "bc1")) else value
     raise ValueError(kind)
 
 
@@ -66,6 +75,12 @@ def hmac_value(settings: Settings, kind: str, value: str) -> bytes | None:
 def row_hmac(settings: Settings, canonical_json: str) -> bytes:
     return hmac.new(_key(settings, b"thadam pii-hmac v1"), b"row:" + canonical_json.encode("utf-8"),
                     hashlib.sha256).digest()
+
+
+def last4(kind: str, value: str) -> str | None:
+    """The last four letters or digits of an account or wallet, for display next to its hash."""
+    alnum = re.sub(r"[^0-9A-Za-z]", "", normalise(kind, value))
+    return alnum[-4:] or None
 
 
 def mask_mobile(value: str) -> str | None:
@@ -84,9 +99,31 @@ def _mobile_pattern(digits: str) -> re.Pattern | None:
     return re.compile(rf"(?<!\d)(?:(?:\+?91|0){sep})?{body}(?!\d)")
 
 
-def redact(text: str, *, name: str, mobile: str, email: str) -> tuple[str, dict[str, int]]:
-    """Replace this complainant's own e-mail, mobile and full name. Returns (text, counts by token)."""
+def _own_pattern(kind: str, value: str) -> re.Pattern | None:
+    norm = normalise(kind, value)
+    if kind == "account":
+        if not re.fullmatch(r"[0-9A-Z]{6,34}", norm):
+            return None
+        body = r"[\s-]*".join(re.escape(ch) for ch in norm)
+        return re.compile(rf"(?<![0-9A-Za-z]){body}(?![0-9A-Za-z])", re.IGNORECASE)
+    if len(norm) < 3:
+        return None
+    return re.compile(rf"(?<![\w.\-]){re.escape(norm)}(?![\w\-]|\.\w)", re.IGNORECASE)
+
+
+def redact(text: str, *, name: str, mobile: str, email: str, accounts=(), upis=(), wallets=()
+           ) -> tuple[str, dict[str, int]]:
+    """Replace this complainant's own e-mail, mobile, full name and (from the portal payment and crypto rows) own
+    accounts, UPI IDs and sender wallets. Returns (text, counts by token)."""
     counts: dict[str, int] = {}
+    for kind, values in (("upi", upis), ("wallet", wallets), ("account", accounts)):
+        for value in values:
+            pattern = _own_pattern(kind, value or "")
+            if pattern:
+                text, n = pattern.subn(TOKENS[kind], text)
+                if n:
+                    key = "COMPLAINANT_" + kind.upper()
+                    counts[key] = counts.get(key, 0) + n
     email = (email or "").strip()
     if email:
         text, n = re.subn(re.escape(email), TOKENS["email"], text, flags=re.IGNORECASE)
@@ -151,23 +188,24 @@ TANGLISH = re.compile(r"\b(naan|enaku|enakku|panna|pannen|sonnanga|anuppunen|anu
 
 
 def guess_lang(text: str) -> str:
-    """en, ta, hi, tanglish, mixed or unknown, from the script used (no model)."""
+    """en, ta, tanglish, mixed or unknown, from the script used (no model). THADAM supports English, Tamil and
+    Tanglish only (owner decision, 14 Dec 2026); text in any other script is 'unknown'."""
     # E-mails and UPI IDs (x@y), URLs, dotted names (site.test) and our tokens are not language.
     text = re.sub(r"\S+@\S+|\S*://\S*|[\w-]+(?:\.[\w-]+)+|\[[A-Z_]+\]", " ", text)
     tamil = len(re.findall("[஀-௿]", text))
-    hindi = len(re.findall("[ऀ-ॿ]", text))
+    other = sum(1 for ch in text if ch.isalpha() and not ch.isascii() and not "஀" <= ch <= "௿"
+                and not unicodedata.name(ch, "").startswith("LATIN"))
     latin_words = re.findall(r"[A-Za-z]{2,}", text)
-    native = tamil + hindi
-    if not native and not latin_words:
+    if other > tamil:
         return "unknown"
-    if tamil and hindi:
-        return "mixed"
-    if native:
+    if not tamil and not latin_words:
+        return "unknown"
+    if tamil:
         # Latin words that are only identifiers (UPI, KYC, Rs) do not make a text mixed.
         prose = [w for w in latin_words if not w.isupper() and w.lower() not in {"rs", "upi", "kyc"}]
         if prose:
             return "mixed"
-        return "ta" if tamil else "hi"
+        return "ta"
     if len(TANGLISH.findall(text)) >= 2:
         return "tanglish"
     return "en"

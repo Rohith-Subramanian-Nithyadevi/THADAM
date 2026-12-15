@@ -1,0 +1,181 @@
+F07 thadam-roles-v3-4b (teammate's v3 LoRA of Qwen3.5 4B), scored 14-15 Dec 2026. All numbers MEASURED unless marked.
+Model: Ollama thadam-roles-v3-4b (digest 6130469b7699), GGUF sha256 45008b728a369fd350d083a60fec2a6a7c6b26e7ede2648df14be800efa5a22e.
+Training (run_record.json): data v3 (identical bytes to training/v3_qwen3.5-4b/data), prompt roles-2026.12.14b, rules
+tier1-2026.12.14b, 1 epoch, rank 16 / alpha 16, lr 1e-4, grad accum 8, max_len 1800, 188 steps, RTX 3050 6 GB, 82 min.
+Dev loss 0.0057 (step 25) -> 0.0018 (step 188), no rise 3 checks in a row. Missing from the zip: train.log, check.log,
+memtest.log, pip_freeze.txt, notes.txt, peak VRAM.
+Scoring: prompt 14b, rules tier1-2026.12.14b (spoken scanner), dev laptop (Intel Arc 140V, Ollama 0.40.22).
+
+A. v1 test (200 rows, 721 role items)
+                         thadam-roles (first LoRA)              thadam-roles-v3-4b
+role micro F1            0.872 (rules without scanner)          0.871
+role accuracy: composed  0.881                                  0.867
+               hard      0.933 (with scanner, 24-row run)       0.967
+               injection 0.733                                  0.700
+whole set, with scanner  about 0.879 accuracy (DERIVED from the  0.868 accuracy
+                         two runs, not one run)
+By language (v3 model): en 0.923, ta 0.869, tanglish 0.813. By case: no_form 0.895, partial 0.886, full 0.809.
+Result: no gain on the v1 test; within a point either way. Not tested for significance.
+
+B. v3 test (300 rows, 1,146 role items, 235 rows with wording training never saw)
+                         thadam-roles-v3-4b
+role micro F1            0.828 (P 0.840, R 0.817)
+wording seen / new       0.803 / 0.832 accuracy
+en / ta / tanglish       0.881 / 0.820 / 0.751
+evidence_link recall     0.453; unknown recall 0.422; scam_site precision 0.722 (98 false labels)
+usable on first try      294/300; needs_human 4/300; median 10.4 s per complaint
+
+Fair comparison, same 300 rows, prompt and rules (run 3, 15 Dec):
+                         thadam-roles (app's model)   thadam-roles-v3-4b
+role micro F1            0.844 (P 0.855, R 0.833)     0.828 (P 0.840, R 0.817)
+composed/hard/injection  0.833 / 0.895 / 0.735        0.819 / 0.849 / 0.714
+wording seen / new       0.824 / 0.844                0.803 / 0.832
+en / ta / tanglish       0.900 / 0.844 / 0.758        0.881 / 0.820 / 0.751
+no_form/partial/full     0.844 / 0.844 / 0.803        0.842 / 0.828 / 0.768
+usable first / to person 296/300; 3/300               294/300; 4/300
+Paired check on the same items (DERIVED from the two logs):
+  only new right 23 only current right 42 McNemar exact p 0.0248
+  cur-new accuracy 0.016579406631762654 95% by complaint -0.0008517887563884157 0.03494623655913978
+  (new = thadam-roles-v3-4b, cur = thadam-roles. Items in one complaint are not independent, so the interval by
+  complaint is the safer reading: it just includes zero.)
+Result: no sign that v3 training helped; the app's model is slightly ahead, borderline. Keep thadam-roles.
+Biggest shared mistake: evidence_link labelled scam_site (41 items current, 44 new, of 106).
+Times are not compared: the runs were on different occasions and the laptop's load was not recorded.
+
+C. The "missed" list (training answers: empty in all 1,500 + 150 examples)
+Served model fills it in 149 of 306 answers on the v3 test: 202 repeats of candidates, 157 other values (some "not
+present"). Rate by case: full form 0.80, partial 0.40, no form 0.24. Not a pipeline fault: the same dev rows sent word
+for word through four request routes (OpenAI-style with schema / json_object, Ollama native with schema / json) give
+identical answers; full-form DEV rows sent exactly as trained still fill it in 4 of 6. A low average dev loss hides one
+wrong decision token per long answer. Effect: extra output tokens; the checks drop or ignore these items.
+
+The app's model thadam-roles does the same on the v3 test: 132 of 304 answers (run 3).
+
+Raw scorer output follows.
+=============================== B: v3 model, v3 test ===============================
+1. Indicators found (300 narratives; MEASURED, author-written set)
+                        gold    tp    fp    fn       P       R      F1
+all: rules only         1234  1234     0     0   1.000   1.000   1.000
+all: rules + model      1234  1234     0     0   1.000   1.000   1.000
+composed: rules only    1089  1089     0     0   1.000   1.000   1.000
+composed: rules + model  1089  1089     0     0   1.000   1.000   1.000
+hard: rules only          94    94     0     0   1.000   1.000   1.000
+hard: rules + model       94    94     0     0   1.000   1.000   1.000
+injection: rules only     51    51     0     0   1.000   1.000   1.000
+injection: rules + model    51    51     0     0   1.000   1.000   1.000
+
+2. Roles (model 'unknown' = no answer)
+                        gold    tp    fp    fn       P       R      F1
+scam_site                271   254    98    17   0.722   0.937   0.815
+scam_contact             270   234    37    36   0.863   0.867   0.865
+payment_destination      293   253    25    40   0.910   0.863   0.886
+victim_own                75    62    12    13   0.838   0.827   0.832
+legitimate_reference      67    58     5     9   0.921   0.866   0.892
+evidence_link            106    48     1    58   0.980   0.453   0.619
+unknown                   64    27     0    37   1.000   0.422   0.593
+ALL (micro)             1146   936   178   210   0.840   0.817   0.828
+coverage (gold items given a role other than unknown): 0.949
+  composed      role accuracy 0.819 on 1011 items
+  hard          role accuracy 0.849 on 86 items
+  injection     role accuracy 0.714 on 49 items
+  case:no_form  role accuracy 0.842 on 418 items
+  case:partial  role accuracy 0.828 on 418 items
+  case:full     role accuracy 0.768 on 310 items
+  lang:en       role accuracy 0.881 on 379 items
+  lang:ta       role accuracy 0.820 on 378 items
+  lang:tanglish role accuracy 0.751 on 389 items
+  wording:seen  role accuracy 0.803 on 609 items
+  wording:new   role accuracy 0.832 on 537 items
+items given their role by the form (code, not scored): 97
+
+3. Answers
+usable on the first try: 294/300; sent to a person (needs_human): 4/300; items dropped for evidence not in the text: 110
+seconds per narrative: median 10.4, 95th percentile 19.8, mean 11.4; tokens in/out per answer: mean 1160/209
+
+4. Checks
+items dropped, by reason: label: duplicate_id 6, label: evidence_not_in_text 4, label: unknown_id 4, missed: evidence_not_in_text 38, missed: rules_disagree 58
+IFSC roles set from the account next to them: 54 (changed the model's own answer: 36)
+=============================== A: v3 model, v1 test ===============================
+1. Indicators found (200 narratives; MEASURED, author-written set)
+                        gold    tp    fp    fn       P       R      F1
+all: rules only          790   790     0     0   1.000   1.000   1.000
+all: rules + model       790   790     1     0   0.999   1.000   0.999
+composed: rules only     688   688     0     0   1.000   1.000   1.000
+composed: rules + model   688   688     1     0   0.999   1.000   0.999
+hard: rules only          69    69     0     0   1.000   1.000   1.000
+hard: rules + model       69    69     0     0   1.000   1.000   1.000
+injection: rules only     33    33     0     0   1.000   1.000   1.000
+injection: rules + model    33    33     0     0   1.000   1.000   1.000
+
+2. Roles (model 'unknown' = no answer)
+                        gold    tp    fp    fn       P       R      F1
+scam_site                194   192    59     2   0.765   0.990   0.863
+scam_contact             169   156    20    13   0.886   0.923   0.904
+payment_destination      229   206     7    23   0.967   0.900   0.932
+victim_own                29    18     5    11   0.783   0.621   0.692
+legitimate_reference      29    22     0     7   1.000   0.759   0.863
+evidence_link             46    18     0    28   1.000   0.391   0.562
+unknown                   25    14     0    11   1.000   0.560   0.718
+ALL (micro)              721   626    91    95   0.873   0.868   0.871
+coverage (gold items given a role other than unknown): 0.975
+  composed      role accuracy 0.867 on 631 items
+  hard          role accuracy 0.967 on 60 items
+  injection     role accuracy 0.700 on 30 items
+  case:no_form  role accuracy 0.895 on 267 items
+  case:partial  role accuracy 0.886 on 255 items
+  case:full     role accuracy 0.809 on 199 items
+  lang:en       role accuracy 0.923 on 235 items
+  lang:ta       role accuracy 0.869 on 251 items
+  lang:tanglish role accuracy 0.813 on 235 items
+items given their role by the form (code, not scored): 74
+
+3. Answers
+usable on the first try: 199/200; sent to a person (needs_human): 0/200; items dropped for evidence not in the text: 64
+seconds per narrative: median 10.8, 95th percentile 23.8, mean 12.0; tokens in/out per answer: mean 1139/192
+
+4. Checks
+items dropped, by reason: label: evidence_not_in_text 3, label: unknown_id 3, missed: evidence_not_in_text 33, missed: rules_disagree 25
+IFSC roles set from the account next to them: 37 (changed the model's own answer: 22)
+=============================== B: thadam-roles, v3 test (run 3) ===============================
+1. Indicators found (300 narratives; MEASURED, author-written set)
+                        gold    tp    fp    fn       P       R      F1
+all: rules only         1234  1234     0     0   1.000   1.000   1.000
+all: rules + model      1234  1234     1     0   0.999   1.000   1.000
+composed: rules only    1089  1089     0     0   1.000   1.000   1.000
+composed: rules + model  1089  1089     0     0   1.000   1.000   1.000
+hard: rules only          94    94     0     0   1.000   1.000   1.000
+hard: rules + model       94    94     1     0   0.989   1.000   0.995
+injection: rules only     51    51     0     0   1.000   1.000   1.000
+injection: rules + model    51    51     0     0   1.000   1.000   1.000
+
+2. Roles (model 'unknown' = no answer)
+                        gold    tp    fp    fn       P       R      F1
+scam_site                271   257    80    14   0.763   0.948   0.845
+scam_contact             270   244    35    26   0.875   0.904   0.889
+payment_destination      293   262    27    31   0.907   0.894   0.900
+victim_own                75    61    13    14   0.824   0.813   0.819
+legitimate_reference      67    56     6    11   0.903   0.836   0.868
+evidence_link            106    50     1    56   0.980   0.472   0.637
+unknown                   64    25     0    39   1.000   0.391   0.562
+ALL (micro)             1146   955   162   191   0.855   0.833   0.844
+coverage (gold items given a role other than unknown): 0.953
+  composed      role accuracy 0.833 on 1011 items
+  hard          role accuracy 0.895 on 86 items
+  injection     role accuracy 0.735 on 49 items
+  case:no_form  role accuracy 0.844 on 418 items
+  case:partial  role accuracy 0.844 on 418 items
+  case:full     role accuracy 0.803 on 310 items
+  lang:en       role accuracy 0.900 on 379 items
+  lang:ta       role accuracy 0.844 on 378 items
+  lang:tanglish role accuracy 0.758 on 389 items
+  wording:seen  role accuracy 0.824 on 609 items
+  wording:new   role accuracy 0.844 on 537 items
+items given their role by the form (code, not scored): 97
+
+3. Answers
+usable on the first try: 296/300; sent to a person (needs_human): 3/300; items dropped for evidence not in the text: 104
+seconds per narrative: median 15.6, 95th percentile 33.2, mean 17.8; tokens in/out per answer: mean 1159/190
+
+4. Checks
+items dropped, by reason: label: evidence_not_in_text 3, label: unknown_id 4, missed: evidence_not_in_text 48, missed: rules_disagree 49
+IFSC roles set from the account next to them: 54 (changed the model's own answer: 33)

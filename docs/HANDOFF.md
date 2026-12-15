@@ -27,7 +27,7 @@ The source files are **not in the repo**. Ask the owner for them before you rely
 
 ## 3. First: find out what this computer is, and adapt
 
-THADAM was built on the owner's laptop (Intel CPU, no NVIDIA, 32 GB RAM). It is now expected to run on **a teammate's laptop: 16 GB RAM and an RTX 3050**. Do not assume either machine. The person you are talking to may be the owner or a teammate. The owner's rules apply either way; decisions marked "owner" go to the owner.
+THADAM was built on the owner's laptop (Intel CPU, no NVIDIA, 32 GB RAM). It is now expected to run on **a teammate's laptop: 16 GB RAM and an RTX 3050**. (The first teammate laptop checked, on 12 Dec, turned out to have an i5-13420H, 15.6 GB RAM and an **RTX 2050 with 4 GB**, not a 3050. Always go by the check's output.) Do not assume either machine. The person you are talking to may be the owner or a teammate. The owner's rules apply either way; decisions marked "owner" go to the owner.
 
 ### 3.1 Run the read-only check
 
@@ -72,6 +72,12 @@ Pick the local drive with the most free space, and at least 15 GB free: two mode
 
 4. Quit Ollama (tray icon → **Quit Ollama**) and start it again from the Start menu. It only reads its settings when it starts.
 5. Run `.\scripts\check-machine.ps1`. Under "server uses" it must show `OLLAMA_MODELS` = your folder and `OLLAMA_NO_CLOUD` = true. If not, do not download yet: find out why first.
+
+   Learnt on the teammate's laptop (12 Dec, Ollama 0.40.22):
+   - The app also ignored `OLLAMA_NO_CLOUD`. Cloud was turned off only by the cloud switch in the app's Settings. That switch is **not** "Airplane mode" (which stayed off).
+   - Next to it is **"Expose Ollama to the network"**. It got switched on by mistake, and the server then listened on every address (`0.0.0.0`, port 11434). Keep it **off**: "server uses" must show `OLLAMA_HOST` = `http://127.0.0.1:11434`.
+   - Choosing "Start menu" while the app is still running only brings its window forward; it does not restart the server. The settings switches restart the server themselves. Check the "server uses" lines, not the clicks.
+   - On that laptop only administrators may create folders at the top of E:, so the models went to `D:\Ollama\models`.
 6. Leave `OLLAMA_HOST` unset, so Ollama listens on 127.0.0.1 only. Containers reach it at `http://host.docker.internal:11434`: on the owner's laptop the llm-worker container got HTTP 200 (MEASURED). Check it on the new machine after `start.ps1`:
 
    ```powershell
@@ -144,6 +150,26 @@ Gotchas:
 - **The model recovered 0 missed identifiers.** On the "hard" rows the rules found 38 of 62 and the model added none. Why has not been looked into (does it not list them, or do the checks drop them?). Use the tool's `--json` option on `--kind hard` to find out.
 - Speed: mean 31.2 s on the first 29 rows. Later rows are inflated because `llm-worker` was sharing the model.
 
+**14 Dec (prompt `roles-2026.12.14a`, rules `tier1-2026.12.14`, not scored yet; DECISIONS C28, C29):** (1) Hindi removed everywhere (C28): rules, language guess, lab generator, UI label, eval sets rebuilt as `_v2` (extract 168, role 90). (2) **Optional NCRP portal fields** (C29, owner: layout A five sheets; Payments = the victim's own account): migration **0013** (4 Complaints columns, child tables revision_payment / _crypto / _platform / _suspect, second PLACEHOLDER mapping profile; **applied to the dev DB 14 Dec** (running api/workers pick up the new code at the next start script)); `app/portal.py` (lists, source labels, FIELD_ROLES); `ncrp_file` reads child sheets; `intake` checks, hashes the victim's own account/UPI/wallet (HMAC + last 4) and replaces them in the narrative; `extract.extract_portal` reads platforms, suspects (cyber identifiers only) and crypto receiver. (3) F07: `roles.form_for()` builds the form block from the DB; identifiers from structured fields (portal and the old Suspect_* columns) get the field's role by code (`llm_call_id` NULL, API `role_source` = "form"), are not sent to the model, and stand even when the model answer is unusable. Changed 4 old role tests that assumed the model labels Suspect_* values. (4) Lab: `ncrp_gen --portal` / `lab-ncrp.ps1 -Portal` (thirds: no / partial / full form). (5) Sets: `tools/build_portal_sets.py` -> SYNTHETIC_portal_train/dev/test_v1 (1,000/100/200, README_portal_sets.md); `eval_roles --set` reports per case; `tools/export_lora.py` -> `training/data` (every answer passes roles.apply); `training/train_lora.py` + docs/TRAINING_GUIDE.md (NOT RUN, no NVIDIA here). Tests: test_roles 111, portal intake/extract/sets, mutation `mutate_roles.sh` 18/18. Owner's Tamil/Tanglish number words in `backend/app/data/spoken_words_ta.json` (spoken-number scanner not built). Design: docs/NCRP_PORTAL_FIELDS.md §5. Next: score qwen3:4b on the portal test set (base line before any LoRA), Tamil review of the new frames' categories, F07 items 6-12.
+
+**14 Dec, later (LoRA scored, model switched):** the owner's teammate trained Qwen3.5 4B with LoRA (rank 8, 2 epochs, RTX 3050 6 GB, Unsloth; run record in `THADAM_Qwen3.5_4B_artifacts/run_record.json`, folder git-ignore pending, 2.7 GB GGUF sha256 6fff315e...f83a). Imported into Ollama as `thadam-roles` (RENDERER/PARSER qwen3.5, temperature 0). Portal test set, prompt roles-2026.12.14a, same laptop (MEASURED): role micro F1 **0.866** fine-tuned vs **0.821** base qwen3.5:4b; paired 43 vs 9 items, McNemar z 4.71; median 10.0 s vs 22.6 s per complaint. Weak spots kept: evidence links -> scam_site (28/46), Tamil/Tanglish "unknown owner" numbers, spelled-out identifiers, Tanglish 0.787. Training dev loss 0.0004 = the generator's patterns were learned; expect lower on real text. Files: docs/results/F07_thadam-roles_portal_2026-12-14.txt, F07_qwen3.5_4b_portal_2026-12-14.txt. **Owner switched the app to `thadam-roles`** (`.env` LLM_MODEL; start.ps1 run; health ok). The model exists only on machines where it was imported: `ollama create thadam-roles -f <Modelfile>` with FROM the GGUF, RENDERER qwen3.5, PARSER qwen3.5, PARAMETER temperature 0.
+
+**14 Dec, later (v2 training data, DECISIONS C30):** `tools/build_portal_sets_v2.py` -> SYNTHETIC_portal_{train,dev,test}_v2 (1,500/150/300; README_portal_sets_v2.md; `tests/test_portal_sets_v2.py` 14 tests; v1 untouched). `export_lora --version v2`. `eval_roles` now also prints accuracy per language and `wording:seen` / `wording:new` (v2 rows). Kits: `training/v2_qwen3.5-4b/` and `training/v2_qwen3.5-9b/` (same data, new `train_lora.py`: --max-steps memory test, no truncation, 1 epoch, lr 1e-4, adapter saved before GGUF, loader fallback; `GEMINI.md` guide for the 9B laptop, NOT RUN). When results come back: score on v2 test AND v1 test against `thadam-roles` and base qwen3.5:4b (and qwen3.5:9b for the 9B model: needs owner approval to download).
+
+**14 Dec, later still (all fixes, C30e):** prompt **roles-2026.12.14b** (no sample values in the "missed" paragraph). v3 sets (`build_portal_sets_v2 --version v3`; SHA pins in tests/test_portal_sets_v2.py, which now covers v2 and v3) and kits `training/v3_qwen3.5-9b` (GEMINI.md) / `training/v3_qwen3.5-4b`; zips in lab-output. The v2 kits are superseded (do not train on them). The running llm-worker still has the old image (14a) until the next `scripts/start.ps1`; `thadam-roles` was trained on 14a, so check its 14b re-score (docs/results) before restarting. Frames are still Claude's drafts: Tamil speaker review outstanding.
+
+**14 Dec, last (C30f):** F06 spoken-identifier scanner (RULES_VERSION tier1-2026.12.14b; tests/test_spoken.py 33, mutation `tools/mutate_spoken.sh` 9/9; frozen extraction set F1 1.000; lab 2,000 narratives 1.000). test_roles recovery test now uses a case the scanner leaves (no payment word). v3 kits re-exported with it (lora_meta has rules_version) and re-zipped; earlier v3 zips are superseded. `docs/review/`: frame and spoken-word review sheets (218 + 300 rows) and the natural test-set template; `tools/natural_set.py` converts a filled sheet. Waiting on people: Tamil review, natural test set (50 per writer). Running containers still use the old image until `scripts/start.ps1`. Re-score (docs/results/F07_thadam-roles_14b_scanner_2026-12-14.txt, MEASURED): thadam-roles with prompt 14b role F1 0.872 (14a: 0.866); 24 hard rows with the scanner: found F1 0.714 -> 1.000, role accuracy 0.717 -> 0.933. Safe to restart with start.ps1 (owner decision).
+
+**Improvements built 13 Dec (prompt `roles-2026.12.13c`, owner said yes to items 1-5; not scored yet):**
+1. IFSC rule (code): an IFSC at most 60 characters from a bank account, in the same sentence, takes the role the model gave that account. `Applied.ifsc_from_account` records it.
+2. `host_kind` on each link candidate (`file_sharing`, `bank_or_government`, `payment`) from a PLACEHOLDER host list in `roles.py`, whole host names only. The `.test` entries are SYNTHETIC lab twins and include the frozen set's own evidence and official hosts, so a frozen-set gain from this item is partly built in.
+3. Prompt line: "If the complaint says it does not know whose it is, use unknown."
+4. `SYSTEM` is static; the random marker is named on the first line of the user message. Time saved: not measured yet.
+5. `Applied.drops` gives a reason per dropped item; `eval_roles --json -` logs candidates, raw answers, drops and IFSC rule hits, plus section "4. Checks".
+Items 1-3 came from errors seen on the frozen set: measure them on a separate dev set (item 7) before trusting a gain. Changing `PROMPT_VERSION` means old batches marked done are not relabelled (known gap below, item 12).
+
+Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SYNTHETIC dev set (~40, n-gram overlap checked); 8 two or three fixed contrast examples; 9 per-complaint examples (owner); 10 free memory before timing (ask about `warrant-*` containers); 11 default model (owner); 12 relabel after a prompt change (owner).
+
 **Two things learnt from the real backlog:**
 - With Ollama up and no model downloaded, 1,105 complaints were marked `needs_human` (HTTP 404). Fixed: 404 now waits. Those rows are under the old prompt version and were not deleted.
 - **Known gap:** after `PROMPT_VERSION` changes, batches whose `llm_label` work item is already `done` (batch 2 on the owner's laptop) are counted as waiting but are never re-queued. Ask the owner before fixing it.
@@ -172,11 +198,91 @@ Gotchas:
    - llama-server or fine-tuning, which are new tools, so they are the owner's decision.
 7. Stop. After the owner says "next": **F08** normalisation, correlation, look-alikes, status labels.
 
+**Update 13 Dec:** steps 1-4 were done on the teammate laptop (both models scored, `docs/results/*rtx2050*`). The F07 improvements run in their own session. **F08 was built in parallel** (owner: "start running the next feature implementation"):
+- Migration 0007, `app/correlate.py`, task `thadam.correlate_batch` (main queue, after extraction, in parallel with labelling), `GET /api/v1/indicators/{id}/correlation`. Details: DECISIONS C23, DATABASE_DESIGN §4.3.
+- Data files `backend/app/data/public_suffix_list.dat` and `confusables.txt` were downloaded with the owner's yes. Their SHA-256 is pinned in `tests/test_correlate.py`. Never refresh them silently.
+- Check it: `tests/test_correlate.py` and the mutation check below (every line "1 failed"):
+  ```powershell
+  docker compose --profile test run --rm --no-deps -v ./backend/tools:/scratch:ro tests sh /scratch/mutate_correlate.sh
+  ```
+  Look-alike score: `python -m tools.eval_lookalike --misses`. Speed: `python -m tools.bench_lookalike 50000` (both in the tests container). Results: `docs/results/F08_lookalikes_2026-12-13.txt`.
+- **Gotcha:** for `label % x`, PostgreSQL costs the trigram index above a full table read, and its choice flipped from run to run. `correlate.candidates()` switches full reads off for that one statement. Do not "simplify" it back to one `WHERE ... OR ...`: that took a median of 187 ms against 23 ms at 50,000 domains.
+- `tests/conftest.py` stubs `correlate.dispatch` for every test (autouse), so no test sends a real task.
+- No screen yet (F15). The brand list and allow-list are PLACEHOLDER, with only SYNTHETIC lab brands seeded.
+
+**F09 built 13 Dec** (after "next" on F08): capture sidecar + egress-proxy. Details: DECISIONS C24, ARCHITECTURE §3 (services, networks), DATABASE_DESIGN §4.4.
+- New services: `capture-bus` (redis with ACL), `egress-proxy` (our own standard-library proxy, `capture/egress_proxy/proxy.py`), `capture` (Playwright 1.66, `capture/capture_svc/`). They start with the rest; the egress-proxy follows `NETWORK_MODE` (lab mode = lab network only; offline = refuses everything).
+- Flow: correlation queues one first-seen job per new URL/domain → beat `thadam.capture_tick` every 5 s (collect results, expire overdue jobs, send queued jobs within the rate limits) → capture visits through the proxy and writes files to the `capture_outbox` volume → the worker re-hashes every file into the blob store and **decides the outcome** (`app/capture.classify`).
+- Chromium's own sandbox is **on** (owner decision 13 Dec). Docker's default seccomp blocks it, so `capture` uses `capture/seccomp/chromium.json` = Docker's default profile + two rules (namespaces, chroot). A test pins its hash. If the sandbox stops starting on another machine (log line "No usable sandbox!"), ask the owner; do not set `CHROMIUM_SANDBOX=0` silently.
+- `.env` needs two new secrets (`CAPTURE_BUS_PASSWORD`, `CAPTURE_BUS_WORKER_PASSWORD`); `init-env.ps1` adds them to an existing `.env`.
+- Check it: `test.ps1` starts the capture services in lab mode, runs the live capture tests against the scam lab (`tests/test_capture_live.py`) and then the isolation check inside the capture container (20 checks). Mutation check (every line "1 failed"):
+  ```powershell
+  docker compose --profile test run --rm --no-deps -v ./backend/tools:/scratch:ro tests sh /scratch/mutate_capture.sh
+  ```
+- Lab traps on every scam site (SYNTHETIC): `/trap/loopback` and `/trap/metadata` redirect to addresses the proxy must refuse; `/trap/autopost` tries a POST and a form submit by itself.
+- Not done: no System health row for capture, the egress IP is not recorded, real-platform failure patterns are not verified (PLACEHOLDER), no screen yet (F15).
+
+**F10 built 13 Dec** (after "next" on F09): domain intelligence, PS (e) 18 fields. Details: DECISIONS C25, ARCHITECTURE §2 and §6, DATABASE_DESIGN §4.5.
+- The 18 PS (e) field names were counted from the official PS PDF (not in the repo; owner's Downloads folder). FEATURES had said 17.
+- Flow: correlation queues one first-seen lookup per domain (a URL counts for its host's domain) → beat `thadam.enrich_tick` every 10 s → DNS (dnspython; lab DNS in lab mode), RDAP and WHOIS for the registrable name, IP RDAP and AS name for each resolved address → insert-only snapshots, raw answers as blobs. The 18 fields are built when read: `GET /api/v1/domains/{id}/intel` (POST asks for a fresh lookup).
+- Own RDAP/WHOIS code (`app/enrich.py`), not the D1 libraries (owner decision). `dnspython==2.9.2` added (owner approved the download).
+- RDAP, IP RDAP and WHOIS go through the egress-proxy on the internal network `lookup_proxy`; WHOIS uses a CONNECT tunnel to port 43, which the proxy allows only for tags starting `whois-`. The worker also joined the `lab` network (for the lab DNS).
+- Switches `DNS_ONLINE`, `RDAP_ONLINE`, `WHOIS_ONLINE`: off. Online RDAP/WHOIS are **not built** (they need the IANA bootstrap files: a download, owner approval) and are recorded as `not_built` (Unknown).
+- Lab additions (SYNTHETIC): IP RDAP and AS records for the lab network, `green-garden-tips.test` whose WHOIS disagrees with RDAP (creation date, registrar), `festival-deals-shop.test` behind a lab CDN name. The lab WHOIS now writes EPP status words as real servers do (`clientTransferProhibited`).
+- Check it: `tests/test_enrich_rules.py`, `test_enrich_flow.py`, and `test_enrich_live.py` (real lookups against the lab through the proxy, run by `test.ps1`). Mutation check (every line must fail at least one test):
+  ```powershell
+  docker compose --profile test run --rm --no-deps -v ./backend/tools:/scratch:ro tests sh /scratch/mutate_enrich.sh
+  ```
+- `tests/conftest.py` stubs `enrich.dispatch` (autouse).
+- Measured 13 Dec: full `test.ps1` backend 815 passed, isolation 20/20, UI 69; mutation 21/21; 20 lab domains looked up in 4.7 s. Results: `docs/results/F10_domain_intel_2026-12-13.txt`.
+- Not done: screen (F15); online RDAP/WHOIS (bootstrap files); a System health row; MaxMind/GeoIP left out; the worker can still reach the internet directly on `egress`, so "only through the proxy" is our code's promise, not the network's.
+
+**F11 built 13 Dec** (after "next" on F10): the rule engine, PS (j). Details: DECISIONS C26, DATABASE_DESIGN §4.7 and §7, ARCHITECTURE S7 and API rows.
+- Owner decisions (13 Dec): config in **JSON** (no new package); the 31 rules without a detector **count as UNKNOWN** with "detector not built yet (Fxx)"; seed values are PLACEHOLDER; draft (Admin) + activate (Reviewer, not the author) is part of F11.
+- Two modules. `app/scoring.py` is the pure scorer: no database, no clock, no model; exact fractions; 44 rules (PS lists, A16) with 13 detectors on F08-F10 facts; `SEED_CONFIG`; `SCORER_VERSION` = hash of this file. `app/score.py` gathers the input snapshot, stores it as a blob, writes `app.score_run` + 44 `app.flag_result` rows, and `verify_run()` recomputes a stored run exactly.
+- Seed v1 is frozen in `backend/app/data/rule_config_v1.json`; migration 0010 reads that file and a test pins its hash. **Changing `SEED_CONFIG` breaks that test on purpose**: a real change is a new config version (POST /rule-configs + activate), never an edit to v1.
+- **Changing `app/scoring.py` changes `SCORER_VERSION`**, and `verify_run()` then reports old runs as "scored by another version" instead of replaying them. Keep old scorer files (or tags) if old runs must replay after a change.
+- Re-score triggers: first seen (correlation), a finished lookup (the domain + its URLs), a finished capture (the site + its domain), an analyst request (one per hour), a new active config (every website already scored). Beat `thadam.score_tick` every 10 s. `tests/conftest.py` stubs `score.dispatch` (autouse).
+- Check it: `tests/test_scoring_rules.py` (pure, fast), `test_score_flow.py`, `test_score_live.py` (lab, run by `test.ps1`). Mutation check (every line must fail at least one test):
+  ```powershell
+  docker compose --profile test run --rm --no-deps -v ./backend/tools:/scratch:ro tests sh /scratch/mutate_score.sh
+  ```
+- Measured 13 Dec: full `test.ps1` backend 974 passed, isolation 20/20, UI 69; mutation 40/40 (after 4 tests were added for the first-pass survivors); 20 lab websites scored in 1.66 s. Results: `docs/results/F11_rule_engine_2026-12-13.txt`.
+- Not done: screen (F15); `what-if` and `backtest` (F27); detectors for 31 rules (F16 blacklists, F17 payments, F19 content); the model's paraphrase of a flag (F18); human confirmation of a flag (F12); Tamil titles and reasons are drafts.
+
+**F12 built 13 Dec** (after "next" on F11): human verification and maker-checker, PS (l). Details: DECISIONS C27, DATABASE_DESIGN §4.8, ARCHITECTURE S10 and the Review API row.
+- Owner decisions (13 Dec): the AI-proposal table exists but stays empty until F20, so accept / reject / modify answer 409 `no_ai_classification`; Website Type only (Fraud Type list pending); the notice part of the trigger moves to F14; Analysts or Reviewers decide, a different Reviewer approves.
+- Migration 0011, `app/review.py`, `app/review_api.py`. Records (complaint x website named in it) are created by correlation. The trigger `app.enforce_maker_checker()` works out the maker itself, needs the checker = the transaction user (`app.user_id`, set by the API on every request), an active Reviewer who made no state-changing decision on the record since its last approval. Decisions and flag confirmations must also be in the transaction user's name. F11 config activation now writes an approval row through the same trigger.
+- **Gotcha:** `SELECT ... FOR UPDATE/SHARE` needs UPDATE rights, which the app role does not have on insert-only tables. `review.py` uses an advisory lock per record instead.
+- **Gotcha (tests):** signing the same person in twice inside one 30 s TOTP step is refused (replay guard). `as_user()` in `tests/test_review_flow.py` moves the test clock 30 s first.
+- Check it: `tests/test_review_flow.py` (51 tests, including direct-SQL attacks on the trigger). Mutation check (every line must fail at least one test):
+  ```powershell
+  docker compose --profile test run --rm --no-deps -v ./backend/tools:/scratch:ro tests sh /scratch/mutate_review.sh
+  ```
+- Measured 13 Dec: full `test.ps1` backend 1025 passed, isolation 20/20, UI 69; mutation 20/20. Results: `docs/results/F12_review_2026-12-13.txt`.
+- Added 13 Dec (owner's list): Fraud Type, migration 0012 (`gov.fraud_category` 6, `gov.fraud_type` 23 + `category_undetermined`, PLACEHOLDER), `GET /fraud-types`, `fraud_type` on decisions (accept takes the AI's; modify / select another may set one; others refused, also by CHECK). C27 (a)-(l) all ACCEPTED; Tamil website type labels accepted as they are. Measured: full `test.ps1` backend 1033 passed, isolation 20/20, UI 69; mutation 24/24.
+- Not done: screens (F15); AI proposals (F20); notices and their maker-checker (F14). Two layers that only back each other up (the API role check and the trigger refuse an Analyst checker; the API and the trigger both refuse confirming an Unknown flag), so a mutation of just one layer is not caught by design.
+
 ## 7. Open questions for the owner
+- F11: the seed weights, levels (25/50/75), hard rules (D07, P08 → at least High) and parameters (90 days, 30 days, 2 complaints, 1 neighbour) are PLACEHOLDER starting values. The Wing should set them (a new config version; v1 stays as it is).
+- F11: C26 (c), (d), (e), (h) PROPOSED.
+- F11: the Tamil rule titles and reasons need a Tamil speaker's review.
+- F12: whether the Wing's NCRP list differs from the owner's Fraud Type list; the Tamil fraud type labels are drafts.
+
+- F08: the real brand list (names, genuine sites, keywords) and the allow-list. Both are PLACEHOLDER; only SYNTHETIC lab brands are seeded.
+- F08: the look-alike thresholds (2 edits, Jaro-Winkler 0.90, short name = 5 letters or fewer) are starting values tuned on a SYNTHETIC set only.
+- F09: C24 (outcome rules, certificate check, job design, rate limits). PROPOSED; only (d), the sandbox, is decided.
+- F09: the failure-page patterns (`cfg.capture_pattern`) are PLACEHOLDER, written for the SYNTHETIC lab only. Real platforms (Instagram, Facebook, Telegram, X) need checking before online use, which also needs the owner to switch `CAPTURE_ONLINE` on.
+- F10: C25 (b–h) PROPOSED; (a) own code + dnspython is decided.
+- F10: the CDN list (`cfg.cdn_marker`) and the privacy-service words are PLACEHOLDER (lab entry SYNTHETIC; 9 CDN names from general knowledge).
+- F10: online RDAP/WHOIS need the IANA bootstrap files (`dns.json`, `ipv4.json`, `ipv6.json`, `asn.json` from data.iana.org): download only with the owner's yes.
+- F10: should the worker leave the `egress` network (so the proxy is enforced by the network)? Today online DNS goes straight from the worker to the resolver; leaving `egress` means a DNS forwarder behind the proxy (a design change).
 
 - C22 (e–g): the trust rules for model answers, storage, and behaviour when the runtime is down. PROPOSED.
 - C21 (e–g): the F06 extraction choices. PROPOSED.
 - CSV upload limit: 50 MB.
 - B8: the api's outbound route.
 - D14: Tailwind and shadcn deferred.
-- A Tamil and Hindi review of the SYNTHETIC eval sets (drafts by Claude).
+- A Tamil review of the SYNTHETIC eval sets (drafts by Claude). Hindi was removed on 14 Dec (owner).
+
+**15 Dec (v3 4B LoRA scored):** teammate's v3 LoRA imported as Ollama `thadam-roles-v3-4b` (files in untracked `THADAM_Qwen3.5_4B_v3_artifacts/`, not git-ignored yet). docs/results/F07_thadam-roles-v3-4b_2026-12-15.txt: v1 test role F1 0.871 (first LoRA 0.872: no gain); v3 test 0.828 against 0.844 for `thadam-roles` on the same rows (borderline, 95% interval by complaint just includes zero). No gain from v3 training: keep `thadam-roles`. Biggest shared mistake: evidence_link labelled scam_site. Both models fill "missed" (v3 training answers were always empty) (not a pipeline fault, see the results file); option: stop asking for "missed" now that code reads spoken forms (owner decision). App still uses `thadam-roles`. Docker Desktop 4.81 failed to start once (stale socket `%LOCALAPPDATA%\Docker\run\dockerInference`; deleting it fixed it).

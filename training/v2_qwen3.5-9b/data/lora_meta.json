@@ -1,0 +1,21 @@
+{
+ "set_version": "v2",
+ "prompt_version": "roles-2026.12.14a",
+ "system_sha256": "f54dee6a33922119fc97e4bcd2fdb4278cd77f66911ebe2bd60438a402ccab7c",
+ "files": {
+  "lora_train.jsonl": {
+   "rows": 1500,
+   "sha256": "a6ab01cc75646ee256c94befe95a27eca8ef8c63a027faae8d78694b8200e6bd",
+   "source_sha256": "7be09542ca2af26939c7b2310453cc67dcf23eb4804fd5d24703e33bcc96af78",
+   "chars_median": 4267,
+   "chars_max": 5710
+  },
+  "lora_dev.jsonl": {
+   "rows": 150,
+   "sha256": "1d7971f3a937bf612a04d932399ea9e8e05f50e8c540287a43b5e7092614a1d9",
+   "source_sha256": "854a2165d055743768726d40f98a2824c096e0dd143f2b10466bf9374f610a9a",
+   "chars_median": 4267,
+   "chars_max": 5192
+  }
+ }
+}

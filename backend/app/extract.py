@@ -10,18 +10,25 @@ All complaint text is untrusted: patterns are linear (no nested repeats), input 
 here is ever opened or fetched. The complainant's own name, mobile and e-mail were replaced by tokens at
 upload (F05), so they cannot become indicators. Roles (suspect / bank / victim) are left 'unknown' for F07.
 
-Limits (stated in the F06 report): host names in Tamil or Devanagari script are not recognised; a URL path
-stops at Tamil or Devanagari letters (they are usually a suffix glued to the link); a site written without
+Limits (stated in the F06 report): host names in Tamil script are not recognised; a URL path
+stops at Tamil (or other Indian-script) letters (they are usually a suffix glued to the link); a site written without
 http/www on a one- or two-letter name before a common-word ending (`sl.no`) is skipped; handles are taken
-from a platform word only for Telegram and Instagram; names of pages written in words are left to F07.
+from a platform word only for Telegram and Instagram.
+
+Spoken identifiers (14 Dec 2026, owner): phone and account numbers read out in English, Tamil or Tanglish digit
+words ("nine double zero ...", "onbathu poojyam ..."), and sites, e-mails and UPI IDs read out with symbol words
+("quickprofit hyphen trade dot test", "x at labupi"), using app/data/spoken_words_ta.json (owner input, not checked by
+a second native speaker). A spoken number counts only as a whole valid phone (or 9-18 digits after an account word);
+a spoken UPI ID needs a payment word nearby; anything else stays for F07 to recover from the model's quote.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -29,14 +36,14 @@ import phonenumbers
 import psycopg
 from psycopg.rows import dict_row
 
-from app import pii
+from app import pii, portal
 from app.audit import record_event
 from app.config import Settings
 from app.db import connect
 
 log = logging.getLogger("thadam.extract")
 
-RULES_VERSION = "tier1-2026.12.12"
+RULES_VERSION = "tier1-2026.12.14b"  # 14 Dec: portal child rows; 14b: spoken identifiers (digit words, "dot", "at")
 MAX_TEXT = 40_000  # characters read per text (a cell is at most 20,000 at intake)
 SNIPPET = 60
 
@@ -261,7 +268,7 @@ def _classify_link(scheme: str | None, host: str, port: str, path: str, query: s
 
 SCHEME_LINK = re.compile(r"(?<![a-z0-9])(?:(?P<scheme>https?|upi)://|(?P<www>www\.))", re.IGNORECASE)
 LINK_BODY = re.compile(r"[^\s<>\"'`ऀ-෿]+")
-TRAILING = ".,;:!?'\")]}>।॥…"
+TRAILING = ".,;:!?'\")]}>…"
 
 
 def _trim(s: str) -> str:
@@ -308,14 +315,14 @@ ETH = re.compile(r"(?<![a-z0-9])(0x[0-9a-f]{40})(?![0-9a-z])", re.IGNORECASE)
 BECH32 = re.compile(r"(?<![a-z0-9])(bc1[ac-hj-np-z02-9]{11,71})(?![a-z0-9])", re.IGNORECASE)
 BASE58 = re.compile(r"(?<![A-Za-z0-9])([13T][1-9A-HJ-NP-Za-km-z]{25,34})(?![A-Za-z0-9])")
 IFSC_TEXT = re.compile(r"(?<![a-z0-9])([a-z]{4}0[a-z0-9]{6})(?![a-z0-9])", re.IGNORECASE)
-ACCOUNT_WORD = r"(?:account|a/c|acct|acc|khata|खाता|கணக்கு)"
+ACCOUNT_WORD = r"(?:account|a/c|acct|acc|கணக்கு)"
 ACCOUNT = re.compile(rf"(?<![a-z]){ACCOUNT_WORD}[^\d\n]{{0,25}}?(\d(?:[ -]?\d){{8,17}})(?!\d)", re.IGNORECASE)
-TELEGRAM_WORD = r"(?:telegram|டெலிகிராம்|टेलीग्राम|(?<![a-z])tg(?![a-z]))"
+TELEGRAM_WORD = r"(?:telegram|டெலிகிராம்|(?<![a-z])tg(?![a-z]))"
 TELEGRAM = re.compile(rf"{TELEGRAM_WORD}[^@\n]{{0,25}}?@([a-z][a-z0-9_]{{4,31}})(?![a-z0-9_])", re.IGNORECASE)
-INSTA_WORD = r"(?:instagram|இன்ஸ்டாகிராம்|इंस्टाग्राम|(?<![a-z])insta(?![a-z])|(?<![a-z])ig(?![a-z]))"
+INSTA_WORD = r"(?:instagram|இன்ஸ்டாகிராம்|(?<![a-z])insta(?![a-z])|(?<![a-z])ig(?![a-z]))"
 INSTA_AT = re.compile(rf"{INSTA_WORD}[^@\n]{{0,25}}?@([a-z0-9._]{{2,30}})", re.IGNORECASE)
-INSTA_ID = re.compile(rf"{INSTA_WORD}\s+(?:id|handle|ஐடி|आईडी)\s*[:\-]?\s*([a-z0-9._]{{2,30}})", re.IGNORECASE)
-WHATSAPP_WORD = re.compile(r"(?:whats\s?app|வாட்ஸ்அப்|व्हाट्सएप|व्हाट्सऐप)", re.IGNORECASE)
+INSTA_ID = re.compile(rf"{INSTA_WORD}\s+(?:id|handle|ஐடி)\s*[:\-]?\s*([a-z0-9._]{{2,30}})", re.IGNORECASE)
+WHATSAPP_WORD = re.compile(r"(?:whats\s?app|வாட்ஸ்அப்)", re.IGNORECASE)
 BARE = re.compile(rf"(?<![\w@./:-])((?:{LABEL}\.)+(?:[a-z]{{2,24}}|xn--[a-z0-9-]{{1,59}}))(?![a-z0-9-])(?!@)"
                   r"(/[^\s<>\"'`ऀ-෿]*)?", re.IGNORECASE)
 
@@ -354,6 +361,175 @@ def _bech32_ok(s: str) -> bool:
 
 
 # ------------------------------------------------------------------ the extractor
+
+# ------------------------------------------------------------------ spoken identifiers (words for digits and symbols)
+
+@lru_cache(maxsize=1)
+def _spoken() -> dict:
+    raw = json.loads((Path(__file__).parent / "data" / "spoken_words_ta.json").read_text(encoding="utf-8"))
+
+    def flat(section: dict) -> dict[tuple[str, ...], str]:
+        return {tuple(w.lower().split()): k for k, ws in section.items() for w in ws}
+    sym = {k: v for k, v in flat(raw["symbols"]).items() if v in "+@._-" and k not in (("by",), ("semicolon",))}
+    return {"digit": {w[0]: d for w, d in flat(raw["digits"]).items()},
+            "repeat": {w: int(n) for w, n in flat(raw["repeat"]).items()},
+            "teen": {w[0]: n for w, n in flat(raw["teens"]).items()},
+            "ten": {w[0]: n for w, n in flat(raw["tens"]).items()},
+            "ten_unit": {w[0]: n for w, n in flat(raw["tens_before_unit"]).items()},
+            "sym": sym, "tld_after_dot": {"kaam": "com", "காம்": "com", "இன்": "in"},
+            "joined_tld": {w: k for k, ws in raw["tld_words"].items() for w in ws if " " not in w and w.startswith("dot")},
+            "ambiguous": {w.lower() for w in raw["ambiguous"]}}
+
+
+SPOKEN_TOKEN = re.compile(r"\S+")
+TOKEN_LEAD = "\"'([{“‘"
+TOKEN_TRAIL = ".,;!?\"')]}”’…"
+ID_PIECE = re.compile(r"^[a-z0-9][a-z0-9._@-]*$")
+UPI_CONTEXT = re.compile(r"upi|யுபிஐ|g\s?pay|phone\s?pe|paytm|bhim|(?<![a-z])pa(?:y|id|ying|yment)(?![a-z])|transfer|"
+                         r"(?<![a-z])sen[dt](?![a-z])|பணம்|செலுத்த|panam|anupp", re.IGNORECASE)
+UPI_WORD = re.compile(r"upi|யுபிஐ|g\s?pay|phone\s?pe|paytm|bhim", re.IGNORECASE)
+MAIL_CONTEXT = re.compile(r"mail|மின்னஞ்சல்|மெயில்", re.IGNORECASE)
+ACCOUNT_NEAR = re.compile(r"(?:account|a/c|acct|(?<![a-z])acc(?![a-z])|கணக்கு)", re.IGNORECASE)
+
+
+def _spoken_tokens(c: str) -> list[tuple[str, int, int]]:
+    out = []
+    for m in SPOKEN_TOKEN.finditer(c):
+        s, e = m.start(), m.end()
+        while s < e and c[s] in TOKEN_LEAD:
+            s += 1
+        while e > s and c[e - 1] in TOKEN_TRAIL:
+            e -= 1
+        if s < e:
+            out.append((c[s:e].lower(), s, e))
+    return out
+
+
+def _phrase(words: list[str], j: int, table: dict):
+    for n in (3, 2, 1):
+        key = tuple(words[j:j + n])
+        if len(key) == n and key in table:
+            return table[key], j + n
+    return None
+
+
+def _digit_run(words: list[str], i: int) -> tuple[str, int, int]:
+    """Digits spoken from words[i]: (digits, end index, how many words are clearly number words)."""
+    sp, out, j, strong = _spoken(), "", i, 0
+    while j < len(words):
+        rep = _phrase(words, j, sp["repeat"])
+        if rep and rep[1] < len(words) and words[rep[1]] in sp["digit"]:
+            out += sp["digit"][words[rep[1]]] * rep[0]
+            j, strong = rep[1] + 1, strong + 1
+            continue
+        w = words[j]
+        unit = sp["digit"].get(words[j + 1]) if j + 1 < len(words) else None
+        if w in sp["ten"] or w in sp["ten_unit"]:
+            tens = (sp["ten"].get(w) or sp["ten_unit"][w])[0]
+            if unit and unit != "0":
+                out, j = out + tens + unit, j + 2
+            elif w in sp["ten"]:
+                out, j = out + tens + "0", j + 1
+            else:
+                break
+            strong += 1
+            continue
+        if w in sp["teen"]:
+            out, j, strong = out + sp["teen"][w], j + 1, strong + 1
+            continue
+        if w in sp["digit"]:
+            out, j = out + sp["digit"][w], j + 1
+            strong += w not in sp["ambiguous"]
+            continue
+        break
+    return out, j, strong
+
+
+def _spoken_number(digits: str, plus: bool, before: str) -> tuple[str, str] | None:
+    n = len(digits)
+    if ACCOUNT_NEAR.search(before) and 9 <= n <= 18 and not plus:
+        return "bank_account", digits
+    raw = None
+    if plus:
+        raw = "+" + digits
+    elif n == 10 and digits[0] in "6789":
+        raw = "+91" + digits
+    elif n == 12 and digits.startswith("91") and digits[2] in "6789":
+        raw = "+" + digits
+    elif n == 11 and digits.startswith("0"):
+        raw = digits
+    phone = _phone_e164(raw) if raw else None
+    return ("phone", phone) if phone else None
+
+
+def _spoken_part(words: list[str], j: int, after_dot: bool):
+    sp = _spoken()
+    if j >= len(words):
+        return None
+    if after_dot and words[j] in sp["tld_after_dot"]:
+        return sp["tld_after_dot"][words[j]], j + 1
+    digits, k, _ = _digit_run(words, j)
+    if k > j and digits:
+        return digits, k
+    w = words[j]
+    if (w,) in sp["sym"] or w in sp["joined_tld"] or not ID_PIECE.match(w):
+        return None
+    return w, j + 1
+
+
+def _spoken_chains(words: list[str], i: int) -> list[tuple[str, int]]:
+    """Identifier pieces joined by symbol words, from words[i]: every (joined text, end index) that has at least
+    one symbol word, longest last."""
+    sp = _spoken()
+    first = _spoken_part(words, i, False)
+    if first is None:
+        return []
+    s, j = first
+    out = []
+    while j < len(words):
+        if words[j] in sp["joined_tld"]:
+            s, j = s + sp["joined_tld"][words[j]], j + 1
+            out.append((s, j))
+            continue
+        sym = _phrase(words, j, sp["sym"])
+        if sym is None or sym[0] == "+":
+            break
+        part = _spoken_part(words, sym[1], sym[0] == ".")
+        if part is None:
+            break
+        s, j = s + sym[0] + part[0], part[1]
+        out.append((s, j))
+    return out
+
+
+def _spoken_identifier(s: str, context: str) -> tuple[str, str, str] | None:
+    """(kind, value, rule) when the joined text is a whole e-mail, UPI ID or host; None otherwise."""
+    if s.count("@") == 1:
+        local, dom = s.split("@")
+        if "." in dom:
+            hn = norm_host(dom)
+            # "checked it at axisbank.com" is a sentence: a plain local part needs a mail word or a mail provider
+            plain_ok = re.search(r"[._-]|\d{3}", local) or hn.split(".")[0] in EMAIL_ONLY_HANDLES if hn else False
+            if hn and EMAIL.fullmatch(s) and hn.rsplit(".", 1)[-1] in tlds() and (plain_ok or MAIL_CONTEXT.search(context)):
+                return "email", f"{local}@{hn}", "spoken_email"
+            return None
+        # A local part with a symbol or digits needs a payment word nearby; a plain word ("was at IP") needs the
+        # UPI word itself.
+        looks_id = re.search(r"[._-]|\d", local)
+        if VPA.match(s) and dom not in EMAIL_ONLY_HANDLES and (UPI_WORD.search(context)
+                                                              or (looks_id and UPI_CONTEXT.search(context))):
+            return "upi_vpa", s, "spoken_upi"
+        return None
+    if "@" in s or "." not in s:
+        return None
+    labels = s.split(".")
+    if labels[-1] not in tlds() or IPV4.match(s):
+        return None
+    if len(labels) == 2 and (len(labels[0]) == 1 or labels[-1] in FILE_TLDS
+                             or (labels[-1] in WORDLIKE_TLDS and len(labels[0]) <= 3)):
+        return None
+    return "host", s, "spoken_host"
+
 
 class _Claims:
     """Character ranges of the clean text already taken by an earlier, more specific rule."""
@@ -414,6 +590,29 @@ def extract_text(text: str) -> list[Found]:
         rule = "link" if scheme else "www_link"
         # A www. link is a web address even without http:// (labelling rules): read it as http.
         keep(m.start(), ce, _classify_link(scheme or "http", host, port, path, query, display, span, rule))
+
+    # Sites, e-mails and UPI IDs read out with symbol words, before the plain rules can take only a piece of them.
+    toks = _spoken_tokens(c)
+    words = [w for w, _, _ in toks]
+    i = 0
+    while i < len(toks):
+        hit = None
+        for s, j in reversed(_spoken_chains(words, i)):
+            cs, ce = toks[i][1], toks[j - 1][2]
+            line_start = c.rfind("\n", 0, cs) + 1
+            ident = _spoken_identifier(s, c[max(line_start, cs - 80):cs] + " " + c[ce:ce + 30].split("\n")[0])
+            if ident and claims.free(cs, ce):
+                hit = (ident, cs, ce, j)
+                break
+        if hit is None:
+            i += 1
+            continue
+        (kind, value, rule), cs, ce, j = hit
+        display, span = disp(cs, ce)
+        items = (_classify_link(None, value, "", "", "", display, span, rule) if kind == "host"
+                 else [Found(kind, value, display, *span, rule)])
+        keep(cs, ce, items)
+        i = j
 
     for m in EMAIL.finditer(c):
         if claims.free(m.start(1), m.end(1)):
@@ -492,6 +691,26 @@ def extract_text(text: str) -> list[Found]:
         if WHATSAPP_WORD.search(before.split("\n")[-1]) and not re.search(r"\d{4}", before.split("\n")[-1]):
             items.append(Found("whatsapp", e164, display, *span, "whatsapp_word"))
         keep(pm.start, pm.end, items)
+
+    # Phone and account numbers read out in digit words (a whole valid number only).
+    i = 0
+    while i < len(toks):
+        plus = _phrase(words, i, _spoken()["sym"])
+        start = plus[1] if plus and plus[0] == "+" else i
+        digits, j, strong = _digit_run(words, start)
+        if j == start:
+            i += 1
+            continue
+        cs, ce = toks[i][1], toks[j - 1][2]
+        line = c[c.rfind("\n", 0, cs) + 1:cs]
+        got = _spoken_number(digits, start > i, line[-40:]) if strong >= 1 and claims.free(cs, ce) else None
+        if got:
+            display, span = disp(cs, ce)
+            items = [Found(got[0], got[1], display, *span, "spoken_digits")]
+            if got[0] == "phone" and WHATSAPP_WORD.search(line[-40:]) and not re.search(r"\d{4}", line[-40:]):
+                items.append(Found("whatsapp", got[1], display, *span, "spoken_digits"))
+            keep(cs, ce, items)
+        i = j
 
     found.sort(key=lambda x: x[0])
     return [f for _, f in found]
@@ -585,6 +804,75 @@ def _lease(conn: psycopg.Connection, settings: Settings, batch_id: int, worker_i
         (worker_id[:100], settings.lease_seconds, batch_id)).fetchone()
 
 
+# ------------------------------------------------------------------ portal child rows (optional, owner 14 Dec 2026)
+
+DOC_FIELD = {"Mobile Number": "suspect_mobile", "WhatsApp Call": "suspect_mobile", "Landline Call": "suspect_mobile",
+             "International Call": "suspect_mobile", "Email": "suspect_email", "URL": "suspect_website_url",
+             "Social Media Profile URL": "suspect_social_handle", "Bank Account Number": "suspect_bank_account"}
+BARE_HANDLE = re.compile(r"@?([A-Za-z0-9_.]{2,64})")
+COUNTRY_DIGITS = re.compile(r"\+\s?(\d{1,4})")
+
+
+def _from_portal(src: str, display: str, found: list[Found]) -> list[tuple[str, Found]]:
+    return [(src, replace(f, display=display[:2048], start=None, end=None, rule=f"portal.{src}"[:40],
+                          extractor="structured_field")) for f in found]
+
+
+def extract_portal(platforms=(), suspects=(), crypto=()) -> list[tuple[str, Found]]:
+    """Indicators from portal child rows, each with its source field (portal.SOURCE_LABEL). PAN, voter, driving
+    licence and other identity documents are not cyber indicators and are not read."""
+    out: list[tuple[str, Found]] = []
+    for p in platforms:
+        ident = (p.get("identifier") or "").strip()[:2048]
+        kind = p.get("platform") or ""
+        if not ident or ident.casefold() in EMPTY_VALUES or kind not in portal.PLATFORMS:
+            continue
+        handle = BARE_HANDLE.fullmatch(ident)
+        if kind == "Website Url":
+            got = extract_field("suspect_website_url", ident)
+        elif kind == "Email":
+            got = extract_field("suspect_email", ident)
+        elif kind == "WhatsApp":
+            got = [f for f in extract_text("WhatsApp " + ident) if f.type in ("whatsapp", "phone")] \
+                or extract_field("suspect_mobile", ident)
+        elif kind == "Telegram" and handle:
+            got = [f for f in extract_text(f"telegram @{handle.group(1)}") if f.type == "telegram_handle"] \
+                or extract_field("suspect_social_handle", ident)
+        elif kind == "Instagram" and handle:
+            got = [f for f in extract_text(f"instagram id {handle.group(1)}") if f.type == "instagram_handle"] \
+                or extract_field("suspect_social_handle", ident)
+        else:
+            got = extract_field("suspect_social_handle", ident)
+        out += _from_portal(portal.platform_source(kind), ident, got)
+    for s in suspects:
+        ident = (s.get("id_number") or "").strip()[:2048]
+        field = DOC_FIELD.get(s.get("document_type") or "")
+        if not ident or field is None:
+            continue
+        cc = COUNTRY_DIGITS.search(s.get("country_code") or "")
+        if field == "suspect_mobile" and cc and not ident.startswith("+"):
+            ident = f"+{cc.group(1)} {ident}"
+        out += _from_portal(portal.suspect_source(s["document_type"]), ident, extract_field(field, ident))
+    for c in crypto:
+        wallet = (c.get("receiver_wallet") or "").strip()
+        if wallet:
+            out += _from_portal("crypto_receiver", wallet, extract_field("suspect_wallet_id", wallet))
+    return out
+
+
+def _portal_rows(conn: psycopg.Connection, rev_ids: list[int]) -> dict[int, dict[str, list[dict]]]:
+    out: dict[int, dict[str, list[dict]]] = {}
+    cur = conn.cursor(row_factory=dict_row)
+    for key, sql in (("platforms", "SELECT complaint_revision_id AS rev, platform, identifier FROM app.revision_platform"),
+                     ("suspects", "SELECT complaint_revision_id AS rev, document_type, country_code, id_number "
+                                  "FROM app.revision_suspect"),
+                     ("crypto", "SELECT complaint_revision_id AS rev, receiver_wallet FROM app.revision_crypto")):
+        for r in cur.execute(sql + " WHERE complaint_revision_id = ANY(%s) ORDER BY complaint_revision_id, n",
+                             (rev_ids,)).fetchall():
+            out.setdefault(r["rev"], {}).setdefault(key, []).append(r)
+    return out
+
+
 CHUNK_SQL = (
     "SELECT DISTINCT ON (cr.id) cr.id, cr.narrative_enc, " + ", ".join(f"cr.{f}" for f in STRUCTURED_FIELDS) + " "
     "FROM app.batch_row br JOIN app.complaint_revision cr ON cr.id = br.complaint_revision_id "
@@ -600,11 +888,13 @@ UPSERT_SQL = (
 
 def _chunk(conn: psycopg.Connection, settings: Settings, rows: list[dict], is_synthetic: bool) -> None:
     per_rev: list[tuple[int, str | None, list[tuple[str, Found]]]] = []
+    children = _portal_rows(conn, [r["id"] for r in rows])
     for r in rows:
         text = pii.decrypt_narrative(settings, r["narrative_enc"]) if r["narrative_enc"] else None
         items = [("narrative", f) for f in extract_text(text or "")]
         for name in STRUCTURED_FIELDS:
             items += [(name, f) for f in extract_field(name, r[name])]
+        items += extract_portal(**children.get(r["id"], {}))
         items = [(src, f) for src, f in items if len(f.value) <= 2048 and 0 < len(f.display) <= 2048]
         per_rev.append((r["id"], text, items))
     first: dict[tuple[str, str], str] = {}
@@ -672,13 +962,17 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
             # F07: the complaints go on to role labelling, on the model's own queue.
             conn.execute("INSERT INTO app.work_item (stage, subject_type, subject_id) VALUES ('llm_label', 'batch', %s) "
                          "ON CONFLICT (stage, subject_type, subject_id) DO NOTHING", (batch_id,))
+            # F08: and to correlation (domain parts, Previously Reported, allow-list, look-alikes) on the main queue.
+            conn.execute("INSERT INTO app.work_item (stage, subject_type, subject_id) VALUES ('correlate', 'batch', %s) "
+                         "ON CONFLICT (stage, subject_type, subject_id) DO NOTHING", (batch_id,))
             record_event(conn, action="extract.batch", entity_type="batch", entity_id=batch_id, payload={
                 "rules_version": RULES_VERSION, "revisions": len(revs), "sightings": sightings,
                 "revisions_sha256": hashlib.sha256(",".join(map(str, revs)).encode()).hexdigest()})
             conn.commit()
-            from app import roles
+            from app import correlate, roles
 
             roles.dispatch(settings, batch_id)
+            correlate.dispatch(settings, batch_id)
             return "done"
         except BaseException as exc:
             conn.rollback()

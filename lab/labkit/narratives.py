@@ -1,7 +1,7 @@
 """Narrative templates for the SYNTHETIC NCRP generator.
 
-Four languages, as NCRP narratives arrive: English, Tamil (script), Hindi (script) and Tanglish (Tamil in
-Latin letters). Tamil and Hindi wording is a DRAFT, to be checked by a native speaker. Placeholders:
+Three languages, as NCRP narratives arrive in Tamil Nadu: English, Tamil (script) and Tanglish (Tamil in
+Latin letters). Tamil wording is a DRAFT, to be checked by a native speaker. Placeholders:
 {url} {upi} {amount} {suspect_mobile}; {self} is the optional sentence that repeats the complainant's own
 mobile number (to test redaction), built from SELF with {mobile}.
 """
@@ -25,12 +25,6 @@ TEMPLATES = {
         "{url} தளத்தில் கடனுக்கு விண்ணப்பித்தேன். செயலாக்கக் கட்டணமாக ரூ.{amount} {upi} க்கு அனுப்பினேன். கடன் "
         "வரவில்லை, இப்போது மிரட்டுகிறார்கள்.{self}",
     ),
-    "hi": (
-        "मैंने {url} पर ज़्यादा मुनाफ़े का विज्ञापन देखा। UPI {upi} पर ₹{amount} भेजे, उसके बाद {suspect_mobile} नंबर "
-        "ने जवाब देना बंद कर दिया।{self}",
-        "{suspect_mobile} से कॉल आया कि मेरा KYC खत्म हो गया है। उन्होंने {url} लिंक भेजा और मेरे ₹{amount} कट गए।{self}",
-        "पार्ट-टाइम जॉब के नाम पर {url} पर टास्क दिए गए। मैंने {upi} पर ₹{amount} जमा किए और पैसे वापस नहीं मिले।{self}",
-    ),
     "tanglish": (
         "{url} la high return nu ad paathen. Naan {upi} ku Rs {amount} anuppunen, apram {suspect_mobile} number "
         "la reply varala.{self}",
@@ -44,6 +38,5 @@ TEMPLATES = {
 SELF = {
     "en": " Please contact me on my number {mobile}.",
     "ta": " என் கைபேசி எண் {mobile}.",
-    "hi": " मेरा मोबाइल नंबर {mobile} है।",
     "tanglish": " Enaku contact panna en number {mobile}.",
 }

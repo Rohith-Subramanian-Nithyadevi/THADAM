@@ -1,0 +1,49 @@
+F09 website capture - results, 13 Dec 2026 (dev laptop, Docker Desktop on WSL2, kernel 6.6.87.2-microsoft-standard-WSL2)
+All visits are to the SYNTHETIC scam lab only (lab mode). No live site was visited.
+
+Images (MEASURED)
+  thadam-capture       mcr.microsoft.com/playwright/python:v1.66.0-noble + playwright 1.66.0, greenlet 3.5.6, redis 8.2.0
+                       3.62 GB; Chromium 160.0.8195.19 (headless shell); user capture 10002:app 10001
+  thadam-egress-proxy  python:3.12.16-slim-bookworm, no extra packages; user egress 10003
+
+Chromium sandbox (MEASURED)
+  Docker default seccomp:          "No usable sandbox!" -> browser does not start
+  + clone/unshare namespaces rule: "Check failed: sys_chroot(...)" -> browser does not start
+  + chroot rule (owner chose this route, 13 Dec): "capture ready: chromium 160.0.8195.19, sandbox on"
+  Profile: capture/seccomp/chromium.json  sha256 360320158fabd319e8bf2b1b3e8ce0efa69ae290d0487a3d3004ce7df0d52ec1
+  From Docker's default (moby/profiles, sha256 3320527d...675406, 18,182 bytes) + 2 rules.
+
+Isolation check, inside the capture container (python3 -m capture_svc.isolation_check) - 20 passed, 0 failed
+  direct connection 1.1.1.1:443, 8.8.8.8:53, 10.231.203.80:80, 10.231.203.53:53   all fail (OSError)
+  DNS of example.com, www.google.com, quickprofit-trade.test, db, redis           all fail (no answer)
+  http://quickprofit-trade.test/ through the proxy                               HTTP/1.1 200 OK
+  http://127.0.0.1/, http://169.254.169.254/latest/meta-data/, http://2130706433/ refused by the proxy (403)
+  capture-bus ACL: ping only; cannot read without taking, take results, list keys, write other keys, read config
+  no secret in the environment other than the capture-bus password
+
+Live capture tests against the lab (tests/test_capture_live.py, 16 tests, all passed)
+  Fixture (PS (d) failure type)     Outcome recorded
+  Page unavailable                  page_unavailable        confirmed
+  Login required                    login_required          confirmed
+  Private profile                   private_profile         confirmed
+  Account suspended                 account_suspended       confirmed
+  Access denied                     access_denied           confirmed
+  CAPTCHA/bot protection            captcha_bot_protection  confirmed
+  Geo-blocked                       geo_blocked             suspected  (database CHECK forbids "confirmed")
+  Timeout                           timeout                 confirmed
+  Domain expired                    domain_expired          suspected  (until RDAP confirms, F10)
+  DNS resolution failure            dns_resolution_failure  confirmed
+  Scam site quickprofit-trade.test  success, HTTP 200; screenshot hash recomputed from the stored file = stored hash;
+                                    4 files (screenshot, DOM, visible text, HAR); first hop IP 10.231.203.80;
+                                    certificate valid against the lab CA; at least 1 form found
+  /trap/loopback, /trap/metadata    blocked_by_safety_guard; the refusal is in app.blocked_request ("egress-proxy")
+  /trap/autopost                    page captured; its POST to /collect stopped by the read-only policy and logged
+
+Mutation check (backend/tools/mutate_capture.sh): 25 rules broken one at a time
+  First run: 24 caught, 1 survived (F5 "no per-site gap": no test checked the gap with room to spare).
+  Added test_a_site_waits_for_the_gap_even_with_room_to_spare; F5 re-run: caught.  Now 25/25.
+
+Full suite (scripts/test.ps1, MEASURED): backend 715 passed in 500.64 s; UI step passed; isolation 20/20.
+
+Not measured
+  Visit time per page and throughput. Real platforms and real failure pages (online mode off; patterns PLACEHOLDER).

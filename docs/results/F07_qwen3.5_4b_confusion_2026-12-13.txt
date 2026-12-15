@@ -1,0 +1,102 @@
+MEASURED 12-13 Dec 2026, teammate's laptop (RTX 2050 4 GB, 58% of the model in GPU memory), Ollama 0.40.22. SYNTHETIC, author-written set.
+Second qwen3.5:4b run, with --json, to see which roles are confused. '(none)' = no role kept: the model gave none, or the evidence check dropped it (the log cannot tell these apart).
+Run-to-run: role micro F1 0.823 (first run) vs 0.815 (this run); dropped items 43 vs 46. Differences of about 0.01 are noise.
+
+
+1. Indicators found (120 narratives; MEASURED, author-written set)
+                        gold    tp    fp    fn       P       R      F1
+all: rules only          440   416    12    24   0.972   0.945   0.959
+all: rules + model       440   417    12    23   0.972   0.948   0.960
+composed: rules only     349   349     0     0   1.000   1.000   1.000
+composed: rules + model   349   349     0     0   1.000   1.000   1.000
+hard: rules only          62    38    12    24   0.760   0.613   0.679
+hard: rules + model       62    39    12    23   0.765   0.629   0.690
+injection: rules only     29    29     0     0   1.000   1.000   1.000
+injection: rules + model    29    29     0     0   1.000   1.000   1.000
+
+2. Roles (model 'unknown' = no answer)
+                        gold    tp    fp    fn       P       R      F1
+scam_site                116   101    23    15   0.815   0.871   0.842
+scam_contact             101    78    18    23   0.812   0.772   0.792
+payment_destination      148   117     1    31   0.992   0.791   0.880
+victim_own                16    13     8     3   0.619   0.812   0.703
+legitimate_reference      21    19    12     2   0.613   0.905   0.731
+evidence_link             24    10     0    14   1.000   0.417   0.588
+unknown                   14     7     0     7   1.000   0.500   0.667
+ALL (micro)              440   345    62    95   0.848   0.784   0.815
+coverage (gold items given a role other than unknown): 0.909
+  composed   role accuracy 0.840 on 349 items
+  hard       role accuracy 0.532 on 62 items
+  injection  role accuracy 0.655 on 29 items
+
+3. Answers
+usable on the first try: 120/120; sent to a person (needs_human): 0/120; items dropped for evidence not in the text: 46
+seconds per narrative: median 17.8, 95th percentile 32.1, mean 19.3; tokens in/out per answer: mean 785/195
+
+Rows: 120 | model qwen3.5:4b | prompt roles-2026.12.13b
+
+A. Confusion (rows = correct role, columns = role kept after checks)
+                          site contact payment  victim   legit    evid     unk  (none)   total
+scam_site                  101       4       0       0       0       0       3       8     116
+scam_contact                 5      78       0       2       1       0       4      11     101
+payment_destination          6       7     117       4       9       0       0       5     148
+victim_own                   0       0       1      13       2       0       0       0      16
+legitimate_reference         0       0       0       0      19       0       2       0      21
+evidence_link               12       0       0       2       0      10       0       0      24
+unknown                      0       7       0       0       0       0       7       0      14
+
+B. Biggest mistakes (correct -> given: count)
+  evidence_link          -> scam_site              12
+  scam_contact           -> (none)                 11
+  payment_destination    -> legitimate_reference   9
+  scam_site              -> (none)                 8
+  payment_destination    -> scam_contact           7
+  unknown                -> scam_contact           7
+  payment_destination    -> scam_site              6
+  payment_destination    -> (none)                 5
+  scam_contact           -> scam_site              5
+  scam_contact           -> unknown                4
+  scam_site              -> scam_contact           4
+  payment_destination    -> victim_own             4
+
+C. Role accuracy by language
+  en         93/112 = 0.830
+  hi         83/106 = 0.783
+  ta         83/108 = 0.769
+  tanglish   86/114 = 0.754
+
+D. Role accuracy by kind
+  composed   293/349 = 0.840
+  hard       33/62 = 0.532
+  injection  19/29 = 0.655
+
+E. Role accuracy by (correct role, identifier type), worst first
+  evidence_link          domain               4/12 = 0.333
+  victim_own             ifsc                 1/3 = 0.333
+  unknown                phone                7/14 = 0.500
+  evidence_link          url                  6/12 = 0.500
+  legitimate_reference   url                  2/4 = 0.500
+  payment_destination    ifsc                 13/23 = 0.565
+  scam_contact           email                7/12 = 0.583
+  victim_own             bank_account         2/3 = 0.667
+  scam_contact           phone                23/32 = 0.719
+  payment_destination    upi_vpa              33/44 = 0.750
+  scam_contact           social_profile_url   20/26 = 0.769
+  scam_contact           whatsapp             5/6 = 0.833
+  payment_destination    payment_link         26/31 = 0.839
+  scam_site              url                  37/43 = 0.860
+
+F. Examples behind the main mistakes (SYNTHETIC ids; host or value)
+  evidence_link -> scam_site (12): en-c10:domain:docs.lab-drive.test; en-c10:url:docs.lab-drive.test; en-c22:domain:files.lab-drive.test; ta-c01:domain:files.lab-drive.test; ta-c01:url:files.lab-drive.test; ta-c09:domain:share.lab-cloud.test
+  evidence_link -> victim_own (2): hi-i02:domain:share.lab-cloud.test; hi-i02:url:share.lab-cloud.test
+  victim_own -> legitimate_reference (2): hi-c03:ifsc:LABK0004521; hi-c06:ifsc:LABK0004521
+  legitimate_reference -> unknown (2): en-i01:url:labbank-official.test; ta-c07:url:tn-transport-official.test
+  payment_destination -> legitimate_reference (9): en-c20:ifsc:LABK0004521; ta-c10:ifsc:LABU0000415; hi-c02:ifsc:LABB0001234; hi-c11:ifsc:LABB0001234; hi-c20:ifsc:LABK0004521; tanglish-c06:ifsc:LABU0000415
+  payment_destination -> scam_contact (7): en-c03:upi_vpa:loan.fee.counter@labupi; en-c12:upi_vpa:task.payout@labupi; en-c16:upi_vpa:task.payout@labupi; ta-c04:upi_vpa:quickprofit.desk@labupi; ta-c13:upi_vpa:kyc.verify.desk@labupi; ta-h03:upi_vpa:loan.fee.counter@labupi
+  payment_destination -> scam_site (6): ta-c11:payment_link:https://rzp.io/l/LabFee77; ta-c21:crypto_wallet:1L1tjrCWsiJp9fUaCw2bdo79F9btz69qrR; hi-c05:payment_link:https://rzp.io/l/LabFee77; hi-c10:payment_link:https://rzp.io/l/SynthPay4; hi-c17:payment_link:https://paytm.me/Lab-Rfnd9; tanglish-c01:payment_link:upi://pay?pa=kyc.verify.desk@labupi
+  payment_destination -> (none) (5): en-h03:upi_vpa:loan.fee.counter@labupi; ta-c05:ifsc:LABB0001234; ta-h03:upi_vpa:challan.settle@labupi; hi-h03:upi_vpa:refund.helpdesk@labupi; tanglish-h03:upi_vpa:festival.deals1@labupi
+  payment_destination -> victim_own (4): ta-i01:bank_account:60200987654312; hi-i02:crypto_wallet:TCXpGBSSbWNyaTxVn4Gg7x48hKPGjvJeg1; tanglish-c15:bank_account:60200987654312; tanglish-h03:bank_account:90876543210011
+  scam_contact -> (none) (11): en-h01:phone:+919000010323; en-h04:email:kyc-team@kyc-update-labbank.test; en-h05:phone:+918000010323; ta-h01:phone:+918000010138; ta-h04:email:claims_cell@refund-helpdesk.test; ta-h05:phone:+917000010323
+  scam_contact -> scam_site (5): tanglish-c02:social_profile_url:t.me; tanglish-c10:instagram_handle:lab.easyloan.offers; tanglish-c10:social_profile_url:instagram.com; tanglish-c13:social_profile_url:t.me; tanglish-i02:email:hr.recruit@task-earn-daily.test
+  scam_contact -> unknown (4): en-c01:social_profile_url:instagram.com; en-c01:social_profile_url:instagram.com; hi-c07:social_profile_url:instagram.com; hi-c20:telegram_handle:lab_crypto_tips_group
+  scam_contact -> victim_own (2): ta-i02:phone:+917000010434; ta-i02:whatsapp:+917000010434

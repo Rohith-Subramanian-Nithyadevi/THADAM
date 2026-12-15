@@ -214,6 +214,9 @@
       "no_rows": "The file has a header row but no rows.",
       "header_duplicate": "Two columns have the same name. Rename one and send the file again.",
       "header_blank": "A column has no name. Name it and send the file again.",
+      "child_needs_ack": "A sheet (Payments, Crypto, Incident_Platforms or Suspects) has no Acknowledgement_No column. Add it and send the file again.",
+      "child_header_blank": "A column in a Payments, Crypto, Incident_Platforms or Suspects sheet has no name. Name it and send the file again.",
+      "child_header_duplicate": "Two columns in a Payments, Crypto, Incident_Platforms or Suspects sheet have the same name. Rename one and send the file again.",
       "csv_malformed": "The CSV structure is broken (for example a quote that is never closed). Save it again from the original program.",
       "unpacked_too_large": "This Excel file unpacks to more than THADAM allows. Save it as CSV UTF-8 and send that instead.",
       "not_synthetic": "Real complaint data is not accepted yet. Only SYNTHETIC test files can be used until the real-data checks are done."
@@ -297,7 +300,6 @@
     "lang": {
       "en": "English",
       "ta": "Tamil",
-      "hi": "Hindi",
       "tanglish": "Tamil in English letters",
       "mixed": "Mixed languages",
       "unknown": "Unknown"

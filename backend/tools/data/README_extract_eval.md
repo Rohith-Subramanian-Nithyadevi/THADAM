@@ -1,13 +1,15 @@
 # SYNTHETIC labelled set for F06 indicator extraction
 
-`SYNTHETIC_extract_eval_v1.jsonl`: 224 made-up complaint narratives (56 each in English, Tamil, Hindi and
-Tanglish; 40 hand-written hard cases, 184 composed from sentence frames; 20 with no indicator). Built by
+**v2, 14 Dec 2026 (owner decision): Hindi removed.** THADAM now supports English, Tamil and Tanglish only. The v1 file (with Hindi) is deleted. The builder made v2 again without the Hindi frames; English and Tamil rows are byte-identical to v1, Tanglish rows were drawn again (the languages share one random sequence). Scores on v1 (docs/results, 12-13 Dec) are not directly comparable. The owner allowed this one break of the frozen rule; it must not happen again.
+
+`SYNTHETIC_extract_eval_v2.jsonl`: 168 made-up complaint narratives (56 each in English, Tamil and
+Tanglish; 30 hand-written hard cases, 138 composed from sentence frames; 15 with no indicator). Built by
 `python -m tools.build_extract_eval --write` and **frozen on 12 Dec 2026 before any extraction rule was
-written**. SHA-256 `16bb46633e56908d214c6a6a8aa95bbe2a6b2dad8b0b1127fe2df5c87679c2bd` (a test checks it).
-Changing a label means a new file (`_v2`) and a new entry in DECISIONS, never an edit of this one.
+written** (v1). v2 SHA-256 `41f8340f008618c40624026cdabbaaf57e445f4370e7dff79bf81da4bf0db0d4` (a test checks it).
+Changing a label means a new file (`_v3`) and a new entry in DECISIONS, never an edit of this one.
 
 **Limits.** The narratives and labels were written by Claude, who also writes the rules, so scores on this
-set are an author-written measurement, not an independent one (owner decision, 12 Dec). Tamil and Hindi
+set are an author-written measurement, not an independent one (owner decision, 12 Dec). Tamil
 wording is a draft. Real complaints are longer, messier and contain things this set does not.
 
 Each line: `{"id", "lang", "kind": "hand"|"composed", "text", "gold": [[type, value], ...]}`. Scoring

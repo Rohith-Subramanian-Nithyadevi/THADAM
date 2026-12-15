@@ -14,8 +14,9 @@ import datetime as dt
 import io
 import zipfile
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from app import portal
 from app.config import Settings
 
 
@@ -29,6 +30,9 @@ class FileProblem(Exception):
 class Table:
     header: list[str]
     rows: Iterator[list[str]]
+    # Portal layout A (owner, 14 Dec 2026): child sheets by their canonical name (Payments, Crypto,
+    # Incident_Platforms, Suspects). Empty for a CSV or a workbook with one sheet.
+    children: dict[str, "Table"] = field(default_factory=dict)
 
 
 def _text(value) -> str:
@@ -71,13 +75,27 @@ def _xlsx(data: bytes, settings: Settings) -> Table:
 
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=False)
-        ws = wb.worksheets[0]
-        it = ws.iter_rows(values_only=True)
-        first = next(it, None)
+        by_name = {ws.title.strip().casefold(): ws for ws in wb.worksheets}
+        main = by_name.get(portal.MAIN_SHEET.casefold(), wb.worksheets[0])
+        table = _sheet(main)
+        for name in portal.CHILD_SHEETS:
+            ws = by_name.get(name.casefold())
+            if ws is not None and ws is not main:
+                try:
+                    table.children[name] = _sheet(ws)
+                except FileProblem as problem:
+                    if problem.code != "empty":  # an empty child sheet is the same as no sheet
+                        raise FileProblem(f"child_{problem.code}") from None
     except FileProblem:
         raise
     except Exception:  # not a workbook openpyxl can read
         raise FileProblem("file_type") from None
+    return table
+
+
+def _sheet(ws) -> Table:
+    it = ws.iter_rows(values_only=True)
+    first = next(it, None)
     if first is None:
         raise FileProblem("empty")
     header = _check_header(list(first))

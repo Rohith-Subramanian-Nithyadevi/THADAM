@@ -193,3 +193,37 @@ def test_whois_matches_rdap():
 
 def test_whois_unknown_domain():
     assert "No match" in whois(DNS_FAIL.name)
+
+
+# ------------------------------------------------------------------ F10 additions (SYNTHETIC)
+
+def test_cdn_site_answers_with_a_cname_then_the_address():
+    host, edge = next(iter(catalog.CDN_HOSTS.items()))
+    rr = dns(host).rr
+    assert [QTYPE[r.rtype] for r in rr] == ["CNAME", "A"]
+    assert str(rr[0].rdata).rstrip(".") == edge and str(rr[1].rdata) == catalog.WEB_IP
+
+
+def test_whois_disagrees_with_rdap_on_purpose_for_one_site():
+    host = next(iter(catalog.WHOIS_DIFFERS))
+    text = whois(host)
+    reg, other = catalog.registration(host), catalog.whois_registration(host)
+    assert other["registrar"] in text and reg["registrar"] not in text
+    assert other["created"].isoformat() in text and reg["created"].isoformat() not in text
+
+
+@pytest.mark.parametrize("addr", [catalog.WEB_IP, catalog.INFRA_IP])
+def test_ip_rdap_for_lab_addresses(addr):
+    with urllib.request.urlopen(f"http://{catalog.INFRA_IP}/ip/{addr}", timeout=5) as r:
+        doc = json.load(r)
+    net = catalog.ip_network(addr)
+    assert doc["objectClassName"] == "ip network" and doc["startAddress"] == net["start"]
+    assert doc["arin_originas0_originautnums"] == [net["asn"]] and net["org"] in json.dumps(doc)
+    with urllib.request.urlopen(f"http://{catalog.INFRA_IP}/autnum/{net['asn']}", timeout=5) as r:
+        assert json.load(r)["name"] == catalog.AUTNUMS[net["asn"]]
+
+
+def test_ip_rdap_outside_the_lab_is_404():
+    with pytest.raises(urllib.error.HTTPError) as err:
+        urllib.request.urlopen(f"http://{catalog.INFRA_IP}/ip/8.8.8.8", timeout=5)
+    assert err.value.code == 404

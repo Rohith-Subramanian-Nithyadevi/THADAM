@@ -196,11 +196,16 @@ def test_app_role_cannot_change_or_remove_rows(store, app_conn):
 def test_even_the_owner_cannot_change_or_remove_rows(store, app_conn, owner_conn):
     store.put(app_conn, b"row SYNTHETIC", component="test")
     app_conn.commit()
+    # TRUNCATE ... CASCADE: since F09 the capture tables point at artifact_blob, so a plain TRUNCATE is already
+    # stopped by the foreign keys (checked below); CASCADE gets past those and must still hit the trigger.
     for sql in ("UPDATE app.artifact_blob SET mime = 'text/html'", "DELETE FROM app.artifact_blob",
-                "TRUNCATE app.artifact_blob"):
+                "TRUNCATE app.artifact_blob CASCADE"):
         with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
             owner_conn.execute(sql)
         owner_conn.rollback()
+    with pytest.raises((psycopg.errors.FeatureNotSupported, psycopg.errors.RaiseException)):
+        owner_conn.execute("TRUNCATE app.artifact_blob")
+    owner_conn.rollback()
 
 
 def test_row_must_match_its_hash(app_conn):

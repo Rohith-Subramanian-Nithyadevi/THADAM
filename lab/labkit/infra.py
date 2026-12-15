@@ -14,7 +14,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from dnslib import AAAA, MX, NS, QTYPE, RCODE, RR, SOA, A
+from dnslib import AAAA, CNAME, MX, NS, QTYPE, RCODE, RR, SOA, A
 from dnslib.server import BaseResolver, DNSLogger, DNSServer
 
 from . import ca, catalog
@@ -33,6 +33,8 @@ def _zone() -> dict[str, str]:
         names[host.name] = names[f"www.{host.name}"] = catalog.WEB_IP
     for name in catalog.INFRA_NAMES:
         names[name] = catalog.INFRA_IP
+    for edge in catalog.CDN_HOSTS.values():  # F10: the lab "CDN" edge names
+        names[edge] = catalog.WEB_IP
     return names
 
 
@@ -52,7 +54,12 @@ class LabResolver(BaseResolver):
             reply.header.rcode = RCODE.NXDOMAIN
             reply.add_auth(RR("test", QTYPE.SOA, rdata=SOA_RECORD, ttl=TTL))
             return reply
-        if qtype in ("A", "ANY"):
+        edge = catalog.CDN_HOSTS.get(name)
+        if edge and qtype in ("A", "ANY", "CNAME"):  # F10: this site sits behind the lab "CDN"
+            reply.add_answer(RR(qname, QTYPE.CNAME, rdata=CNAME(edge), ttl=TTL))
+            if qtype != "CNAME":
+                reply.add_answer(RR(edge, QTYPE.A, rdata=A(self.zone[edge]), ttl=TTL))
+        elif qtype in ("A", "ANY"):
             reply.add_answer(RR(qname, QTYPE.A, rdata=A(self.zone[name]), ttl=TTL))
         if qtype in ("NS", "ANY"):
             for ns in catalog.NAMESERVERS:
@@ -102,8 +109,47 @@ def rdap_domain(name: str) -> dict | None:
     }
 
 
+def rdap_ip(addr: str) -> dict | None:
+    """F10: an RFC 9083 ip network object for a lab address (with ARIN's origin-AS extension)."""
+    net = catalog.ip_network(addr)
+    if net is None:
+        return None
+    return {
+        "rdapConformance": ["rdap_level_0", "arin_originas0"],
+        "objectClassName": "ip network",
+        "handle": net["handle"], "name": net["name"], "ipVersion": "v4",
+        "startAddress": net["start"], "endAddress": net["end"], "country": net["country"], "type": "ASSIGNED",
+        "arin_originas0_originautnums": [net["asn"]],
+        "entities": [
+            {"objectClassName": "entity", "roles": ["registrant"],
+             "vcardArray": ["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", net["org"]],
+                                      ["kind", {}, "text", "org"]]],
+             "entities": [{"objectClassName": "entity", "roles": ["abuse"],
+                           "vcardArray": ["vcard", [["version", {}, "text", "4.0"],
+                                                    ["fn", {}, "text", "Abuse desk (SYNTHETIC)"],
+                                                    ["email", {}, "text", net["abuse_email"]]]]}]},
+        ],
+        "remarks": [{"title": "SYNTHETIC", "description": ["SYNTHETIC record served by the THADAM scam lab."]}],
+    }
+
+
+def rdap_autnum(number: str) -> dict | None:
+    if not number.isdigit() or int(number) not in catalog.AUTNUMS:
+        return None
+    n = int(number)
+    return {"rdapConformance": ["rdap_level_0"], "objectClassName": "autnum", "handle": f"AS{n}",
+            "startAutnum": n, "endAutnum": n, "name": catalog.AUTNUMS[n], "country": "IN",
+            "remarks": [{"title": "SYNTHETIC", "description": ["SYNTHETIC record served by the THADAM scam lab."]}]}
+
+
+def _epp(status: str) -> str:
+    """'client transfer prohibited' -> 'clientTransferProhibited', as WHOIS servers write EPP status codes."""
+    first, *rest = status.split()
+    return first + "".join(w.capitalize() for w in rest)
+
+
 def whois_text(name: str) -> str:
-    reg = catalog.registration(name.strip().lower())
+    reg = catalog.whois_registration(name.strip().lower())
     if reg is None:
         return f'No match for "{name.strip().upper()}".\r\n>>> SYNTHETIC lab WHOIS <<<\r\n'
     lines = [
@@ -114,7 +160,7 @@ def whois_text(name: str) -> str:
         f"Registrar Abuse Contact Phone: {reg['abuse_phone']}",
         f"Creation Date: {reg['created'].isoformat()}T00:00:00Z",
         f"Registry Expiry Date: {reg['expires'].isoformat()}T00:00:00Z",
-        *[f"Domain Status: {s.replace(' ', '')}" for s in reg["status"]],
+        *[f"Domain Status: {_epp(s)}" for s in reg["status"]],
         *[f"Name Server: {ns.upper()}" for ns in reg["nameservers"]],
         f"Registrant Organization: {reg['registrant_org']}",
         ">>> SYNTHETIC record served by the THADAM scam lab. Not a real registry. <<<",
@@ -144,6 +190,9 @@ class RdapHandler(BaseHTTPRequestHandler):
         if path.startswith("/domain/"):
             doc = rdap_domain(path.removeprefix("/domain/").lower())
             if doc:
+                return self._send(200, json.dumps(doc, indent=1).encode(), "application/rdap+json")
+        for prefix, lookup in (("/ip/", rdap_ip), ("/autnum/", rdap_autnum)):  # F10
+            if path.startswith(prefix) and (doc := lookup(path.removeprefix(prefix))):
                 return self._send(200, json.dumps(doc, indent=1).encode(), "application/rdap+json")
         self._send(404, json.dumps({"errorCode": 404, "title": "Not found (SYNTHETIC lab RDAP)"}).encode(),
                    "application/rdap+json")

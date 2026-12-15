@@ -27,6 +27,11 @@ celery_app.conf.update(
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
         "reap-leases": {"task": "thadam.reap", "schedule": 60.0},
+        # F09: collect capture results, re-send overdue visits, send queued ones (rate-limited).
+        "capture-tick": {"task": "thadam.capture_tick", "schedule": 5.0, "args": [settings.postgres_db]},
+        # F10: domain lookups (DNS, RDAP/WHOIS, IP RDAP), gated by NETWORK_MODE and the *_ONLINE switches.
+        "enrich-tick": {"task": "thadam.enrich_tick", "schedule": 10.0, "args": [settings.postgres_db]},
+        "score-tick": {"task": "thadam.score_tick", "schedule": 10.0, "args": [settings.postgres_db]},
     },
 )
 
@@ -74,6 +79,30 @@ def extract_batch(batch_id: int, db_name: str) -> str:
     return extract.process_batch(settings, int(batch_id), f"worker@{__import__('socket').gethostname()}")
 
 
+@celery_app.task(name="thadam.correlate_batch")
+def correlate_batch(batch_id: int, db_name: str) -> str:
+    """F08: domain parts, Previously Reported, allow-list and look-alikes for a batch. Safe to run twice."""
+    from app import correlate
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return correlate.process_batch(settings, int(batch_id), f"worker@{__import__('socket').gethostname()}")
+
+
+@celery_app.task(name="thadam.capture_tick")
+def capture_tick(db_name: str) -> dict | str:
+    """F09: collect results from the capture service, re-send overdue visits, send queued ones. One tick at a time."""
+    from app import capture
+    from app.blobstore import BlobStore
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    if settings.capture_bus_worker_password is None:
+        return "no_capture_bus"
+    return capture.tick(settings, capture.RedisBus(settings),
+                        BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes))
+
+
 @celery_app.task(name="thadam.label_batch")
 def label_batch(batch_id: int, db_name: str) -> str:
     """F07: ask the local model for roles, a slice of complaints at a time. Safe to run twice."""
@@ -90,3 +119,26 @@ def reap() -> list[int]:
     from app import intake
 
     return intake.reap(settings)
+
+
+@celery_app.task(name="thadam.enrich_tick")
+def enrich_tick(db_name: str) -> dict | str:
+    """F10: look up queued domains (DNS, RDAP/WHOIS, IP RDAP) through the egress-proxy. One tick at a time."""
+    from app import enrich
+    from app.blobstore import BlobStore
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return enrich.tick(settings, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes),
+                       lambda job_id: enrich.Lookups(settings, job_id))
+
+
+@celery_app.task(name="thadam.score_tick")
+def score_tick(db_name: str) -> dict | str:
+    """F11: score queued websites with the active rule config (no model involved). One tick at a time."""
+    from app import score
+    from app.blobstore import BlobStore
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return score.tick(settings, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes))

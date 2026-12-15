@@ -1,0 +1,78 @@
+{
+  "_meta": {
+    "what": "Spoken number and symbol words in Tamil script and Tanglish, for the F06 spoken-number scanner (not built yet).",
+    "source": "Owner input, 14 Dec 2026 (chat). Not checked by a second native speaker.",
+    "languages": "English, Tamil script, Tanglish only (DECISIONS C28: no Hindi).",
+    "tamil_numerals": "Not supported: the owner says complainants do not write Tamil numerals (U+0BE6-U+0BEF).",
+    "ambiguous": "Words in 'ambiguous' are also ordinary words; the scanner may use them only inside a run of number or symbol words, never alone.",
+    "compound_note": "For 21-99 the tens stem changes before a unit digit, e.g. iruvathi / irubaththi, muppathi, naappathi, ambathi, aruvathi, ezhuvathi, embathi, thonnoothi; 'thonnootru ettu' = 98."
+  },
+  "digits": {
+    "0": ["zero", "oh", "o", "nil", "பூஜ்ஜியம்", "பூஜ்யம்", "சைபர்", "சுழியம்", "poojyam", "poojiyam", "pujyam", "sipher", "cyber", "suzhiyam"],
+    "1": ["one", "ஒன்று", "ஒண்ணு", "onnu", "onu", "onru", "ondru"],
+    "2": ["two", "இரண்டு", "ரெண்டு", "rendu", "irandu", "erandu"],
+    "3": ["three", "மூன்று", "மூணு", "moonu", "moondru", "moonru", "munu", "mundru"],
+    "4": ["four", "நான்கு", "நாலு", "naalu", "nalu", "naanku", "nanku", "naangu", "nangu"],
+    "5": ["five", "ஐந்து", "அஞ்சு", "anju", "anji", "aindhu", "ainthu", "aindu"],
+    "6": ["six", "ஆறு", "aaru", "aru"],
+    "7": ["seven", "ஏழு", "ezhu", "elu", "yezhu", "yelu"],
+    "8": ["eight", "எட்டு", "ettu", "yettu"],
+    "9": ["nine", "ஒன்பது", "onbathu", "onbadhu", "ombathu", "ombodhu", "onpathu"]
+  },
+  "repeat": {
+    "2": ["double", "டபுள்", "இரண்டு முறை", "ரெண்டு தடவை", "dabul", "rendu thadava", "rendu thadavai", "rendu murai"],
+    "3": ["triple", "டிரிபிள்", "மூன்று முறை", "மூணு தடவை", "tripl", "tripple", "moonu thadava", "moonu thadavai", "moonu murai"]
+  },
+  "teens": {
+    "10": ["ten", "பத்து", "paththu", "pathu", "pattu"],
+    "11": ["eleven", "பதினொன்று", "பதினொண்ணு", "pathinonnu", "padhinonnu", "pathinondru", "padhinondru", "pathinonru"],
+    "12": ["twelve", "பன்னிரண்டு", "பன்னெண்டு", "pannendu", "panirendu", "pannirendu", "pannirandu", "panirandu"],
+    "13": ["thirteen", "பதின்மூன்று", "பதிமூணு", "pathimoonu", "padhimoonu", "pathinmoonu", "pathinmoondru", "padhinmoondru"],
+    "14": ["fourteen", "பதினான்கு", "பதினாலு", "pathinaalu", "padhinaalu", "pathinalu", "pathinaanku", "padhinaangu"],
+    "15": ["fifteen", "பதினைந்து", "பதினஞ்சு", "pathinanju", "padhinanju", "pathinanj", "pathinaindhu", "padhinainthu"],
+    "16": ["sixteen", "பதினாறு", "pathinaaru", "padhinaaru", "pathinaru", "padhinaru"],
+    "17": ["seventeen", "பதினேழு", "pathinezhu", "padhinezhu", "pathinelu", "padhinelu"],
+    "18": ["eighteen", "பதினெட்டு", "pathinettu", "padhinettu", "pathinetu"],
+    "19": ["nineteen", "பத்தொன்பது", "paththonbathu", "pathonbathu", "pathombathu", "paththombathu", "pathonbadhu"]
+  },
+  "tens": {
+    "20": ["twenty", "இருபது", "irubathu", "iruvathu", "irupathu", "irubadhu"],
+    "30": ["thirty", "முப்பது", "muppathu", "muppadhu", "mupathu"],
+    "40": ["forty", "நாற்பது", "naappathu", "naapathu", "napathu", "naarpathu", "narpadhu"],
+    "50": ["fifty", "ஐம்பது", "அம்பது", "ambathu", "aimbathu", "aimpathu", "ambadhu"],
+    "60": ["sixty", "அறுபது", "arubathu", "aruvathu", "arupathu", "arubadhu"],
+    "70": ["seventy", "எழுபது", "ezhubathu", "elubathu", "eluvathu", "ezhupathu"],
+    "80": ["eighty", "எண்பது", "enbathu", "embathu", "enpathu", "enbadhu"],
+    "90": ["ninety", "தொண்ணூறு", "thonnooru", "thonnuru", "thonooru", "thonuru"]
+  },
+  "tens_before_unit": {
+    "20": ["iruvathi", "irubaththi"],
+    "30": ["muppathi"],
+    "40": ["naappathi"],
+    "50": ["ambathi"],
+    "60": ["aruvathi"],
+    "70": ["ezhuvathi"],
+    "80": ["embathi"],
+    "90": ["thonnoothi", "thonnootru", "thonnuthi", "thonnuttu", "தொண்ணூற்று", "தொண்ணூத்தி"]
+  },
+  "amount_words": {
+    "100": ["hundred", "நூறு", "நூற்றி", "nooru", "nuru", "nootri", "noothi", "nuthi"],
+    "1000": ["thousand", "ஆயிரம்", "ஆயிரத்தி", "aayiram", "ayiram", "aayirathi", "ayirathi"],
+    "100000": ["lakh", "லட்சம்", "இலட்சம்", "லட்சத்தி", "latcham", "laksham", "lac", "latchathi", "lakshathi"],
+    "10000000": ["crore", "கோடி", "kodi", "koadi", "cr"]
+  },
+  "symbols": {
+    "+": ["plus", "பிளஸ்", "கூட்டல்", "plas"],
+    "@": ["at", "அட்", "எட்", "att"],
+    ".": ["dot", "டாட்", "புள்ளி", "dott", "pulli"],
+    "_": ["underscore", "under score", "underscor", "under_score", "அண்டர்ஸ்கோர்", "அண்டர் ஸ்கோர்", "கீழ்க்கோடு"],
+    "-": ["hyphen", "dash", "hyfen", "minus", "ஹைபன்", "ஹைஃபன்", "டேஷ்", "சிறுகோடு"],
+    "/": ["slash", "slas", "by", "ஸ்லாஷ்", "சாய்வுக்கோடு"],
+    ":": ["colon", "colan", "semicolon", "கோலன்", "முக்காற்புள்ளி"]
+  },
+  "tld_words": {
+    ".com": ["dot com", "dotcom", "com", "kaam", "டாட் காம்", "காம்"],
+    ".in": ["dot in", "dotin", "in", "டாட் இன்", "இன்"]
+  },
+  "ambiguous": ["o", "oh", "nil", "cyber", "one", "aru", "elu", "anji", "pattu", "cr", "lac", "kodi", "at", "att", "by", "minus", "in", "com", "kaam", "semicolon", "pulli", "எட்"]
+}

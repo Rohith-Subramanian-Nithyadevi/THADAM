@@ -1,0 +1,45 @@
+F12 human verification and maker-checker (PS (l)) - results, 13 Dec 2026 (dev laptop, Docker Desktop on WSL2)
+All data SYNTHETIC (test fixtures). AI proposals are SYNTHETIC rows inserted by tests: the classifier (F20) is not built.
+
+PS (l) actions: accept, reject, modify, select another category, requires further examination, benign/false positive,
+  add remarks, record supporting evidence (8 record actions) + confirm individual red flags = 9.
+Website types: the 21 PS (k) classes verbatim (Tamil labels are drafts). Fraud Type: owner's list (6 categories, 23 sub-categories + category_undetermined), PLACEHOLDER, migration 0012.
+
+Tests (MEASURED)
+  scripts/test.ps1 (full):  backend 1025 passed (was 974 after F11), 1035 s; capture isolation check 20/20; UI 69 passed; exit 0
+  tests/test_review_flow.py  51 passed  (records, 21 types, every action, refusals, roles, evidence files, approval
+                                         through the API, the trigger attacked in SQL, insert-only, rule-config
+                                         activation via the trigger, flag confirmation shown on the score)
+
+Mutation check (tools/mutate_review.sh) - 20 of 20 caught
+  T1 caller chooses the maker -> 1 failed, 25 passed in 93.96s (0:01:33)
+  T2 checker need not be the transaction user -> 1 failed, 36 passed in 153.04s (0:02:33)
+  T3 inactive checker allowed -> 1 failed, 35 passed in 127.04s (0:02:07)
+  T4 analyst checker allowed -> 1 failed, 34 passed in 146.98s (0:02:26)
+  T5 only the latest decider excluded -> 1 failed, 30 passed in 115.22s (0:01:55)
+  T6 an open question can be approved -> 1 failed, 27 passed in 98.68s (0:01:38)
+  T7 approved twice -> 1 failed, 25 passed in 80.92s (0:01:20)
+  T8 decision in another person's name -> 1 failed, 38 passed in 130.26s (0:02:10)
+  T9 approvals changeable -> 1 failed, 40 passed in 167.72s (0:02:47)
+  T10 config author approves own config -> 1 failed, 45 passed in 188.48s (0:03:08)
+  V1 accept without an AI classification -> 1 failed, 3 passed in 15.86s
+  V2 modify to the AI's own choice -> 1 failed, 8 passed in 31.98s
+  V3 unknown outcome confirmable -> 1 failed, 46 passed in 175.59s (0:02:55)
+  V4 records not created -> 1 failed in 6.62s
+  V5 activation skips maker-checker -> 1 failed, 44 passed in 192.86s (0:03:12)
+  V6 flag state not shown -> 1 failed, 46 passed in 209.17s (0:03:29)
+  V7 return without a reason -> 1 failed, 31 passed in 126.60s (0:02:06)
+  A1 auditor decides -> 1 failed, 18 passed in 72.80s (0:01:12)
+  A2 any file as evidence -> 1 failed, 24 passed in 89.02s (0:01:29)
+  A3 admin reads records -> 1 failed, 22 passed in 88.52s (0:01:28)
+
+Two rules are kept in two layers on purpose (API and trigger): an Analyst as checker, and confirming an Unknown
+flag. Breaking only one layer is not caught by a test, because the other layer still refuses.
+
+Fraud Type addition (owner's list, 13 Dec, MEASURED)
+  scripts/test.ps1 (full):  backend 1033 passed (8 new), 1117 s; capture isolation check 20/20; UI 69 passed; exit 0
+  Mutation check, 4 new lines in tools/mutate_review.sh - 4 of 4 caught (24 in total)
+    F1 benign decision with a fraud type (CHECK) -> 1 failed, 58 passed
+    F2 accept ignores the AI fraud type -> 1 failed, 53 passed
+    F3 fraud type not checked against the list -> 1 failed, 54 passed
+    F4 placeholder note dropped -> 1 failed, 51 passed
