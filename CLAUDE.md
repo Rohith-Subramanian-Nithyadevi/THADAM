@@ -28,7 +28,7 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 ## Dates
 - Abstract deadline: 25 Dec 2026 (owner). Event: 29 Jan 2027, Chennai (third-party listing; confirm).
 
-## Current status (13 Dec 2026, F07 PARTIAL, F08-F12 backend done)
+## Current status (15 Dec 2026, F07 PARTIAL, F08-F13 backend done)
 - Phase 1 approved 12 Dec. Phase 2 started. First commit 7359c90 on master.
 - F00 DONE: compose (db, redis, api, worker, beat; `tests` profile), `scripts/start.ps1` / `stop.ps1` / `test.ps1` / `init-env.ps1`, `GET /api/v1/health` with reason codes, UI shell + System health screen (React, EN/Tamil, bundled Noto fonts) served at http://127.0.0.1:8080. UI 17 tests, backend 52 tests pass. Clean-clone run passed 12 Dec.
 - F01 DONE (not committed): migration 0001 (extensions, schemas app/cfg/gov/audit, app.app_user, audit.event hash chain with triggers, audit.verify_chain), roles thadam_owner/thadam_app/thadam_readonly, one-shot `migrate` service, tests on throwaway databases (`backend/tools/scratch_db.py`), benchmark `python -m tools.bench_audit`. Backend 87 tests pass. Audit throughput 1,286-1,431 events/s (MEASURED).
@@ -51,9 +51,11 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - F12 DONE backend 13 Dec (not committed): migration 0011 (gov.website_type 21 PS classes, app.record one per complaint x website, app.classification_proposal (empty until F20), app.review_decision (author = transaction user, Analyst or Reviewer; CHECK ties action to state), app.approval + trigger app.enforce_maker_checker (maker derived, checker = app.user_id, active Reviewer, no decision since last approval; rule configs too), app.flag_confirmation; all insert-only), `app/review.py`, `app/review_api.py` (records, decisions, approval, flags, evidence files). Owner: accept/reject/modify wait for F20; Fraud Type from the owner's list (migration 0012, PLACEHOLDER, `GET /fraud-types`); notice rule moved to F14; Analyst or Reviewer decides. Mutation `tools/mutate_review.sh` 24/24. Backend 1033 tests, UI 69. DECISIONS C27 (all accepted). No screen yet (F15).
 - 14 Dec (not committed): Hindi removed (C28, eval sets now `_v2`); optional NCRP portal fields (C29): migration 0013 (applied to the dev DB 14 Dec), five-sheet layout A, victim's own payment details hashed, roles of structured-field identifiers fixed by code, optional form block in the F07 prompt (roles-2026.12.14a), lab `-Portal` file, portal train/dev/test sets 1,000/100/200, LoRA kit `training/` + docs/TRAINING_GUIDE.md (NOT RUN).
 - 14 Dec later: teammate's LoRA of Qwen3.5 4B imported as Ollama `thadam-roles`; portal test role F1 0.866 vs 0.821 base (MEASURED, docs/results/F07_*portal_2026-12-14.txt); app switched to it (`.env` LLM_MODEL=thadam-roles, owner). v2 training data + two kits (`training/v2_qwen3.5-4b`, `training/v2_qwen3.5-9b` with GEMINI.md), DECISIONS C30, NOT RUN. Then (owner: all fixes) prompt roles-2026.12.14b and v3 sets/kits `training/v3_qwen3.5-*` replace v2. Then F06 spoken-identifier scanner (tier1-2026.12.14b, C30f), v3 kits re-exported; `docs/review/` = sheets for a Tamil speaker and the hand-written natural test set (people, not Claude).
+- **15 Dec (owner): finish F13-F22 without stopping between features; commit and push after each.** F07-F12 committed and pushed (8275be5).
+- F13 DONE backend 15 Dec: migration 0014, sealed evidence bundle ZIP with the 12 PS (n) items, `app/bundlecheck.py` stdlib verifier, own WACZ writer. Full `test.ps1` backend 1204 passed + 2 test faults fixed and re-run (144 passed in the affected files), UI 69, isolation 20/20; mutation 23/23. DECISIONS C31.
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 
 ## Next step
 See `docs/HANDOFF.md` §6 for the exact order (full tests and mutation check after the late fixes, score qwen3:4b, ask before downloading qwen3.5:4b).
-Then decide on qwen3.5:4b and finish the F07 report. F08-F12 are built (backend); after "next": F13 evidence bundle (see FEATURES.md).
+Then decide on qwen3.5:4b and finish the F07 report. F08-F13 are built (backend); F14-F22 follow without a stop (owner, 15 Dec).

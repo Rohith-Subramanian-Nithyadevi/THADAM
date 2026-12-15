@@ -761,7 +761,7 @@ A trigger refuses INSERT unless every linked record's latest review state is con
 
 **app.notice_item**: `PRIMARY KEY (notice_id, record_id)`, `url text`, `final_url text`, `captured_at timestamptz`, `ip inet`, `asn integer`, `screenshot_sha256 bytea`, `bundle_id FK evidence_bundle`.
 
-**app.evidence_bundle**: `id`, `record_id FK`, `manifest_sha256 bytea FK artifact_blob`, `wacz_sha256 bytea FK artifact_blob`, `s63_draft_sha256 bytea FK artifact_blob NULL`, `created_by`, `created_at`, `audit_seq bigint` (the audit entry that sealed it).
+**app.evidence_bundle** (built F13, migration 0014): `id`, `record_id FK`, `capture_id FK NULL` (the visit used), `manifest_sha256 bytea FK artifact_blob`, `wacz_sha256 bytea FK artifact_blob NULL`, `created_by`, `created_at`, `audit_seq bigint` (the audit entry that sealed it; a trigger checks that the entry carries the same manifest hash). Insert-only. The s.63 draft is not built (P3).
 
 **app.bundle_file**: `PRIMARY KEY (bundle_id, path_in_bundle)`, `sha256 bytea FK artifact_blob`, `role text` (screenshot, dom, har, warc, rdap, payment_qr…).
 

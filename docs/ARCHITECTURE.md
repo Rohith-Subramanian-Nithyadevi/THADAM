@@ -142,7 +142,7 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 | Review | `GET /website-types`, `GET /fraud-types` (all; fraud types PLACEHOLDER), `GET /records/{id}`, `GET /websites/{id}/records` (A, R, U), `POST /records/{id}/decisions`, `POST /flags/{id}/confirmation`, `POST /evidence-files` (A, R), `POST /records/{id}/approval` (R, not a decider since the last approval) (F12) | see left | Decisions: the 8 PS (l) record actions with website type, remarks (≤ 2000) and evidence file hashes; 409 `no_ai_classification` for accept / reject / modify until F20; 404 unknown record. Approval: `approved` or `returned` (remark needed); 403 for a decider (database trigger too), 409 `nothing_to_approve`. Flags: confirmed / rejected on a TRUE or FALSE outcome, 422 for Unknown; never changes the score; shown as `human` on each flag of `GET /websites/{id}/score`. Evidence: PNG, JPEG or PDF, 20 MiB, 415 / 413. Admin has no access |
 | Campaigns | `GET /campaigns`, `GET /campaigns/{id}`, `GET /campaigns/{id}/graph`, `POST /campaigns/{id}/split`, `POST /campaigns/merge` | A, R | Campaign list and graph |
 | Notices | `POST /notices`, `GET /notices/{id}`, `POST /notices/{id}/approval`, `GET /notices/{id}/docx`, `GET /notices/{id}/pdf` | R | Draft notices |
-| Evidence | `POST /bundles`, `GET /bundles/{id}`, `POST /bundles/{id}/verify`, `GET /bundles/{id}/s63-draft` | A, R, U | Evidence bundles |
+| Evidence | `POST /records/{id}/evidence-bundles`, `POST /evidence-files` (A, R), `GET /records/{id}/evidence-bundles`, `GET /evidence-bundles/{id}`, `GET /evidence-bundles/{id}/download`, `POST /evidence-bundles/{id}/verify`, `POST /evidence-bundles/verify-file` (a ZIP from anywhere; checked and thrown away) | A, R, U | Built F13. Sealed ZIP with the 12 PS (n) items; making, downloading and checking are audited |
 | Monitoring | `GET /monitor/targets`, `PATCH /monitor/targets/{id}`, `GET /alerts`, `POST /alerts/{id}/acknowledge` | A, R | Watch list and alerts |
 | Export | `GET /exports/records.csv`, `GET /exports/records.xlsx`, `GET /exports/alerts.xlsx` | A, R, U | 24-field record and alerts |
 | Config | `GET/POST /config/website-types`, `/config/fraud-types`, `/config/gateways`, `/config/allow-list`, `/config/notice-templates`, `/config/legal-mapping`, `/config/action-rules` | D (draft), R (activate) | Data-driven configuration |
@@ -193,7 +193,7 @@ Licences checked on PyPI / npm / GitHub on 11 Dec 2026. Feed terms come from the
 | Tesseract + pytesseract 0.3.13 | OCR of payment details in images (eng, tam, hin) | Program + wrapper | Apache-2.0 | No | Yes | Docker (worker) |
 | imagehash 4.3.x + Pillow | Screenshot perceptual hash | Library | BSD-2 / MIT-CMU | No | Yes | Docker |
 | py-tlsh 5.0.0 | HTML fuzzy hash | Library | Apache-2.0 or BSD | No | Yes | Docker |
-| warcio 1.8.2 + wacz 0.6.0 | WARC/WACZ evidence archives | Libraries | Apache-2.0 | No | Yes | Docker |
+| (own code, `app/wacz.py`) | WARC 1.1 / WACZ evidence archive, standard library only (F13, C31; warcio + wacz not used) | - | - | No | Yes | Docker |
 | docxtpl 0.20.x + python-docx | DOCX notice | Libraries | LGPL-2.1 (unmodified use) / MIT | No | Yes | Docker |
 | LibreOffice (headless) | DOCX → PDF | Program | MPL-2.0 | No | Yes | Docker (worker) |
 | NetworkX 3.7 | Campaign clustering | Library | BSD-3-Clause | No | Yes | Docker |

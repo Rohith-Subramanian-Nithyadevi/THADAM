@@ -263,6 +263,11 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Added 13 Dec (owner's list): Fraud Type, migration 0012 (`gov.fraud_category` 6, `gov.fraud_type` 23 + `category_undetermined`, PLACEHOLDER), `GET /fraud-types`, `fraud_type` on decisions (accept takes the AI's; modify / select another may set one; others refused, also by CHECK). C27 (a)-(l) all ACCEPTED; Tamil website type labels accepted as they are. Measured: full `test.ps1` backend 1033 passed, isolation 20/20, UI 69; mutation 24/24.
 - Not done: screens (F15); AI proposals (F20); notices and their maker-checker (F14). Two layers that only back each other up (the API role check and the trigger refuse an Analyst checker; the API and the trigger both refuse confirming an Unknown flag), so a mutation of just one layer is not caught by design.
 
+**F13 built 15 Dec.** The owner said on 15 Dec: "Finish till F22 i give you all permission and say me once you finish each feature just push it to github." So F13-F22 go on without a stop between features, and each one is committed and pushed.
+- Evidence bundle, PS (n): migration 0014, `app/evidence.py`, `app/evidence_api.py`, `app/wacz.py`, `app/bundlecheck.py` (standard library only: copy this one file to another PC and run `python bundlecheck.py bundle.zip`). Decisions: C31.
+- Check it: `tests/test_evidence.py`; mutation check `sh /scratch/mutate_evidence.sh` (same command as the others). Results: `docs/results/F13_evidence_2026-12-15.txt`.
+- Not done: payment items 7-10 (F17), the s.63 certificate draft (P3), opening the WACZ in an outside viewer.
+
 ## 7. Open questions for the owner
 - F11: the seed weights, levels (25/50/75), hard rules (D07, P08 → at least High) and parameters (90 days, 30 days, 2 complaints, 1 neighbour) are PLACEHOLDER starting values. The Wing should set them (a new config version; v1 stays as it is).
 - F11: C26 (c), (d), (e), (h) PROPOSED.

@@ -255,9 +255,9 @@ def test_hostile_input_finishes_quickly():
     nasty = ["a." * 10000, "@" * 20000, "1 " * 10000, "http://" + "a" * 20000, "x@" * 10000, "[.]" * 7000,
              "9" * 20000, ("aa-" * 5000) + ".test"]
     for text in nasty:
-        t0 = time.perf_counter()
+        t0 = time.process_time()  # CPU time: a busy machine must not fail this, slow patterns must
         extract.extract_text(text)
-        assert time.perf_counter() - t0 < 1.0, text[:20]
+        assert time.process_time() - t0 < 1.0, text[:20]
 
 
 def test_text_with_control_characters_and_mixed_scripts_does_not_crash():

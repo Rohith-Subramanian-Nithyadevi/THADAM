@@ -63,7 +63,7 @@ def test_app_cannot_change_or_remove_events(app_conn, statement):
 @pytest.mark.parametrize("statement", [
     "UPDATE audit.event SET action = 'changed'",
     "DELETE FROM audit.event",
-    "TRUNCATE audit.event",
+    "TRUNCATE audit.event CASCADE",  # since F13 evidence_bundle points here, so a plain TRUNCATE stops even earlier
 ])
 def test_even_the_owner_is_stopped_by_the_triggers(app_conn, owner_conn, statement):
     add(app_conn, 2)

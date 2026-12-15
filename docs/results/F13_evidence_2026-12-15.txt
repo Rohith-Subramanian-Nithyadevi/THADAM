@@ -1,0 +1,37 @@
+F13 evidence bundle - MEASURED 15 Dec 2026, owner's dev laptop, SYNTHETIC data only.
+
+Full scripts/test.ps1: backend 1204 passed, 2 failed (36 min, other test runs were going on at the same time);
+UI 69 passed; capture isolation 20/20; egress-proxy back to offline afterwards.
+The 2 failures were in the tests, not the app:
+ - TRUNCATE audit.event by the owner is now stopped by the new foreign key before the trigger; the test uses CASCADE.
+ - the hostile-text speed test measured clock time on a busy machine; it now measures CPU time.
+Both were fixed and the four affected files re-run: 144 passed (with 1 new test). The full suite was not repeated for F13;
+the next full run is F14's.
+
+Mutation check (tools/mutate_evidence.sh): 23 deliberate breaks. First pass 21 caught; C7 (reformatted seal) and W3
+(archive not the same every time) were not. Tests were added or sharpened and both re-run: caught. 23/23.
+
+M1 bundle row without its audit entry -> 1 failed, 9 passed in 74.17s (0:01:14)
+M2 bundle rows changeable -> 1 failed, 10 passed in 89.84s (0:01:29)
+M3 bundle files changeable -> 1 failed, 11 passed in 90.02s (0:01:30)
+C1 file hashes not compared -> 1 failed, 13 passed in 94.11s (0:01:34)
+C2 extra files accepted -> 1 failed, 15 passed in 123.78s (0:02:03)
+C3 missing files accepted -> 1 failed, 15 passed in 126.82s (0:02:06)
+C4 sums file not compared -> 1 failed, 13 passed in 98.69s (0:01:38)
+C5 seal may be for another manifest -> 1 failed, 13 passed in 119.09s (0:01:59)
+C6 audit entry hash not recomputed -> 1 failed, 13 passed in 111.95s (0:01:51)
+C7 reformatted seal accepted -> 25 passed in 172.30s (0:02:52)
+E1 rebuilt bundle accepted -> 1 failed, 17 passed in 133.26s (0:02:13)
+E2 stored files not re-hashed -> 1 failed, 16 passed in 116.73s (0:01:56)
+E3 audit chain not checked -> 1 failed, 18 passed in 134.43s (0:02:14)
+E4 no reason for a missing item -> 1 failed in 10.17s
+E5 unvisited website shown as a page without payment -> 1 failed, 2 passed in 21.49s
+E6 failed visit replaces good evidence -> 1 failed, 4 passed in 31.59s
+E7 officer files left out -> 1 failed, 5 passed in 35.81s
+E8 wrong time zone -> 1 failed in 9.32s
+W1 header injection -> 1 failed, 7 passed in 40.04s
+W2 wrong offsets in the index -> 1 failed, 6 passed in 37.88s
+W3 not reproducible -> 25 passed in 137.47s (0:02:17)
+A1 auditor makes bundles -> 1 failed, 21 passed in 118.37s (0:01:58)
+A2 admin reads bundles -> 1 failed, 22 passed in 146.25s (0:02:26)
+re-run: C7 -> 1 failed; W3 -> 1 failed
