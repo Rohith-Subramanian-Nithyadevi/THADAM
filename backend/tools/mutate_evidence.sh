@@ -36,7 +36,7 @@ run "E2 stored files not re-hashed" $E '            store.check(f["sha256"])
 ' ''
 run "E3 audit chain not checked" $E '    return None if valid else f"audit log entry' '    return None if True else f"audit log entry'
 run "E4 no reason for a missing item" $E '        out["reason"] = reason or "Not recorded"' '        pass'
-run "E5 unvisited website shown as a page without payment" $E '    pay_why = why or (PAYMENT_NOT_BUILT' '    pay_why = (PAYMENT_NOT_BUILT'
+run "E5 unvisited website shown as a page without payment" $E '    pay_why = why or (PAYMENT_NOT_DONE' '    pay_why = (PAYMENT_NOT_DONE'
 run "E6 failed visit replaces good evidence" $E "(shot or latest or (None,))[0]" "(latest or (None,))[0]"
 run "E7 officer files left out" $E 'for e in d["evidence"]}):' 'for e in []}):'
 run "E8 wrong time zone" $E 'timedelta(hours=5, minutes=30)' 'timedelta(hours=5)'

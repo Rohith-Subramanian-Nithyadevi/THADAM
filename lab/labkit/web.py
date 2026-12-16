@@ -66,7 +66,7 @@ class Server(ThreadingHTTPServer):
 
 def tls_context(tls_dir: Path) -> ssl.SSLContext:
     contexts = {}
-    for host in catalog.ALL_HOSTS:
+    for host in catalog.SERVED:
         cert, key = tls_dir / f"{host.name}.pem", tls_dir / f"{host.name}.key"
         if cert.exists():
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -93,7 +93,7 @@ def main() -> None:
     secure = Server(("0.0.0.0", 443), LabHandler)
     secure.tls = tls_context(tls_dir)
     threading.Thread(target=secure.serve_forever, daemon=True).start()
-    log.info("lab-web ready: %d hosts on :80 and :443 (SYNTHETIC)", len(catalog.ALL_HOSTS) - 2)
+    log.info("lab-web ready: %d hosts on :80 and :443 (SYNTHETIC)", len(catalog.SERVED) - 2)
     plain.serve_forever()
 
 

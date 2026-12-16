@@ -18,6 +18,8 @@ from tests.test_enrich_flow import TEXTS, FakeLookups
 from tests.test_intake import q
 from tools import scratch_db
 
+V = 2  # the rule set version this THADAM ships (cfg.ship_rule_config, F17)
+
 
 @pytest.fixture()
 def settings(db, tmp_path):
@@ -92,7 +94,7 @@ def test_tick_scores_every_website_with_all_44_rules(queued, settings, db):
         assert config_id == seed[0]
         f = flags(db, run_id)
         assert len(f) == 44 and all(v[2] and v[3] for v in f.values())
-        assert f["P08"][:2] == (True, None) and "F17" in f["P08"][2]
+        assert f["P08"][:2] == (True, None) and "not analysed" in f["P08"][2]
         assert cov is not None
     row = q(db, "SELECT encode(config_sha256, 'hex'), scorer_version, encode(inputs_sha256, 'hex') FROM app.score_run")
     assert {r[0] for r in row} == {seed[1]}
@@ -207,19 +209,20 @@ def test_a_run_must_carry_its_configs_hash(queued, settings, db):
 
 
 def test_seed_config_in_the_database_equals_the_code(db):
-    row = q(db, "SELECT version, body, encode(sha256, 'hex'), state::text, authored_by FROM cfg.rule_config")
-    assert len(row) == 1
-    version, body, sha, state, author = row[0]
-    assert (version, state, author) == (1, "active", None)
+    row = q(db, "SELECT version, body, encode(sha256, 'hex'), state::text, authored_by FROM cfg.rule_config ORDER BY version")
+    assert len(row) == V and [x[3] for x in row] == ["retired"] * (V - 1) + ["active"]
+    version, body, sha, state, author = row[-1]
+    assert (version, state, author) == (V, "active", None)
+    assert row[0][1] == scoring.canonical(scoring.SEED_V1)  # an older shipped rule set stays as it was
     assert body == scoring.canonical(scoring.SEED_CONFIG) and sha == scoring.config_hash(scoring.SEED_CONFIG)
-    assert q(db, "SELECT count(*) FROM cfg.rule WHERE config_id = 1")[0][0] == 44
+    assert q(db, "SELECT count(*) FROM cfg.rule WHERE config_id = %s", V)[0][0] == 44
 
 
 def test_config_text_cannot_change_and_one_weight_changes_the_hash(db, settings):
     admin = make_user(settings, "admin")
     with scratch_db.connect("thadam_owner", db) as c:
         with pytest.raises(psycopg.errors.RaiseException, match="cannot change"):
-            c.execute("UPDATE cfg.rule_config SET body = body || ' ' WHERE version = 1")
+            c.execute("UPDATE cfg.rule_config SET body = body || ' ' WHERE version = %s", (V,))
         c.rollback()
     changed = copy.deepcopy(scoring.SEED_CONFIG)
     changed["rules"][0]["weight"] = 1 if changed["rules"][0]["weight"] != 1 else 2
@@ -227,18 +230,18 @@ def test_config_text_cannot_change_and_one_weight_changes_the_hash(db, settings)
         cid, version = score.create_config(conn, changed, admin["id"], "SYNTHETIC test change")
         conn.commit()
     shas = q(db, "SELECT encode(sha256, 'hex') FROM cfg.rule_config ORDER BY version")
-    assert version == 2 and shas[0] != shas[1] and shas[1][0] == scoring.config_hash(changed)
+    assert version == V + 1 and shas[-2] != shas[-1] and shas[-1][0] == scoring.config_hash(changed)
 
 
 def test_maker_cannot_be_checker_even_in_sql(db, settings):
     reviewer = make_user(settings, "reviewer")
     with scratch_db.connect("thadam_owner", db) as c:
         c.execute("INSERT INTO cfg.rule_config (version, body, state, authored_by, note) "
-                  "VALUES (2, %s, 'draft', %s, 'SYNTHETIC')", (scoring.canonical(scoring.SEED_CONFIG) + " ", reviewer["id"]))
-        c.execute("UPDATE cfg.rule_config SET state = 'retired' WHERE version = 1")
+                  "VALUES (%s, %s, 'draft', %s, 'SYNTHETIC')", (V + 1, scoring.canonical(scoring.SEED_CONFIG) + " ", reviewer["id"]))
+        c.execute("UPDATE cfg.rule_config SET state = 'retired' WHERE state = 'active'")
         with pytest.raises(psycopg.errors.CheckViolation):
             c.execute("UPDATE cfg.rule_config SET state = 'active', activated_by = authored_by, "
-                      "activated_at = now() WHERE version = 2")
+                      "activated_at = now() WHERE version = %s", (V + 1,))
         c.rollback()
 
 
@@ -278,7 +281,7 @@ def test_analyst_reads_the_ps_j_numbers(queued, client, settings, db):
     assert {"rule_code", "title_en", "title_ta", "family", "weight", "applicable", "result", "reason_en",
             "reason_ta", "evidence"} <= set(f0)
     assert s["red_flags"] == sum(1 for f in s["flags"] if f["result"] is True)
-    assert s["config"]["version"] == 1 and len(s["config"]["sha256"]) == 64
+    assert s["config"]["version"] == V and len(s["config"]["sha256"]) == 64
     assert isinstance(s["red_flag_pct"], (str, type(None)))
     assert r.json()["website"]["value"] == "refund-helpdesk.test"
 
@@ -330,8 +333,8 @@ def test_configs_are_listed_for_every_role(client, settings, clock):
         as_role(client, settings, clock, role)
         r = client.get(f"{API}/rule-configs")
         assert r.status_code == 200, role
-        c = r.json()["configs"][0]
-        assert (c["version"], c["state"], c["sha256"]) == (1, "active", scoring.config_hash(scoring.SEED_CONFIG))
+        c = r.json()["configs"][-1]
+        assert (c["version"], c["state"], c["sha256"]) == (V, "active", scoring.config_hash(scoring.SEED_CONFIG))
         assert "PLACEHOLDER" in c["note"]
     one = client.get(f"{API}/rule-configs/{c['id']}").json()
     assert one["config"] == json.loads(scoring.canonical(scoring.SEED_CONFIG))
@@ -343,7 +346,7 @@ def test_admin_drafts_reviewer_activates_and_websites_are_rescored(queued, clien
     changed["params"]["min_complaints"] = 1
     as_role(client, settings, clock, "admin")
     r = client.post(f"{API}/rule-configs", json={"config": changed, "note": "SYNTHETIC: one complaint is enough"})
-    assert r.status_code == 201 and r.json()["version"] == 2 and r.json()["state"] == "draft"
+    assert r.status_code == 201 and r.json()["version"] == V + 1 and r.json()["state"] == "draft"
     new_id = r.json()["id"]
     assert client.post(f"{API}/rule-configs/{new_id}/activate").status_code == 403   # admin cannot activate
     as_role(client, settings, clock, "analyst")
@@ -353,7 +356,7 @@ def test_admin_drafts_reviewer_activates_and_websites_are_rescored(queued, clien
     r = client.post(f"{API}/rule-configs/{new_id}/activate")
     assert r.status_code == 200 and r.json()["state"] == "active"
     states = dict(q(db, "SELECT version, state::text FROM cfg.rule_config"))
-    assert states == {1: "retired", 2: "active"}
+    assert states == {n: "retired" for n in range(1, V + 1)} | {V + 1: "active"}
     assert {g[2] for g in score_jobs(db) if g[1] == "queued"} == {"config_changed"}
     tick(settings)
     latest = runs(db, "refund-helpdesk.test")[-1]
@@ -375,5 +378,5 @@ def test_a_bad_config_is_refused_with_its_reasons(client, settings, clock):
 
 def test_activating_twice_or_a_retired_config_is_refused(client, settings, clock, db):
     as_role(client, settings, clock, "reviewer")
-    assert client.post(f"{API}/rule-configs/1/activate").status_code == 409   # already active
+    assert client.post(f"{API}/rule-configs/{V}/activate").status_code == 409   # already active
     assert client.post(f"{API}/rule-configs/999/activate").status_code == 404

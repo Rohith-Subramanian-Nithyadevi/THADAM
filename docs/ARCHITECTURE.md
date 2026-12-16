@@ -57,7 +57,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | `api` | REST API, login, permission checks, serves the built UI | python:3.12-slim + app | No | Yes (app role) | `THADAM_APP_KEY` (encrypts TOTP secrets, F02; PII HMAC keys, F05) and `THADAM_TEXT_KEY` (F06). Refuses to start if `THADAM_TEXT_KEY` is not the key derived from `THADAM_APP_KEY` |
 | `worker` | Celery tasks: ingest, extraction, LLM calls, enrichment, scoring, classification, graph, documents (LibreOffice), OCR (Tesseract) | python:3.12-slim + LibreOffice + Tesseract | Yes (DNS/RDAP/WHOIS/feeds), switchable | Yes (app role) | `THADAM_TEXT_KEY` only (F06): decrypts and encrypts narrative text, cannot make PII HMACs or read TOTP secrets. Feed keys later |
-| `doc-worker` | Built in F14. Celery worker for the `docs` queue only: writes the notice DOCX and converts it to PDF with LibreOffice. Read-only disk, no extra rights | `thadam-docs` (runtime + LibreOffice + Noto fonts) | No | Yes (app role) | No |
+| `doc-worker` | Built in F14. Celery worker for the `docs` queue only: writes the notice DOCX and converts it to PDF with LibreOffice. Since F17 it also reads the saved pages for payments (QR codes, picture text). Read-only disk, no extra rights | `thadam-docs` (runtime + LibreOffice + Noto fonts) | No | Yes (app role) | No |
 | `llm-worker` | F07: Celery worker for the `llm` queue only, **one task at a time**, so slow model answers never hold up ingest or extraction. Labels a slice of 10 complaints per task run, then re-queues so files take turns | same image as worker | Only to the host model runtime (`host.docker.internal:11434`) | Yes (app role) | `THADAM_TEXT_KEY` only |
 | `beat` | Celery beat: monitoring schedule, lease reaper, feed refresh | same as worker | No | No | No |
 | `migrate` | One-shot (F01): `alembic upgrade head` as the owner role, then exits; api, worker and beat start only after it succeeds | same image as api | No | Yes (owner role) | Owner DB password |
@@ -197,6 +197,8 @@ Licences checked on PyPI / npm / GitHub on 11 Dec 2026. Feed terms come from the
 | (own code, `app/wacz.py`) | WARC 1.1 / WACZ evidence archive, standard library only (F13, C31; warcio + wacz not used) | - | - | No | Yes | Docker |
 | python-docx 1.2.0 + lxml 6.2.1 | DOCX notice (F14). docxtpl not used (C32) | Libraries | MIT / BSD-3-Clause | No | Yes | Docker |
 | LibreOffice 7.4.7 (Debian `libreoffice-writer-nogui`), `fonts-noto-core` | DOCX → PDF (F14). 131 MB download, 402 MB on disk (MEASURED) | Program, fonts | MPL-2.0; OFL | No | Yes | Docker (`doc-worker` only) |
+| Tesseract (Debian `tesseract-ocr`, `-eng`, `-tam`) | Text in page pictures (F17). 10.0 MB download, 30.7 MB on disk (MEASURED) | Program, language data | Apache-2.0 | No | Yes | Docker (`doc-worker` only) |
+| zxing-cpp 3.2.2, Pillow 13.0.0 | QR codes in page pictures (F17). 1.1 MB and 7.1 MB | Python packages | Apache-2.0; MIT-CMU | No | Yes | Docker |
 | pypdf 7.4.0 | Reads PDF text in tests | Library | BSD-3-Clause | No | Yes | Docker (test image only) |
 | NetworkX 3.7 | Campaign clustering | Library | BSD-3-Clause | No | Yes | Docker |
 | LangGraph 1.3.x | Investigator agent (F28) | Library | MIT | No | Yes | Docker |

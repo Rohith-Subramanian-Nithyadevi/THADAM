@@ -1,0 +1,13 @@
+F17 Payment analysis, PS (g) - MEASURED 16 Dec 2026 (IST), owner's dev laptop, SYNTHETIC lab pages only.
+
+Full scripts/test.ps1: backend 1379 passed, 19 failed in 41 min; UI 98 passed; isolation 20/20.
+All 19 failures were one outdated line in tests/test_score_live.py: it still expected rule P08 to answer "waiting for F17".
+The line was corrected and the file run again against the live lab: 23 passed.
+
+tests/test_payments.py 55 passed (the analysis and the 16 red flags), tests/test_payflow.py 16 passed (storage, facts, bundle items 7-10).
+tests/test_payments_live.py passed: the lab's payment pages visited by the real browser, real Tesseract and zxing-cpp.
+Mutation check backend/tools/mutate_payments.sh: 22 of 22 caught. P6, P16 and P22 were not caught at first: two tests were
+added, one unreachable check was removed, and P22 now changes the check that decides.
+
+Not covered: real payment gateways (no RBI list, no I4C list: they stay "Requires Verification"); picture text on real pages;
+Tamil picture text; bank names from IFSC codes. Nothing here says how well it works on real fraud websites.

@@ -148,7 +148,7 @@ def _statuses(conn, ids: list[int]) -> list[dict]:
 
 def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
     """Every fact the rules read, for one website, as plain JSON values (sorted, so the file is reproducible)."""
-    from app import enrich
+    from app import enrich, payflow
 
     typ, value = conn.execute("SELECT type::text, value_norm FROM app.indicator WHERE id = %s", (ind_id,)).fetchone()
     if typ == "domain":
@@ -239,7 +239,7 @@ def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
         "registration": registration, "dns": dns, "cdn": cdn, "neighbours": neighbours, "lookalikes": lookalikes,
         "statuses": _statuses(conn, family), "complaints": complaints, "capture": capture,
         "intel": intel,
-        "payment": None,  # F17 not built: payment modes unknown
+        "payment": payflow.facts(conn, ind_id),  # F17: None = not analysed yet
     }
 
 

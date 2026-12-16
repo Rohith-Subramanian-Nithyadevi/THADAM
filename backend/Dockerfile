@@ -31,11 +31,13 @@ USER app
 EXPOSE 8080
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-server-header"]
 
+# F17: Tesseract (English, Tamil) reads payment details shown only as a picture.
 # F14: LibreOffice turns the notice DOCX into the PDF. Only the doc-worker (no internet, no text key) has it.
 # Its own stage, so a code change does not download it again (131 MB, Debian bookworm, MEASURED 15 Dec).
 FROM python:3.12.16-slim-bookworm AS docs-os
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-noto-core \
+      tesseract-ocr tesseract-ocr-eng tesseract-ocr-tam \
  && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
  && mkdir -p /data/blobs /outbox && chown app:app /data/blobs /outbox && chmod 2770 /outbox

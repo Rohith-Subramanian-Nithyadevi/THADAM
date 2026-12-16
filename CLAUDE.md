@@ -56,6 +56,7 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - F14 DONE backend 15 Dec: migration 0015, draft Section 79(3)(b) notice DOCX + PDF (python-docx, LibreOffice in `doc-worker`), two human decisions then a third person's approval, checked in the DB. Legal provisions typed by the officer (`gov.legal_mapping` empty: owner's table needed). Full `test.ps1` backend 1258 passed, UI 69, isolation 20/20; mutation 26/26. DECISIONS C32.
 - F15 DONE 15 Dec, full `test.ps1` backend 1274 passed, isolation 20/20: screens Triage queue + Case view, `app/triage_api.py`, UI 91 tests. DECISIONS C33. Commit 12063c6.
 - F16 DONE 16 Dec, backend 1312 passed, UI 98, isolation 20/20, mutation 22/22: blacklist checks (PS (f)) against local list copies, five states, migration 0016, `app/intel.py`, `app/intel_api.py`, screens BlacklistBox + Blacklists. Only the lab feed exists; internet feeds wait for the owner. DECISIONS C34.
+- F17 DONE backend 16 Dec, backend 1398 tests (1379 passed in the full run, 19 failures from one outdated test line, corrected and re-run), UI 98, isolation 20/20, mutation 22/22: payment analysis (PS (g)) in `doc-worker` (Tesseract, zxing-cpp), migration 0017, `app/payments.py`, `payrules.py`, `payflow.py`, shipped rule set v2. RBI and I4C lists missing = Requires Verification. DECISIONS C35. Screen comes with F18.
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 

@@ -82,7 +82,7 @@ def test_lab_facts_become_the_expected_outcomes(live, host):
     assert f["D01"][0] is ((date.today() - created).days < 90), f["D01"]
     assert f["D02"][0] is True                         # lab registrant is a privacy service
     assert f["D09"][0] is None and "two" in f["D09"][1]  # one lookup so far
-    assert f["P08"][0] is None and "F17" in f["P08"][1]
+    assert f["P08"][0] is None and "not analysed for payments" in f["P08"][1]  # only looked up here, no page analysed
     if host == CDN_HOST:
         assert f["D05"][0] is None and "CDN" in f["D05"][1]
     else:

@@ -42,7 +42,7 @@ CAPTURE_FILES = {"screenshot": ("files/screenshot.png", "screenshot", "image/png
                  "visible_text": ("files/page_text.txt", "visible_text", "text/plain; charset=utf-8"),
                  "har": ("files/network_log.har.json", "har", "application/json")}
 EXT = {"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}
-PAYMENT_NOT_BUILT = "Payment analysis is not built yet (F17)"
+PAYMENT_NOT_DONE = "The page was not analysed for payments yet"
 
 README = """THADAM evidence bundle
 
@@ -126,8 +126,10 @@ def capture_facts(conn, capture_id: int) -> dict:
 
 
 def payment_facts(conn, capture_id: int | None) -> dict | None:
-    """What the payment analysis found on this capture. None until F17 is built."""
-    return None
+    """What the payment analysis (F17) found on this visit. None = not analysed."""
+    from app import payflow
+
+    return payflow.bundle_facts(conn, capture_id)
 
 
 def source_facts(conn, record_id: int, ind_id: int, domain_id: int | None) -> dict:
@@ -172,7 +174,7 @@ def ps_items(website: str, cap: dict | None, paths: dict[str, str], pay: dict | 
         return [paths[r] for r in roles if r in paths]
 
     payment = pay or {}
-    pay_why = why or (PAYMENT_NOT_BUILT if pay is None else None)
+    pay_why = why or (PAYMENT_NOT_DONE if pay is None else None)
     refs = ["NCRP file: " + sources["complaint_source"]["ncrp_ack_no"]]
     refs += sorted({f"{s['status']}: {s['source']}" for s in sources["statuses"]})
     if sources.get("blacklist_check"):
@@ -192,7 +194,7 @@ def ps_items(website: str, cap: dict | None, paths: dict[str, str], pay: dict | 
         _item(7, payment.get("methods"), reason=pay_why or "No payment method was found on the page"),
         _item(8, payment.get("gateways"), reason=pay_why or "No payment gateway was found on the page"),
         _item(9, payment.get("identifiers"), reason=pay_why or "No payment identifier was displayed on the page"),
-        _item(10, files=files("qr_image"), reason=pay_why or "No QR code was displayed on the page"),
+        _item(10, files=[p for r, p in sorted(paths.items()) if r.startswith("qr_image")], reason=pay_why or "No QR code was displayed on the page"),
         _item(11, files=files("dom_html", "capture_facts", "har"), reason=why) if cap is not None
         else _item(11, reason=why),
         _item(12, refs, files("sources", "raw_rdap", "raw_whois")),
@@ -269,6 +271,11 @@ def create(conn: psycopg.Connection, settings, record_id: int, user_id, now: dat
         stored(bytes.fromhex(scored["inputs_sha256"]), "analysis/score_inputs.json", "score_inputs", "application/json")
     rec = _plain(review.view(conn, record_id))
     add_bytes("analysis/review.json", "review", "application/json", canonical(rec))
+    pay = payment_facts(conn, cap_id)
+    if pay is not None:
+        add_bytes("analysis/payment.json", "payment", "application/json", canonical(_plain(pay)))
+        for k, sha in enumerate(pay["qr_files"], 1):
+            stored(bytes.fromhex(sha), f"files/qr_{k:02d}.png", "qr_image" + ("" if k == 1 else f"_{chr(96 + k)}"), "image/png")
     n = 0
     for sha in sorted({e for d in rec["decisions"] for e in d["evidence"]}):
         n += 1
@@ -276,7 +283,6 @@ def create(conn: psycopg.Connection, settings, record_id: int, user_id, now: dat
         stored(bytes.fromhex(sha), f"officer/file_{n:02d}.{EXT.get(mime, 'bin')}", "officer_file", mime)
     add_bytes("readme.txt", "readme", "text/plain", README.encode("utf-8"))
 
-    pay = payment_facts(conn, cap_id)
     bundle_id = conn.execute("SELECT nextval('app.evidence_bundle_id_seq')").fetchone()[0]
     manifest = {
         "schema": BUNDLE_SCHEMA, "bundle_id": bundle_id, "software": SOFTWARE,

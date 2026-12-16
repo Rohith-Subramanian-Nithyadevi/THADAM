@@ -63,7 +63,24 @@ def _fixture(name: str, failure: str) -> Host:
 
 FAILURE_FIXTURES = tuple(_fixture(n, f) for n, f in zip(_FIXTURE_NAMES, PS_FAILURE_TYPES))
 ALL_HOSTS = SCAM_SITES + FAILURE_FIXTURES
-HOSTS = {h.name: h for h in ALL_HOSTS}
+
+# F17: one SYNTHETIC site per payment pattern, and the SYNTHETIC gateway and link hosts they use.
+_P = dict(created=date(2026, 11, 20), expires=date(2027, 11, 20))
+PAYMENT_SITES = tuple(Host(n, k, **_P) for n, k in (
+    ("pay-bank.test", "pay bank account"), ("pay-qr.test", "pay QR"), ("pay-qr-noname.test", "pay QR without name"),
+    ("pay-picture.test", "pay details in a picture"), ("pay-okay.test", "pay authorised gateway"),
+    ("pay-unknown.test", "pay unknown gateway"), ("pay-shadow.test", "pay listed illegal gateway"),
+    ("pay-crypto.test", "pay crypto only"), ("pay-gift.test", "pay gift cards"), ("pay-link.test", "pay link hop"),
+    ("pay-abroad.test", "pay abroad or cash"), ("quick-collect.test", "pay link landing"),
+))
+# A TRC-20 address whose 20 bytes are the text "SYNTHETIC-THADAM-LAB": the checksum is right, nobody holds a key for it.
+PAYMENT_WALLET = "THZv54wXMe2hKSiFEe8d3H2tsiXRe3GN4D"
+PAYMENT_HOSTS = tuple(Host(n, k, **_P) for n, k in (
+    ("checkout.okaypay-lab.test", "gateway"), ("secure.fastpay-lab.test", "gateway"), ("pay.shadowpay-lab.test", "gateway"),
+    ("go.hoplink-lab.test", "pay link redirect"),
+))
+SERVED = ALL_HOSTS + PAYMENT_SITES + PAYMENT_HOSTS
+HOSTS = {h.name: h for h in SERVED}
 
 # Lab infrastructure names (all answer with INFRA_IP).
 NAMESERVERS = ("ns1.lab-dns.test", "ns2.lab-dns.test")

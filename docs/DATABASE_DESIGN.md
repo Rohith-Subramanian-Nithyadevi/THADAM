@@ -508,32 +508,32 @@ Built in F08 (migration 0007). **Change from the first design (DECISIONS C23):**
 
 **app.intel_hit** (insert-only): `intel_check_id FK`, `feed_entry_id FK`, `source_code`, `matched_value`, `listed_at`, `category`, `reliability`; PK (check, entry).
 
-### 4.6 Schema `app` / `cfg` — payments
+### 4.6 Schema `app` / `cfg` — payments (built in F17, migration 0017)
 
-**cfg.payment_mode**: `code text PK`, `label_ps text` (verbatim PS (g)), `label_ta text`, `sort smallint`. 14 rows.
+**cfg.payment_mode**: `code text PK`, `label_ps text` (verbatim PS (g)), `label_ta text` (draft), `sort smallint`. 14 rows.
 
-**cfg.gateway**: `id`, `name text`, `domains text[]`, `rbi_status text CHECK IN ('rbi_authorised','i4c_illegal_watchlist','unlisted')`, `source_ref text`, `added_by`, `added_at`.
+**cfg.gateway** (PLACEHOLDER): `id`, `name`, `domains text[]`, `rbi_status` (`rbi_authorised`, `i4c_illegal_watchlist`, `unlisted`), `source_ref`, `is_placeholder`, `active`. Seeded: 2 SYNTHETIC lab gateways and 10 real names, all real ones `unlisted` because no official list was supplied.
 
-**cfg.psp_handle**: `handle text PK` (e.g. `oksbi`), `bank_or_app text`, `source_ref text`.
+**app.payment_scan** (insert-only): one analysis of one visit. `capture_id PK`, `analysed_at`, `status` (`ok`, `failed`), `detail`, `analyser_version`, `tool_versions`, `ocr_ran`, `qr_seen`, `claims` (what the page says about itself). No row or `failed` = payment facts Unknown.
 
-**cfg.ifsc_bank**: `prefix char(4) PK`, `bank_name text`, `source_ref text`.
-
-**app.payment_finding**: one payment clue on one captured page.
+**app.payment_finding** (insert-only): one payment clue on one visit.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | id, capture_id | | no | |
 | mode | text FK cfg.payment_mode | no | |
-| identifier_id | bigint FK indicator | yes | VPA, account, wallet, link |
-| gateway_id | bigint FK cfg.gateway | yes | Null = unidentified |
-| gateway_domain | text | yes | |
+| extractor | text, dom, request, qr, ocr | no | How it was found |
+| identifier_id | bigint FK indicator | yes | UPI ID, account, wallet, link |
 | beneficiary_name | text | yes | `pn` from a UPI QR, or the account name shown |
-| beneficiary_visible | boolean | no | PS (h) "Visible / Not Visible" |
+| gateway_id, gateway_domain | | yes | `gateway_id` null with a domain = unidentified gateway |
 | qr_fields | jsonb | yes | pa, pn, mc, tr, tn, am, cu |
-| evidence_sha256 | bytea FK artifact_blob | no | Screenshot crop or QR image |
-| evidence_locator | jsonb | yes | DOM path or crop box |
-| extractor | extractor_kind | no | |
-| confidence | numeric(4,3) | yes | OCR and vision are best-effort |
+| evidence_sha256 | bytea FK artifact_blob | no | The saved file it was read from, or the QR cut-out |
+| quote | text | yes | Up to 200 characters around it |
+| confidence | numeric(4,3) | only for other ways than ocr | Picture text is best effort |
+
+**app.payment_link_visit** (insert-only): `capture_id`, `link_url`, `capture_job_id`: which visit followed which payment link to its landing page. `capture_job.reason` has the value `payment_link`.
+
+**cfg.rule_config.shipped**: rule sets that come with THADAM (`cfg.ship_rule_config`, migrations only). Not built: `cfg.psp_handle`, `cfg.ifsc_bank` (no official list).
 
 ### 4.7 Schema `cfg` / `app` — scoring
 

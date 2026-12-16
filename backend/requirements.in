@@ -22,3 +22,7 @@ dnspython==2.9.2
 # F14 (owner's general permission, 15 Dec): writes the notice DOCX. MIT; needs lxml (BSD-3-Clause) and
 # typing_extensions (already here). Wheels 252 kB and 5.3 MB from PyPI (MEASURED 15 Dec).
 python-docx==1.2.0
+# F17 (owner's general permission, 15 Dec): reads QR codes (zxing-cpp, Apache-2.0, wheel 1.1 MB) from pictures opened
+# with Pillow (MIT-CMU, wheel 7.1 MB). Both from PyPI (MEASURED 15 Dec). OCR is Debian's tesseract, see the Dockerfile.
+zxing-cpp==3.2.2
+pillow==13.0.0

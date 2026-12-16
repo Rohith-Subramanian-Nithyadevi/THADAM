@@ -427,7 +427,7 @@ def test_rule_config_activation_writes_an_approval_with_the_real_author(client, 
 def test_sql_rule_config_author_cannot_approve(db, settings):
     reviewer = make_user(settings, "reviewer")
     with scratch_db.connect("thadam_owner", db) as c:
-        cid = c.execute("INSERT INTO cfg.rule_config (version, body, authored_by, note) VALUES (2, %s, %s, 'SYNTHETIC') "
+        cid = c.execute("INSERT INTO cfg.rule_config (version, body, authored_by, note) VALUES ((SELECT max(version) + 1 FROM cfg.rule_config), %s, %s, 'SYNTHETIC') "
                         "RETURNING id", (scoring.canonical(scoring.SEED_CONFIG) + " ", reviewer["id"])).fetchone()[0]
     with scratch_db.connect("thadam_app", db, autocommit=False) as c:
         c.execute("SELECT set_config('app.user_id', %s, true)", (str(reviewer["id"]),))

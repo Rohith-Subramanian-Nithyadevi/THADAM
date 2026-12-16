@@ -280,11 +280,11 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Check it: `tests/test_intel.py`, `tests/test_intel_live.py` (lab), mutation `sh /scratch/mutate_intel.sh`. Results: `docs/results/F16_blacklist_2026-12-16.txt`.
 - Needed from the owner: which internet feeds may be used (terms), or a list file from the Wing.
 
-**Stopped here 15 Dec (usage limit).** Next, in this order:
-1. F15 is finished: full `scripts/test.ps1` backend 1274 passed, isolation 20/20.
-2. F16 is in the app now. F17 is still a DRAFT, not in the app: `lab-output/wip_F16_F17/` (git-ignored, this laptop only). `draft16/`, `draft17/` hold new files; `wire16.py`, `wire17.py` (argument: `backend`) and `infra16.py`, `infra17.py` (argument: repo root) make the edits to existing files; apply 16 before 17. The helper `.sh` files still name the old scratch folder.
-   - F17 (payments): last staging runs passed for the analysis, storage and link tests. Not run: live lab test, full suite. Still to write: mutation script, `zxing-cpp==3.2.2` and `pillow==13.0.0` in `requirements.in` and the lock, docs (C35). `rule_config_v2.json` sha256 9cde9fbe...4180; `lab_static/` goes to `lab/labkit/static/`.
-3. Then F18 to F22 (not started).
+**F17 built 16 Dec (backend).** Payment analysis, PS (g): migration 0017, `app/payments.py` (reads the saved files), `app/payrules.py` (the 16 red flags and I03), `app/payflow.py` (queue, storage, facts for the score), task `thadam.payment_tick` in the `doc-worker`. Shipped rule set v2: `app/data/rule_config_v2.json`. Decisions: C35.
+- Check it: `tests/test_payments.py`, `test_payflow.py`, `test_payments_live.py` (lab), mutation `sh /scratch/mutate_payments.sh`. Results: `docs/results/F17_payments_2026-12-16.txt`.
+- Needed from the owner: the RBI list of authorised payment aggregators and the I4C watch list. Until then a real gateway is "Requires Verification".
+
+**Drafts of the next features** (not in the app): `lab-output/wip_F18_F20/` (git-ignored, this laptop only): `draft18/`, `draft19/`, `draft20/` with `wire18.py`, `wire19.py`, `wire20.py` (argument: `backend`). Then F21 and F22.
 
 ## 7. Open questions for the owner
 - F14: **the BNS / IT Act table (A12) is not in the project files.** Please send it again; until then the officer types the provisions. Also needed from the Wing or counsel: office name and address, response period, the direction's wording, and a Tamil speaker's check of the notice text.

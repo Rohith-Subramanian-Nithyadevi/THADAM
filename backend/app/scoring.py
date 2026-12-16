@@ -2,7 +2,7 @@
 
 A pure function: score(inputs, config) -> numbers and one outcome per rule. No database, no network, no clock, no
 model: the same input snapshot + the same config text + this file give the same result, so every stored score can be
-recomputed exactly. SCORER_VERSION carries a hash of this file.
+recomputed exactly. SCORER_VERSION carries a hash of this file and of the payment rules (payrules.py, F17).
 
 Three-valued rules: each applicable rule is TRUE, FALSE or UNKNOWN (None).
   A = applicable rules, E = A without UNKNOWN, T = TRUE rules in E.
@@ -38,7 +38,9 @@ CONFIG_KEYS = {"schema", "note", "levels", "params", "rules", "hard_rules"}
 RULE_KEYS = {"code", "family", "ps_reference", "title_en", "title_ta", "weight", "detector", "applies_to", "needs"}
 PCT_RE = re.compile(r"^\d{1,3}(\.\d{1,4})?$")
 
-SCORER_VERSION = "scorer-1+" + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
+_HERE = Path(__file__).parent
+SCORER_VERSION = "scorer-1+" + hashlib.sha256(
+    b"".join((_HERE / n).read_bytes() for n in ("scoring.py", "payrules.py"))).hexdigest()[:12]
 
 
 @dataclass
@@ -452,7 +454,7 @@ def validate_config(c) -> list[str]:
 def _applicable(rule: dict, inputs: dict) -> bool:
     if rule.get("applies_to") == "payment_mode":
         pay = inputs.get("payment")
-        # payment modes not checked yet (F17) -> the rule counts (as unknown); checked and none -> not applicable
+        # payments not analysed yet -> the rule counts (as unknown); checked and none -> not applicable
         if isinstance(pay, dict) and isinstance(pay.get("modes"), list) and not pay["modes"]:
             return False
     return True
@@ -538,7 +540,7 @@ def _r(code, family, ps, en, ta, weight, detector, needs=None, applies="all"):
 _D, _C, _P, _I = FAMILIES[0], FAMILIES[1], FAMILIES[2], FAMILIES[3]
 _NB = "not_built"
 
-SEED_CONFIG = {
+SEED_V1 = {  # frozen: app/data/rule_config_v1.json
     "schema": CONFIG_SCHEMA,
     "note": ("PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Seed v1: weights, thresholds and hard rules are starting values "
              "chosen by the developers for the Cyber Crime Wing to change. Rule list from the PS lists (DECISIONS A16)."),
@@ -647,3 +649,20 @@ SEED_CONFIG = {
          "description": "An unauthorised payment gateway makes the level at least High (PLACEHOLDER)."},
     ],
 }
+
+# v2 (F17): the same rules, weights, levels and hard rules; the payment detectors and I07 are switched on.
+from app import payrules  # noqa: E402  (needs Outcome and _unknown from above)
+
+DETECTORS.update(payrules.DETECTORS)
+
+
+def _switch_on(config: dict, built: dict[str, str], note: str) -> dict:
+    rules = [{k: v for k, v in {**r, "detector": built.get(r["code"], r["detector"])}.items()
+              if k != "needs" or r["code"] not in built} for r in config["rules"]]
+    return {**config, "note": note, "rules": rules}
+
+
+SEED_V2 = _switch_on(SEED_V1, payrules.BUILT, (
+    "PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Shipped v2 (F17): payment rules P01 to P16 and I07 are now checked. Weights, "
+    "thresholds and hard rules are still the starting values of v1, for the Cyber Crime Wing to change."))
+SEED_CONFIG = SEED_V2  # the rule set this version of THADAM ships

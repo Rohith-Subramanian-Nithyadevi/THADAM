@@ -27,7 +27,7 @@ SOA_RECORD = SOA(catalog.NAMESERVERS[0], "hostmaster.lab-dns.test", (2026121201,
 def _zone() -> dict[str, str]:
     """Every name the lab DNS knows, with its address."""
     names = {}
-    for host in catalog.ALL_HOSTS:
+    for host in catalog.SERVED:
         if host.failure == "DNS resolution failure":
             continue
         names[host.name] = names[f"www.{host.name}"] = catalog.WEB_IP
@@ -228,7 +228,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     private_dir = Path(os.environ.get("LAB_CA_PRIVATE", "/ca"))
     tls_dir = Path(os.environ.get("LAB_TLS_DIR", "/tls"))
-    serving = [h.name for h in catalog.ALL_HOSTS if h.failure != "DNS resolution failure"]
+    serving = [h.name for h in catalog.SERVED if h.failure != "DNS resolution failure"]
     ca.ensure(private_dir, tls_dir, serving)
     RdapHandler.ca_pem = (tls_dir / "lab-ca.pem").read_bytes()
 

@@ -24,7 +24,8 @@ celery_app.conf.update(
     timezone="UTC",
     # F07: model calls go to their own queue, served by the llm-worker one at a time (owner decision 12 Dec).
     # F14: notices are written by the doc-worker, the only container with LibreOffice.
-    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"}},
+    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
+                 "thadam.payment_tick": {"queue": "docs"}},
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
         "reap-leases": {"task": "thadam.reap", "schedule": 60.0},
@@ -34,6 +35,8 @@ celery_app.conf.update(
         "enrich-tick": {"task": "thadam.enrich_tick", "schedule": 10.0, "args": [settings.postgres_db]},
         # F16: refresh the local blacklist copies that are due, then check domains against them.
         "intel-tick": {"task": "thadam.intel_tick", "schedule": 30.0, "args": [settings.postgres_db]},
+        # F17: payment analysis of finished visits (doc-worker: Tesseract is there, no internet).
+        "payment-tick": {"task": "thadam.payment_tick", "schedule": 10.0, "args": [settings.postgres_db]},
         "score-tick": {"task": "thadam.score_tick", "schedule": 10.0, "args": [settings.postgres_db]},
         "notice-tick": {"task": "thadam.notice_tick", "schedule": 15.0, "args": [settings.postgres_db]},
     },
@@ -167,3 +170,13 @@ def intel_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return intel.tick(settings, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes))
+
+
+@celery_app.task(name="thadam.payment_tick")
+def payment_tick(db_name: str) -> dict | str:
+    """F17 (doc-worker only): passive payment analysis of finished website visits."""
+    from app import payflow
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return payflow.tick(settings)

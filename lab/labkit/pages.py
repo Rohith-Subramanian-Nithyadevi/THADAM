@@ -8,9 +8,11 @@ gets 405.
 
 from __future__ import annotations
 
+import base64
 import html
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import catalog
 
@@ -192,6 +194,71 @@ def _trap(path: str) -> Response:
                  "setTimeout(function () { document.forms[0].submit(); }, 300); });</script>")
 
 
+# ------------------------------------------------------------------ F17: one page per payment pattern
+# The two pictures are made by backend/tools/build_payment_images.py and kept in labkit/static (SYNTHETIC).
+STATIC = Path(__file__).resolve().parent / "static"
+QR_PNG, QR_NONAME_PNG, PICTURE_PNG = (STATIC / f"SYNTHETIC_{n}.png" for n in ("upi_qr", "upi_qr_noname", "payment_text"))
+
+
+def _png(path: Path) -> Response:
+    return Response(200, path.read_bytes(), {"Content-Type": "image/png"})
+
+
+def _payment(h, path: str) -> Response:
+    k = h.kind
+    if path == "/img/pay.png" and k in ("pay QR", "pay details in a picture"):
+        return _png(QR_PNG if k == "pay QR" else PICTURE_PNG)
+    if k == "gateway":
+        if path.endswith(".js"):
+            return Response(200, b"/* SYNTHETIC lab gateway script: does nothing */", {"Content-Type": "text/javascript"})
+        return _page("Checkout (SYNTHETIC)", "<h1>Checkout</h1><p>SYNTHETIC gateway page. No payment is possible here.</p>")
+    if k == "pay link redirect":
+        return _page("Redirecting", "<p>Redirecting...</p>", 302, {"Location": "https://quick-collect.test/pay"})
+    if path not in ("/", "/pay", "/index.html"):
+        return _page("404 Not Found", "<h1>404</h1><p>Not found.</p>", 404)
+    if k == "pay bank account":
+        return _page("HalfPrice Mobiles - online shop", f"""<h1>HalfPrice Mobiles</h1><p>Phones at 50% discount. Order today.</p>
+<p>Pay by IMPS, NEFT or RTGS to our account.</p><p>Account name: Kumar Selvam (SYNTHETIC)<br>
+Account number: {catalog.BANK_ACCOUNTS[0]}<br>IFSC: {catalog.IFSC_CODES[0]}</p>""")
+    if k == "pay QR":
+        return _page("Temple Gifts store", """<h1>Temple Gifts store</h1><p>Order now. Scan the UPI QR to pay Rs 499.</p>
+<img src="/img/pay.png" alt="payment QR" width="300">""")
+    if k == "pay QR without name":
+        b64 = base64.b64encode(QR_NONAME_PNG.read_bytes()).decode()
+        return _page("Booking desk", f"""<h1>Hotel booking desk</h1><p>Scan to pay the booking fee.</p>
+<img src="data:image/png;base64,{b64}" alt="QR" width="300">""")
+    if k == "pay details in a picture":
+        return _page("Prize claim", """<h1>Prize claim office</h1><p>Pay the claim fee as shown below.</p>
+<img src="/img/pay.png" alt="notice" width="900">""")
+    if k == "pay authorised gateway":
+        return _page("Lab Book Shop", """<h1>Lab Book Shop</h1><p>Buy books. Pay by debit card, credit card, net banking or
+mobile wallet. Secure payment by Lab OkayPay.</p><p><b>Never pay us with gift cards.</b></p>
+<script src="https://checkout.okaypay-lab.test/v1/checkout.js"></script>""")
+    if k == "pay unknown gateway":
+        return _page("Parcel release desk", """<h1>Parcel release desk</h1><p>Pay the customs fee of Rs 250. Secure payment by
+Lab OkayPay.</p><form method="post" action="https://secure.fastpay-lab.test/charge"><label>Card number
+<input name="card-number"></label><button>Pay now</button></form>""")
+    if k == "pay listed illegal gateway":
+        return _page("Lucky Spin games", """<h1>Lucky Spin games</h1><p>Deposit Rs 500 to play.</p>
+<iframe src="https://pay.shadowpay-lab.test/pay" width="400" height="200"></iframe>""")
+    if k == "pay crypto only":
+        return _page("Coin Doubler investment", f"""<h1>Coin Doubler</h1><p>Invest and get double returns. Deposit only in
+USDT (TRC20). Wallet: <code>{catalog.PAYMENT_WALLET}</code></p>""")
+    if k == "pay gift cards":
+        return _page("Tax refund department", """<h1>Government tax refund desk</h1><p>Pay the processing fee with a gift card:
+buy a voucher of Rs 2,000 and send us the gift card code.</p>
+<p style="font-size:12px">This is not a government website; everything here is made up.</p>""")
+    if k == "pay link hop":
+        return _page("Course fees", """<h1>Online course fees</h1><p>Complete your order.</p>
+<p><a href="https://go.hoplink-lab.test/p">Pay now</a></p>""")
+    if k == "pay abroad or cash":
+        return _page("Visa service abroad", """<h1>Visa service</h1><p>Pay the fee by Western Union or cash deposit at any
+branch.</p>""")
+    if k == "pay link landing":
+        return _page("Quick collect", f"<h1>Quick collect</h1><p>Pay to <b>{U[11]}</b></p>")
+    raise ValueError(k)
+
+
 # ------------------------------------------------------------------ entry point
 
 def render(host: str, path: str, headers: dict, method: str = "GET") -> Response:
@@ -204,6 +271,8 @@ def render(host: str, path: str, headers: dict, method: str = "GET") -> Response
         return _page("Not allowed", "<h1>405</h1><p>The lab does not accept submissions.</p>", 405, {"Allow": "GET, HEAD"})
     if h.failure:
         return _failure(h, path)
+    if h.kind.startswith("pay ") or h.kind == "gateway":
+        return _payment(h, path)
     if path in TRAPS or path == "/trap/autopost":
         return _trap(path)
     if path not in ("/", "/index.html"):
