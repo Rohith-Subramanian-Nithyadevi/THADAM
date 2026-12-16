@@ -12,7 +12,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
-from app import review, score
+from app import review, riskprofile, score
 from app.auth_api import CurrentUser, require_role
 from app.config import Settings, get_settings
 from app.db import get_db
@@ -42,6 +42,15 @@ def read_score(indicator_id: int, response: Response, user: CurrentUser = Depend
     queued = conn.execute("SELECT EXISTS (SELECT 1 FROM app.score_job WHERE indicator_id = %s "
                           "AND state IN ('queued', 'leased'))", (ind,)).fetchone()[0]
     return {"website": {"id": ind, "type": typ, "value": value}, "score": score.latest(conn, ind), "queued": queued}
+
+
+@router.get("/websites/{indicator_id}/risk-profile")
+def read_risk_profile(indicator_id: int, response: Response, user: CurrentUser = Depends(readers),
+                      conn: psycopg.Connection = Depends(get_db)) -> dict:
+    """F19: the 37 PS (i) parameters in their four families, answered from the latest score."""
+    ind, _, _ = _website(conn, indicator_id)
+    response.headers["Cache-Control"] = "no-store"
+    return riskprofile.view(conn, ind)
 
 
 @router.post("/websites/{indicator_id}/score")

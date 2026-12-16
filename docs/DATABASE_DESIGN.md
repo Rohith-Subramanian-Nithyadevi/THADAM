@@ -631,6 +631,8 @@ The latest run of a website is the one with the highest id. Design change (C26e)
 Not built yet: `explanation` / `explanation_llm_call_id` (the model's paraphrase, F18). **app.flag_confirmation** is in §4.8 (F12). **cfg.action_rule** above comes with the output record (F21); what-if and back-test with F27.
 
 
+**app.content_scan** (built F19, migration 0018, insert-only): one content analysis of one website visit. `capture_id PK`, `analysed_at`, `status` (`ok`, `too_little_text`, `language_not_supported`, `failed`), `analyser_version`, `facts jsonb` (claims, requests, contacts, trackers, each with the words read), `sketch bigint[]` (hashes of the page's word pieces, GIN index, to find copied pages). No row or `failed` = content facts Unknown. Migration 0018 also ships rule set v3.
+
 ### 4.8 Schema `gov` / `app` — classification, records and review
 
 **gov.website_type** (built F12, migration 0011): `code text PK`, `label_ps text UNIQUE` (verbatim PS (k); "Suspicious website – category undetermined" with an en dash), `label_ta text` (drafts), `sort smallint UNIQUE`, `is_official boolean` (true for the 21), `active boolean`.

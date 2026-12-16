@@ -287,6 +287,11 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 **F18 built 16 Dec.** Payment risk panel, PS (h): `app/payreport.py`, `app/payreport_api.py` (`GET /websites/{id}/payment`, `.csv`), `app/sheets.py` (safe cells), screen `PaymentTab.tsx` (Case view, Payment) with the shared `FlagTable.tsx`. Decisions: C36.
 - Check it: `tests/test_payreport.py`, UI `payment.test.tsx`, mutation `sh /scratch/mutate_payreport.sh`. Results: `docs/results/F18_payment_panel_2026-12-16.txt`.
 
+**F19 built 16 Dec.** Website risk profile, PS (i): migration 0018, `app/content.py` (what the page says and asks for), `app/contentrules.py` (the rules), `app/contentflow.py` (queue, storage, facts), `app/riskprofile.py` (`GET /websites/{id}/risk-profile`), task `thadam.content_tick` in the `doc-worker`, shipped rule set v3 `app/data/rule_config_v3.json`. Screen: Case view, Reasons, button "All 37 checks" (`RiskProfileTable.tsx`). Decisions: C37.
+- Check it: `tests/test_content.py`, `test_content_flow.py`, `test_content_live.py` (lab), UI `profile.test.tsx`, mutation `sh /scratch/mutate_content.sh`. Results: `docs/results/F19_risk_profile_2026-12-16.txt`.
+- Known limit: the automatic visit uses the desktop profile, so a page that shows its scam only to phones (the lab's `green-garden-tips.test`) looks harmless. The phone profile (`android_in`) sees it; visiting every website both ways is not built.
+- Needed from the Wing: a check of the word lists in `app/content.py` (claims, urgency, guaranteed returns, secrets asked for) in English and Tamil.
+
 **Drafts of the next features** (not in the app): `lab-output/wip_F18_F20/` (git-ignored, this laptop only): `draft18/`, `draft19/`, `draft20/` with `wire18.py`, `wire19.py`, `wire20.py` (argument: `backend`). Then F21 and F22.
 
 ## 7. Open questions for the owner

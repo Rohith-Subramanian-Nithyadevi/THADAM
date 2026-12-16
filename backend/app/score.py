@@ -148,7 +148,7 @@ def _statuses(conn, ids: list[int]) -> list[dict]:
 
 def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
     """Every fact the rules read, for one website, as plain JSON values (sorted, so the file is reproducible)."""
-    from app import enrich, payflow
+    from app import contentflow, enrich, payflow
 
     typ, value = conn.execute("SELECT type::text, value_norm FROM app.indicator WHERE id = %s", (ind_id,)).fetchone()
     if typ == "domain":
@@ -200,8 +200,9 @@ def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
                 for nid, nname in near:
                     neighbours.append({"domain": nname,
                                        "statuses": sorted({s["status"] for s in _statuses(conn, [nid])})})
-        lookalikes = [{"matched_domain": m[0], "method": m[1], "score": m[2], "brand": m[3]} for m in conn.execute(
-            "SELECT DISTINCT l.matched_domain, l.method::text, l.score::text, b.name FROM app.lookalike_match l "
+        lookalikes = [{"matched_domain": m[0], "method": m[1], "score": m[2], "brand": m[3],
+                       "known_bad": bool(contentflow.KNOWN_BAD & set(contentflow.known_as(conn, m[4]))) if m[4] else False} for m in conn.execute(
+            "SELECT DISTINCT l.matched_domain, l.method::text, l.score::text, b.name, l.matched_indicator_id FROM app.lookalike_match l "
             "LEFT JOIN cfg.brand b ON b.id = l.brand_id WHERE l.indicator_id = %s ORDER BY 1, 2, 3",
             (domain_id,)).fetchall()]
 
@@ -233,13 +234,16 @@ def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
             hops.append({"host": host, "registrable": _registrable(host)})
         capture = {"id": cap[0], "outcome": cap[1], "scheme": cap[2], "tls": cap[3], "hops": hops}
 
+    pay, page = payflow.facts(conn, ind_id), contentflow.facts(conn, ind_id)  # None = not analysed yet
     return {
         "schema": scoring.INPUTS_SCHEMA, "as_of": as_of.isoformat(),
         "website": {"id": ind_id, "type": typ, "value": value, "registrable": registrable},
         "registration": registration, "dns": dns, "cdn": cdn, "neighbours": neighbours, "lookalikes": lookalikes,
         "statuses": _statuses(conn, family), "complaints": complaints, "capture": capture,
         "intel": intel,
-        "payment": payflow.facts(conn, ind_id),  # F17: None = not analysed yet
+        "payment": pay,  # F17
+        "content": page,  # F19
+        "leads_to": contentflow.leads_to(conn, capture, page, pay, registrable),
     }
 
 

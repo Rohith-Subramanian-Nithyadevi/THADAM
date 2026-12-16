@@ -18,7 +18,7 @@ from tests.test_enrich_flow import TEXTS, FakeLookups
 from tests.test_intake import q
 from tools import scratch_db
 
-V = 2  # the rule set version this THADAM ships (cfg.ship_rule_config, F17)
+V = 3  # the rule set version this THADAM ships (cfg.ship_rule_config, F19)
 
 
 @pytest.fixture()

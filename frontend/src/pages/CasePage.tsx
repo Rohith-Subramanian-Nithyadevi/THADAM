@@ -15,6 +15,7 @@ import BlacklistBox from './BlacklistBox'
 import EvidenceTab from './EvidenceTab'
 import FlagTable from './FlagTable'
 import PaymentTab from './PaymentTab'
+import RiskProfileTable from './RiskProfileTable'
 
 const TABS = ['reasons', 'payment', 'visit', 'domain', 'complaint', 'evidence'] as const
 type Tab = (typeof TABS)[number]
@@ -56,7 +57,7 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
                       <button key={x} type="button" aria-pressed={tab === x} onClick={() => setTab(x)}>{t(`case.tab.${x}`)}</button>
                     ))}
                   </div>
-                  {tab === 'reasons' && <Reasons score={score} me={me} onChanged={reloadScore} onSessionEnded={onSessionEnded} />}
+                  {tab === 'reasons' && <Reasons site={site} score={score} me={me} onChanged={reloadScore} onSessionEnded={onSessionEnded} />}
                   {tab === 'payment' && <PaymentTab site={site} me={me} onChanged={reloadScore} onSessionEnded={onSessionEnded} />}
                   {tab === 'visit' && <Visit site={site} me={me} onSessionEnded={onSessionEnded} />}
                   {tab === 'domain' && <Domain site={site} me={me} onSessionEnded={onSessionEnded} />}
@@ -141,14 +142,15 @@ type Kind = 'found' | 'not_found' | 'unknown' | 'not_applicable'
 const kindOf = (f: Flag): Kind => (!f.applicable ? 'not_applicable' : f.result === true ? 'found' : f.result === false ? 'not_found' : 'unknown')
 const KINDS: Kind[] = ['found', 'unknown', 'not_found', 'not_applicable']
 
-function Reasons({ score, me, onChanged, onSessionEnded }: {
+function Reasons({ site, score, me, onChanged, onSessionEnded }: {
+  site: number
   score: Score | null
   me: Me
   onChanged: () => void
   onSessionEnded: () => void
 }) {
   const { t } = useTranslation()
-  const [kind, setKind] = useState<Kind>('found')
+  const [kind, setKind] = useState<Kind | 'all'>('found')
   if (!score) return <p className="box body pad">{t('case.no_score')}</p>
   return (
     <section>
@@ -158,9 +160,10 @@ function Reasons({ score, me, onChanged, onSessionEnded }: {
             {t(`case.kind.${k}`)} ({score.flags.filter((f) => kindOf(f) === k).length})
           </button>
         ))}
+        <button type="button" aria-pressed={kind === 'all'} onClick={() => setKind('all')}>{t('profile.button')}</button>
       </div>
-      <FlagTable flags={score.flags.filter((f) => kindOf(f) === kind)} name={t(`case.kind.${kind}`)}
-        empty={t(`case.kind_empty.${kind}`)} me={me} onChanged={onChanged} onSessionEnded={onSessionEnded} />
+      {kind === 'all' ? <RiskProfileTable site={site} onSessionEnded={onSessionEnded} /> : <FlagTable flags={score.flags.filter((f) => kindOf(f) === kind)} name={t(`case.kind.${kind}`)}
+        empty={t(`case.kind_empty.${kind}`)} me={me} onChanged={onChanged} onSessionEnded={onSessionEnded} />}
       <p className="small">{t('case.score_note', { version: score.config.version, when: when(score.computed_at) })}
         {!score.config.active && <> {t('case.old_config')}</>}</p>
     </section>

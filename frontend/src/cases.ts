@@ -181,6 +181,14 @@ export interface Payment {
   analysed: boolean; at: string | null; problems: string | null; parameters: PayParameter[]; flags: Flag[]
   findings: PayFinding[]; links: PayLink[]
 }
+// F19: the 37 PS (i) parameters in their four families, answered from the score.
+export type ParameterState = 'found' | 'not_found' | 'unknown' | 'not_applicable'
+export interface RiskProfile {
+  scored: boolean
+  counts: Record<ParameterState, number>
+  families: { family: string; name: string; name_ta: string
+    parameters: { name: string; name_ta: string; state: ParameterState; rules: string[]; reasons: { en: string; ta: string }[] }[] }[]
+}
 export interface IndicatorRow { indicator_id: number; type: string; value: string; source_field: string; role: string; role_source: string }
 
 export interface Bundle { id: number; manifest_sha256: string; created_by: string; created_at: string; has_wacz: boolean }
@@ -225,6 +233,8 @@ export const getCapture = (id: number) => get(`/api/v1/captures/${id}`, has<Capt
 export const getIntel = (site: number) => get(`/api/v1/domains/${site}/intel`, has<Intel>('domain', 'fields'))
 export const getPayment = (site: number) =>
   get(`/api/v1/websites/${site}/payment`, has<Payment>('parameters', 'flags', 'findings', 'links'))
+export const getRiskProfile = (site: number) =>
+  get(`/api/v1/websites/${site}/risk-profile`, has<RiskProfile>('families', 'counts'))
 export const getBlacklist = (site: number) =>
   get(`/api/v1/domains/${site}/blacklist`, has<Blacklist>('state', 'reason', 'items', 'sources'))
 export const getListSources = () => get('/api/v1/intel-sources', has<{ sources: ListSource[] }>('sources'))

@@ -2,7 +2,8 @@
 
 A pure function: score(inputs, config) -> numbers and one outcome per rule. No database, no network, no clock, no
 model: the same input snapshot + the same config text + this file give the same result, so every stored score can be
-recomputed exactly. SCORER_VERSION carries a hash of this file and of the payment rules (payrules.py, F17).
+recomputed exactly. SCORER_VERSION carries a hash of this file, of the payment rules (payrules.py, F17)
+and of the content rules (contentrules.py, F19).
 
 Three-valued rules: each applicable rule is TRUE, FALSE or UNKNOWN (None).
   A = applicable rules, E = A without UNKNOWN, T = TRUE rules in E.
@@ -40,7 +41,7 @@ PCT_RE = re.compile(r"^\d{1,3}(\.\d{1,4})?$")
 
 _HERE = Path(__file__).parent
 SCORER_VERSION = "scorer-1+" + hashlib.sha256(
-    b"".join((_HERE / n).read_bytes() for n in ("scoring.py", "payrules.py"))).hexdigest()[:12]
+    b"".join((_HERE / n).read_bytes() for n in ("scoring.py", "payrules.py", "contentrules.py"))).hexdigest()[:12]
 
 
 @dataclass
@@ -524,7 +525,7 @@ def example_inputs(as_of: str) -> dict:
     return {"schema": INPUTS_SCHEMA, "as_of": as_of,
             "website": {"id": 0, "type": "domain", "value": "example.test", "registrable": "example.test"},
             "registration": None, "dns": [], "cdn": "unknown", "neighbours": None, "lookalikes": [],
-            "statuses": [], "complaints": 1, "capture": None, "payment": None}
+            "statuses": [], "complaints": 1, "capture": None, "payment": None, "content": None, "leads_to": None}
 
 
 # ------------------------------------------------------------------ the seed config (PLACEHOLDER values)
@@ -665,4 +666,14 @@ def _switch_on(config: dict, built: dict[str, str], note: str) -> dict:
 SEED_V2 = _switch_on(SEED_V1, payrules.BUILT, (
     "PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Shipped v2 (F17): payment rules P01 to P16 and I07 are now checked. Weights, "
     "thresholds and hard rules are still the starting values of v1, for the Cyber Crime Wing to change."))
-SEED_CONFIG = SEED_V2  # the rule set this version of THADAM ships
+
+# v3 (F19): the same weights, levels and hard rules; the website content rules, D04 and I05 are switched on.
+from app import contentrules  # noqa: E402
+
+DETECTORS.update(contentrules.CHECKS)
+SEED_V3 = {**_switch_on(SEED_V2, contentrules.BUILT, (
+    "PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Shipped v3 (F19): the website content rules C01 to C08, C10, C11 and X01, and "
+    "D04, I05, I06 are now checked, so every rule is. Weights, thresholds and hard rules are still starting values, for the "
+    "Cyber Crime Wing to change.")),
+    "params": {**SEED_V2["params"], "same_content_pct": 80, "similar_content_pct": 50, "min_malicious_on_address": 2}}
+SEED_CONFIG = SEED_V3  # the rule set this version of THADAM ships

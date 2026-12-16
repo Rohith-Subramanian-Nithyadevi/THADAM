@@ -263,6 +263,7 @@ BUILT = {"D01": "recent_registration", "D02": "registration_hidden", "D03": "inf
          "D09": "ip_change", "C09": "redirect_offsite", "I01": "prior_complaints", "I02": "internal_reports",
          "I03": "prior_action", "I04": "blacklisted_neighbour"}
 BUILT.update(S.payrules.BUILT)  # F17
+BUILT.update(S.contentrules.BUILT)  # F19
 
 
 def test_seed_has_the_44_ps_rules_in_order_with_verbatim_references():
@@ -284,14 +285,10 @@ def test_seed_has_the_44_ps_rules_in_order_with_verbatim_references():
         assert 1 <= r["weight"] <= 10 and r["title_en"] and r["title_ta"]
 
 
-def test_seed_detectors_30_built_14_waiting_for_their_feature():
+def test_seed_detectors_all_44_are_built():
     rules = {r["code"]: r for r in S.SEED_CONFIG["rules"]}
     assert {c: r["detector"] for c, r in rules.items() if r["detector"] != "not_built"} == BUILT
-    waiting = {c: r["needs"] for c, r in rules.items() if r["detector"] == "not_built"}
-    assert len(waiting) == 14
-    assert all(rules[f"P{i:02d}"]["detector"] != "not_built" and "needs" not in rules[f"P{i:02d}"] for i in range(1, 17))
-    assert waiting["D04"] == "F16" and waiting["I05"] == "F16"
-    assert waiting["C01"] == "F19" and waiting["X01"] == "F19"
+    assert len(BUILT) == 44 and not any("needs" in r for r in rules.values())
 
 
 def test_seed_levels_hard_rules_and_placeholder_label():
@@ -304,7 +301,7 @@ def test_seed_levels_hard_rules_and_placeholder_label():
 
 
 def test_a_rule_waiting_for_its_feature_is_unknown_with_the_reason():
-    r = S.score(S.example_inputs(AS_OF), S.SEED_CONFIG)
+    r = S.score(S.example_inputs(AS_OF), S.SEED_V2)  # v2 still waits for F19
     c01 = next(f for f in r["flags"] if f["rule_code"] == "C01")
     assert c01["applicable"] is True and c01["result"] is None
     assert "not built yet" in c01["reason_en"] and "F19" in c01["reason_en"] and c01["reason_ta"]
@@ -493,6 +490,7 @@ def test_scorer_version_names_the_code():
 
 
 SEED_V2_SHA256 = "9cde9fbec157537ef493ac16039849f7a12e4cb5b36096cb4dafcac4b1204180"
+SEED_V3_SHA256 = "73f3edd6d7d45762672855b36e49c1a8fd7424ffd9361338aaff8cbdcdbd1aef"
 SEED_V1_SHA256 = "12ba3fd2a687c97a07fb652a2dc4ebe77fdce2d3fc974cb409c826ae60e35dba"
 
 
@@ -503,6 +501,17 @@ def test_seed_v1_is_frozen_in_its_data_file():
     raw = (Path(S.__file__).parent / "data" / "rule_config_v1.json").read_bytes()
     assert raw.decode("utf-8") == S.canonical(S.SEED_V1)
     assert S.config_hash(S.SEED_V1) == SEED_V1_SHA256
+
+
+def test_shipped_v3_is_frozen_and_changes_only_detectors_and_new_limits():
+    from pathlib import Path
+
+    raw = (Path(S.__file__).parent / "data" / "rule_config_v3.json").read_bytes()
+    assert raw.decode("utf-8") == S.canonical(S.SEED_V3) and S.config_hash(S.SEED_V3) == SEED_V3_SHA256
+    assert all(S.SEED_V3[k] == S.SEED_V1[k] for k in ("schema", "levels", "hard_rules"))
+    assert S.SEED_V2["params"].items() <= S.SEED_V3["params"].items() and S.validate_config(S.SEED_V3) == []
+    strip = lambda rs: [{k: v for k, v in r.items() if k not in ("detector", "needs")} for r in rs]
+    assert strip(S.SEED_V1["rules"]) == strip(S.SEED_V3["rules"])
 
 
 def test_shipped_v2_is_frozen_and_changes_only_detectors():

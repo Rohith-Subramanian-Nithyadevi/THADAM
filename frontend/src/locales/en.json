@@ -776,5 +776,14 @@
       "explanation": "AI Explanation",
       "human": "Human Verification"
     }
+  },
+  "profile": {
+    "button": "All 37 checks",
+    "state": {
+      "found": "Found",
+      "not_found": "Checked, not found",
+      "unknown": "Unknown",
+      "not_applicable": "Does not apply"
+    }
   }
 }

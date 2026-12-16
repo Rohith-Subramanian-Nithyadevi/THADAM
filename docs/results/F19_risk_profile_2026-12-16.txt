@@ -1,0 +1,14 @@
+F19 Website risk profile, PS (i) - MEASURED 16 Dec 2026 (IST), owner's dev laptop, SYNTHETIC data only.
+
+Full scripts/test.ps1: backend 1542 passed in 40 min; UI 107 passed; isolation 20/20.
+tests/test_content_live.py 12 passed: the ten lab scam sites visited by the real browser; each raised the content red flags it was
+built with, with the words read. green-garden-tips.test was visited with the phone profile: it hides its scam from desktops.
+Mutation check backend/tools/mutate_content.sh: 25 of 25 caught. N4, N10, N20, N21, N24 and N25 were not caught at first: tests
+were added or corrected and those lines run again. Two of the first new tests were themselves wrong and were repaired.
+Real browser (Chromium, lab mode, 1366x768, keyboard only): all 37 PS (i) parameters of https://quickprofit-trade.test/ shown
+(11 found, 20 checked and not found, 6 unknown), English and Tamil, no sideways scroll, no browser errors.
+Shipped rule set v3: 44 of 44 rules are built (v2: 30). On that website 38 of 44 criteria could be checked (before F19: 25).
+
+Not covered: real websites. The word lists are PLACEHOLDER and were written by the author of the lab pages, so the lab result says
+only that the parts work together, not how often they are right on real fraud pages. Cloaked pages are missed by the automatic
+desktop visit. A Tamil speaker has not checked the Tamil lists or reasons.
