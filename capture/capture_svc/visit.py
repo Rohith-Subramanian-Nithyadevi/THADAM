@@ -148,7 +148,7 @@ def check_tls(host: str, port: int, token: str, lab: bool) -> dict:
             return {"checked": True, "valid": True, "trust": trust, "protocol": s.version(),
                     "subject": dict(x[0] for x in cert.get("subject", ())),
                     "issuer": dict(x[0] for x in cert.get("issuer", ())),
-                    "not_before": cert.get("notBefore"), "not_after": cert.get("notAfter"),
+                    "serial": cert.get("serialNumber"), "not_before": cert.get("notBefore"), "not_after": cert.get("notAfter"),
                     "san": [v for k, v in cert.get("subjectAltName", ()) if k == "DNS"][:50]}
     except ssl.SSLCertVerificationError as exc:
         return {"checked": True, "valid": False, "trust": trust, "error": exc.verify_message or str(exc)[:200]}

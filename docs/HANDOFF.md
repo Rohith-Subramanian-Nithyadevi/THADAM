@@ -301,6 +301,8 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 
 **Drafts of the next features** (not in the app): `lab-output/wip_F18_F20/` (git-ignored, this laptop only): `draft18/`, `draft19/`, `draft20/` with `wire18.py`, `wire19.py`, `wire20.py` (argument: `backend`). Then F21 and F22.
 
+**F22 built 16 Dec (PARTIAL).** Campaigns: `app/campaign.py`, `app/campaign_api.py` (`/campaigns*`), migration 0020, screen `CampaignsPage.tsx`. Check it: `tests/test_campaign.py`, UI `campaign.test.tsx`, mutation `sh /scratch/mutate_campaign.sh`. Favicon matching not built; the certificate serial is recorded from this version on. The lab NCRP file picks payment IDs at random, so it puts most lab sites into one campaign. Open: should one complaint be enough to join two websites (today yes)? Model: `thadam-roles` imported on the owner's laptop 16 Dec.
+
 ## 7. Open questions for the owner
 - F14: **the BNS / IT Act table (A12) is not in the project files.** Please send it again; until then the officer types the provisions. Also needed from the Wing or counsel: office name and address, response period, the direction's wording, and a Tamil speaker's check of the notice text.
 - F11: the seed weights, levels (25/50/75), hard rules (D07, P08 → at least High) and parameters (90 days, 30 days, 2 complaints, 1 neighbour) are PLACEHOLDER starting values. The Wing should set them (a new config version; v1 stays as it is).

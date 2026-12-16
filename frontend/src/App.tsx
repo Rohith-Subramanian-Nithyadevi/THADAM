@@ -5,6 +5,7 @@ import HealthPage from './pages/HealthPage'
 import SignIn, { type Notice } from './pages/SignIn'
 import UsersPage from './pages/UsersPage'
 import BlacklistsPage from './pages/BlacklistsPage'
+import CampaignsPage from './pages/CampaignsPage'
 import IntakePage from './pages/IntakePage'
 import QueuePage, { START } from './pages/QueuePage'
 import CasePage from './pages/CasePage'
@@ -17,7 +18,7 @@ interface HealthState {
 
 type Auth = { kind: 'checking' } | { kind: 'out'; notice: Notice } | { kind: 'in'; me: Me }
 
-const PATHS: Record<Exclude<Page, 'case'>, string> = { health: '/', users: '/users', intake: '/intake', queue: '/queue', blacklists: '/blacklists' }
+const PATHS: Record<Exclude<Page, 'case'>, string> = { health: '/', users: '/users', intake: '/intake', queue: '/queue', blacklists: '/blacklists', campaigns: '/campaigns' }
 
 // /case/12 is the case view of record 12.
 function caseFromPath(): number | null {
@@ -36,7 +37,7 @@ function pageFromPath(): Page {
 function allowed(me: Me, page: Page): boolean {
   return page === 'health' || ((page === 'users' || page === 'blacklists') && me.role === 'admin') ||
     (page === 'intake' && (me.role === 'analyst' || me.role === 'reviewer')) ||
-    ((page === 'queue' || page === 'case') && me.role !== 'admin')
+    ((page === 'queue' || page === 'case' || page === 'campaigns') && me.role !== 'admin')
 }
 
 export default function App() {
@@ -110,6 +111,7 @@ export default function App() {
       )}
       {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
       {me && shown === 'blacklists' && <BlacklistsPage onSessionEnded={sessionEnded} />}
+      {me && shown === 'campaigns' && <CampaignsPage me={me} onSessionEnded={sessionEnded} />}
       {me && shown === 'intake' && <IntakePage onSessionEnded={sessionEnded} />}
       {me && shown === 'queue' && (
         <QueuePage filter={filter} onFilter={setFilter} onOpen={openCase} onSessionEnded={sessionEnded} />

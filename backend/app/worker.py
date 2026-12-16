@@ -43,6 +43,7 @@ celery_app.conf.update(
         # F20: AI suggestions for records that need one (llm-worker). A tick nobody took in time is dropped.
         "classify-tick": {"task": "thadam.classify_tick", "schedule": 30.0, "args": [settings.postgres_db],
                           "options": {"expires": 25}},
+        "campaign-tick": {"task": "thadam.campaign_tick", "schedule": 60.0, "args": [settings.postgres_db]},
         "notice-tick": {"task": "thadam.notice_tick", "schedule": 15.0, "args": [settings.postgres_db]},
     },
 )
@@ -205,3 +206,13 @@ def classify_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return classifyflow.tick(settings)
+
+
+@celery_app.task(name="thadam.campaign_tick")
+def campaign_tick(db_name: str) -> dict | str:
+    """F22: find the links between websites again and regroup the campaigns."""
+    from app import campaign
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return campaign.tick(settings)

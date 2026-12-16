@@ -711,6 +711,8 @@ Consequence for the demo: at least **two Reviewer accounts** are needed (one dec
 
 ### 4.9 Schema `app` / `cfg` — campaigns and graph
 
+**Built in F22 (migration 0020, 16 Dec; DECISIONS C40).** Changes from the design below: edges join `app.domain` rows (one node per website) and carry `active`; `app.campaign` has only `id`, `status`, `created_at` (the code CMP-year-id is derived; no fingerprint yet, F24); `campaign_member` holds one campaign per website and no reason column; analyst decisions are in the new insert-only `app.campaign_override`; `campaign_event` is insert-only. Favicon matching is not built.
+
 **cfg.edge_type**: `code text PK`, `strength text CHECK IN ('strong','weak')`, `description_en`, `description_ta`. Seed: strong = same payment ID, same page template (TLSH), same favicon hash, same analytics ID, same phone/Telegram contact, same certificate serial, redirects_to; weak = same IP, same ASN, same nameserver, same registrar, registration burst.
 
 **app.edge**

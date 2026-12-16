@@ -228,3 +228,10 @@ label.radio { display: flex; gap: 8px; font-weight: 400; margin: 4px 0; align-it
 .ai { border-bottom: 1px solid var(--line); margin-bottom: 12px; padding-bottom: 8px; }
 .ai h3 { font-size: 14px; margin: 0 0 4px; color: var(--navy); }
 .ai summary { cursor: pointer; font-size: 13px; padding: 3px 0; }
+
+/* F22 campaign drawing */
+.graph { display: block; width: 100%; max-width: 600px; margin: 8px 0; }
+.graph circle { fill: currentColor; }
+.graph text { fill: currentColor; font-size: 13px; }
+.graph .edge-strong { stroke: currentColor; stroke-width: 2; }
+.graph .edge-weak { stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 5; }

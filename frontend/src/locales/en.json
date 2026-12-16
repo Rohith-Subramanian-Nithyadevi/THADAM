@@ -18,7 +18,8 @@
     "users": "Users",
     "intake": "Intake",
     "queue": "Triage queue",
-    "blacklists": "Blacklists"
+    "blacklists": "Blacklists",
+    "campaigns": "Campaigns"
   },
   "lab": {
     "title": "LAB MODE.",
@@ -853,5 +854,61 @@
       "Notice": "Notice",
       "Other": "Other"
     }
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "what": "Websites that share something strong, such as the same payment ID, grouped together.",
+    "next": "Open a campaign to see why its websites are linked.",
+    "none": "No campaign yet. A campaign appears when two or more websites share a strong link.",
+    "summary": "{{websites}} websites, {{complaints}} complaints",
+    "amount": "Reported loss: Rs {{amount}}",
+    "lead": "A link is a lead to check, not proof that the same people run these websites.",
+    "legend": "Solid line: strong link. Dashed line: weak link, which never joins websites on its own.",
+    "links": "Why linked",
+    "strong": "Strong",
+    "weak": "Weak",
+    "reason": "Reason for the change (kept in the history)",
+    "reason_needed": "Write a reason first.",
+    "take_out": "Take a website out",
+    "do_split": "Take out",
+    "join_with": "Join with campaign",
+    "do_merge": "Join",
+    "set_status": "Change status",
+    "do_status": "Save status",
+    "choose": "Choose",
+    "history": "History",
+    "col": {
+      "code": "Campaign",
+      "websites": "Websites",
+      "complaints": "Complaints",
+      "amount": "Reported loss (Rs)",
+      "status": "Status",
+      "pair": "Websites",
+      "why": "What they share",
+      "proof": "Where it was seen"
+    },
+    "status": {
+      "open": "Open",
+      "actioned": "Actioned",
+      "closed": "Closed"
+    },
+    "source": {
+      "complaint": "complaint revision",
+      "capture": "visit",
+      "dns": "DNS lookup",
+      "ip_rdap": "address record",
+      "registration": "registration record"
+    },
+    "event": {
+      "created": "Campaign created",
+      "member_added": "Website added",
+      "member_removed": "Website removed",
+      "merged_into": "Website moved to another campaign",
+      "split": "Website taken out",
+      "merge": "Joined with another campaign",
+      "status": "Status changed"
+    },
+    "show_weak": "Show {{n}} weak links",
+    "hide_weak": "Hide weak links"
   }
 }
