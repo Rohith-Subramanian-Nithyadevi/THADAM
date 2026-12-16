@@ -4,6 +4,7 @@ import Shell, { type Page } from './components/Shell'
 import HealthPage from './pages/HealthPage'
 import SignIn, { type Notice } from './pages/SignIn'
 import UsersPage from './pages/UsersPage'
+import BlacklistsPage from './pages/BlacklistsPage'
 import IntakePage from './pages/IntakePage'
 import QueuePage, { START } from './pages/QueuePage'
 import CasePage from './pages/CasePage'
@@ -16,7 +17,7 @@ interface HealthState {
 
 type Auth = { kind: 'checking' } | { kind: 'out'; notice: Notice } | { kind: 'in'; me: Me }
 
-const PATHS: Record<Exclude<Page, 'case'>, string> = { health: '/', users: '/users', intake: '/intake', queue: '/queue' }
+const PATHS: Record<Exclude<Page, 'case'>, string> = { health: '/', users: '/users', intake: '/intake', queue: '/queue', blacklists: '/blacklists' }
 
 // /case/12 is the case view of record 12.
 function caseFromPath(): number | null {
@@ -27,12 +28,13 @@ function caseFromPath(): number | null {
 function pageFromPath(): Page {
   const path = window.location.pathname.replace(/\/+$/, '')
   if (caseFromPath() !== null) return 'case'
-  return path === '/users' ? 'users' : path === '/intake' ? 'intake' : path === '/queue' ? 'queue' : 'health'
+  const found = (Object.keys(PATHS) as (keyof typeof PATHS)[]).find((p) => PATHS[p] === path)
+  return found ?? 'health'
 }
 
 // Screens an account may open (no menu item, and no screen, for what the role may not use).
 function allowed(me: Me, page: Page): boolean {
-  return page === 'health' || (page === 'users' && me.role === 'admin') ||
+  return page === 'health' || ((page === 'users' || page === 'blacklists') && me.role === 'admin') ||
     (page === 'intake' && (me.role === 'analyst' || me.role === 'reviewer')) ||
     ((page === 'queue' || page === 'case') && me.role !== 'admin')
 }
@@ -107,6 +109,7 @@ export default function App() {
         <HealthPage loading={health.loading} result={health.result} onCheck={() => void check()} />
       )}
       {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
+      {me && shown === 'blacklists' && <BlacklistsPage onSessionEnded={sessionEnded} />}
       {me && shown === 'intake' && <IntakePage onSessionEnded={sessionEnded} />}
       {me && shown === 'queue' && (
         <QueuePage filter={filter} onFilter={setFilter} onOpen={openCase} onSessionEnded={sessionEnded} />

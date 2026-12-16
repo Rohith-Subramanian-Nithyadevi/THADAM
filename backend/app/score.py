@@ -209,6 +209,14 @@ def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
         "SELECT count(DISTINCT cr.complaint_id) FROM app.sighting s JOIN app.complaint_revision cr "
         "ON cr.id = s.complaint_revision_id WHERE s.indicator_id = ANY(%s)", (family,)).fetchone()[0]
 
+    intel = None  # F16: the latest stored blacklist check of the domain
+    if domain_id is not None:
+        c = conn.execute("SELECT state::text, checked_at, sources FROM app.intel_check WHERE indicator_id = %s "
+                         "ORDER BY id DESC LIMIT 1", (domain_id,)).fetchone()
+        if c:
+            intel = {"state": c[0], "checked_at": _iso(c[1]), "sources": [
+                {k: s.get(k) for k in ("source", "current", "listed")} for s in c[2]]}
+
     capture_ids = [ind_id] if typ == "url" else family
     cap = conn.execute(
         "SELECT c.id, c.outcome::text, c.scheme, c.tls FROM app.capture c JOIN app.capture_job j ON j.id = c.job_id "
@@ -230,6 +238,7 @@ def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
         "website": {"id": ind_id, "type": typ, "value": value, "registrable": registrable},
         "registration": registration, "dns": dns, "cdn": cdn, "neighbours": neighbours, "lookalikes": lookalikes,
         "statuses": _statuses(conn, family), "complaints": complaints, "capture": capture,
+        "intel": intel,
         "payment": None,  # F17 not built: payment modes unknown
     }
 

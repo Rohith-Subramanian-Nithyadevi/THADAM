@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
-from app import __version__, capture, enrich, review, score, wacz
+from app import __version__, capture, enrich, intel, review, score, wacz
 from app.audit import record_event
 from app.blobstore import BlobCorrupt, BlobMissing, BlobStore
 from app.bundlecheck import (BUNDLE_SCHEMA, MANIFEST, SEAL, SEAL_SCHEMA, SUMS, canonical, check_seal, check_zip,
@@ -140,9 +140,13 @@ def source_facts(conn, record_id: int, ind_id: int, domain_id: int | None) -> di
         "SELECT i.value_norm, f.status::text, f.source, f.reason, f.valid_from FROM app.indicator_status_fact f "
         "JOIN app.indicator i ON i.id = f.indicator_id WHERE f.indicator_id = ANY(%s) AND f.valid_to IS NULL "
         "ORDER BY f.id", (ids,)).fetchall()
+    check = conn.execute("SELECT checked_at, state::text, reason_en, sources, related, prior_complaints, prior_actions "
+                         "FROM app.intel_check WHERE indicator_id = %s ORDER BY id DESC LIMIT 1", (domain_id,)).fetchone()
     return _plain({
         "complaint_source": {"ncrp_ack_no": ack, "file_name": name, "file_sha256": sha, "received_at": uploaded},
         "statuses": [dict(zip(("value", "status", "source", "reason", "since"), s)) for s in statuses],
+        "blacklist_check": dict(zip(("checked_at", "state", "reason", "sources", "related", "previous_complaints",
+                                     "previous_actions"), check)) if check else None,  # F16, PS (f)
         "domain_intelligence": enrich.profile_for(conn, domain_id) if domain_id else None})
 
 
@@ -171,6 +175,8 @@ def ps_items(website: str, cap: dict | None, paths: dict[str, str], pay: dict | 
     pay_why = why or (PAYMENT_NOT_BUILT if pay is None else None)
     refs = ["NCRP file: " + sources["complaint_source"]["ncrp_ack_no"]]
     refs += sorted({f"{s['status']}: {s['source']}" for s in sources["statuses"]})
+    if sources.get("blacklist_check"):
+        refs.append(f"Blacklist check: {intel.STATES[sources['blacklist_check']['state']]}")
     refs += [r for r, role in (("RDAP reply", "raw_rdap"), ("WHOIS reply", "raw_whois")) if role in paths]
     when = None
     if cap is not None:

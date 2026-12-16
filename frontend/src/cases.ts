@@ -132,6 +132,43 @@ export interface Capture {
 export interface IntelField { field: string; state: 'available' | 'none' | 'unknown'; value?: unknown; source?: string | null; reason?: string | null; disagreement?: unknown }
 export interface Intel { domain: string; fields: IntelField[] }
 
+export type BlacklistState = 'confirmed_blacklisted' | 'reported' | 'suspected' | 'not_found' | 'unknown'
+export interface Blacklist {
+  state: BlacklistState
+  state_label: string
+  reason: { en: string; ta: string }
+  items: {
+    blacklisted_domain: string | null
+    source: string | null
+    blacklist_time: { listed_at: string | null; copy_refreshed_at: string | null } | null
+    category: string | null
+    reliability: number | string | null
+    previous_complaints: number
+    previous_actions: number
+    related_blacklisted: { domain: string; link: string; why: string }[]
+  }
+  sources: { source: string; name: string; current: boolean; refreshed_at: string | null; listed: boolean }[]
+}
+
+export interface ListSource {
+  code: string
+  name: string
+  kind: 'lab_feed' | 'file_list'
+  reliability: number | string
+  ttl_hours: number
+  licence_note: string
+  authorised: boolean
+  enabled: boolean
+  lab_only: boolean
+  is_placeholder: boolean
+  entries: number
+  in_use: boolean
+  current: boolean
+  refreshed_at: string | null
+  last_status: string | null
+  last_detail: string | null
+}
+
 export interface IndicatorRow { indicator_id: number; type: string; value: string; source_field: string; role: string; role_source: string }
 
 export interface Bundle { id: number; manifest_sha256: string; created_by: string; created_at: string; has_wacz: boolean }
@@ -174,6 +211,29 @@ export const getCaptures = (site: number) =>
   get(`/api/v1/websites/${site}/captures`, has<{ captures: CaptureRow[] }>('captures'))
 export const getCapture = (id: number) => get(`/api/v1/captures/${id}`, has<Capture>('capture_id', 'hops', 'files'))
 export const getIntel = (site: number) => get(`/api/v1/domains/${site}/intel`, has<Intel>('domain', 'fields'))
+export const getBlacklist = (site: number) =>
+  get(`/api/v1/domains/${site}/blacklist`, has<Blacklist>('state', 'reason', 'items', 'sources'))
+export const getListSources = () => get('/api/v1/intel-sources', has<{ sources: ListSource[] }>('sources'))
+export const switchSource = (code: string, enabled: boolean) =>
+  post(`/api/v1/intel-sources/${code}/enabled`, { enabled }, has<object>('code', 'enabled'), 200)
+
+/** The file itself is the body. A refused list comes back with the reason in words, e.g. "list has no 'value' column". */
+export async function loadList(code: string, file: File): Promise<Call<{ entries: number; bad_rows: number }>> {
+  try {
+    const r = await fetch(`/api/v1/intel-sources/${code}/list`, {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/octet-stream', 'X-Requested-With': 'thadam' },
+      body: file,
+    })
+    const body: unknown = await r.json().catch(() => null)
+    if (r.status === 422 && obj(body) && obj(body.detail)) return { kind: 'error', status: 422, detail: String(body.detail.reason) }
+    return toCall({ status: r.status, body }, 201, has<{ entries: number; bad_rows: number }>('entries', 'bad_rows'))
+  } catch {
+    return { kind: 'unreachable' }
+  }
+}
 export const getIndicators = (rev: number) =>
   get(`/api/v1/revisions/${rev}/indicators`, has<{ indicators: IndicatorRow[]; extracted: boolean }>('indicators'))
 export const getWebsiteTypes = () => get('/api/v1/website-types', has<{ website_types: WebsiteType[] }>('website_types'))

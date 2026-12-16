@@ -204,7 +204,8 @@ describe('Case view: score and reasons', () => {
   it('a failed part is an error, not an empty answer', async () => {
     await openCase({ 'GET /api/v1/domains/101/intel': [{ detail: 'x' }, 500] })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Domain' }))
-    expect((await screen.findByRole('alert')).textContent).toContain('This part could not be loaded.')
+    const alerts = await screen.findAllByRole('alert') // the lookups and the blacklist check
+    expect(alerts.map((x) => x.textContent?.includes('This part could not be loaded.'))).toEqual([true, true])
   })
 })
 

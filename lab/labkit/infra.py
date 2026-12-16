@@ -168,6 +168,11 @@ def whois_text(name: str) -> str:
     return "\r\n".join(lines) + "\r\n"
 
 
+def blacklist_csv() -> bytes:
+    """F16: the SYNTHETIC blacklist feed."""
+    return "".join(",".join(row) + "\r\n" for row in (("value", "category", "listed_at"), *catalog.BLACKLIST)).encode()
+
+
 class RdapHandler(BaseHTTPRequestHandler):
     server_version = "lab-rdap (SYNTHETIC)"
     sys_version = ""
@@ -187,6 +192,8 @@ class RdapHandler(BaseHTTPRequestHandler):
             return self._send(200, b"ok", "text/plain")
         if path == "/ca.pem":
             return self._send(200, self.ca_pem, "application/x-pem-file")
+        if path == "/feeds/blacklist.csv":  # F16
+            return self._send(200, blacklist_csv(), "text/csv; charset=utf-8")
         if path.startswith("/domain/"):
             doc = rdap_domain(path.removeprefix("/domain/").lower())
             if doc:

@@ -11,6 +11,7 @@ import {
 } from '../cases'
 import { LevelBadge, StatusBadge, useLabel, Value, when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import BlacklistBox from './BlacklistBox'
 import EvidenceTab from './EvidenceTab'
 
 const TABS = ['reasons', 'visit', 'domain', 'complaint', 'evidence'] as const
@@ -323,6 +324,7 @@ function Domain({ site, me, onSessionEnded }: { site: number; me: Me; onSessionE
   const corr = useLoad<Correlation>(useCallback(() => getCorrelation(site), [site]), onSessionEnded)
   return (
     <section>
+      <BlacklistBox site={site} onSessionEnded={onSessionEnded} />
       <Ask ask={() => askIntel(site)} name={t('case.domain.again')} me={me} onAsked={() => void intel.reload()} onSessionEnded={onSessionEnded} />
       {corr.data && corr.data.lookalikes.length > 0 && (
         <div className="box list">

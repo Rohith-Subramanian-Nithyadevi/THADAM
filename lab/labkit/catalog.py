@@ -68,7 +68,16 @@ HOSTS = {h.name: h for h in ALL_HOSTS}
 # Lab infrastructure names (all answer with INFRA_IP).
 NAMESERVERS = ("ns1.lab-dns.test", "ns2.lab-dns.test")
 MAIL_HOST = "mx.lab-mail.test"
-INFRA_NAMES = NAMESERVERS + (MAIL_HOST, "rdap.lab.test", "whois.lab.test")
+INFRA_NAMES = NAMESERVERS + (MAIL_HOST, "rdap.lab.test", "whois.lab.test", "feed.lab.test")
+
+# F16: the SYNTHETIC blacklist served at http://feed.lab.test/feeds/blacklist.csv. A listed site, a listed address on a
+# site that is not listed itself, and a name no lab site uses. The other lab sites are not on it.
+BLACKLIST = (
+    ("quickprofit-trade.test", "investment scam (SYNTHETIC)", "2026-12-01T10:00:00Z"),
+    ("kyc-update-labbank.test", "bank impersonation (SYNTHETIC)", "2026-12-08T09:30:00Z"),
+    ("https://instaloan-cash.test/apply", "loan scam (SYNTHETIC)", "2026-12-02T00:00:00Z"),
+    ("pay.gov-scheme-subsidy.test", "fake government (SYNTHETIC)", "2026-12-05T00:00:00Z"),
+)
 
 REGISTRARS = (
     {"name": "Lab Registrar One (SYNTHETIC)", "iana_id": "9991", "abuse_email": "abuse@lab-registrar-one.test",

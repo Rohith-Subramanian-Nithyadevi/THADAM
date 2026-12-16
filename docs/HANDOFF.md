@@ -276,10 +276,13 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Check it: UI tests `frontend/src/test/cases.test.tsx`, API `tests/test_triage.py`, speed `python -m tools.bench_queue 50000` (tests container). Results: `docs/results/F15_screens_2026-12-15.txt`.
 - To see it with data: `scripts/start.ps1 -Lab`, `scripts/seed-demo.ps1`, `scripts/lab-ncrp.ps1 -Seed 7 -Rows 60`, sign in as `demo.analyst1`, upload the CSV from `lab-output` in Intake.
 
+**F16 built 16 Dec.** Blacklist checks, PS (f): migration 0016, `app/intel.py` (reading lists, checking, the five states), `app/intel_api.py`, beat `thadam.intel_tick` 30 s; screens `BlacklistBox.tsx` (case view, Domain) and `BlacklistsPage.tsx` (Admin). Decisions: C34.
+- Check it: `tests/test_intel.py`, `tests/test_intel_live.py` (lab), mutation `sh /scratch/mutate_intel.sh`. Results: `docs/results/F16_blacklist_2026-12-16.txt`.
+- Needed from the owner: which internet feeds may be used (terms), or a list file from the Wing.
+
 **Stopped here 15 Dec (usage limit).** Next, in this order:
 1. F15 is finished: full `scripts/test.ps1` backend 1274 passed, isolation 20/20.
-2. F16 and F17 are DRAFTS, not in the app: `lab-output/wip_F16_F17/` (git-ignored, this laptop only). `draft16/`, `draft17/` hold new files; `wire16.py`, `wire17.py` (argument: `backend`) and `infra16.py`, `infra17.py` (argument: repo root) make the edits to existing files; apply 16 before 17. The helper `.sh` files still name the old scratch folder.
-   - F16 (blacklists): 40 tests passed earlier on staging. Not run: live lab test, `mutate_intel.sh`. Still to write: Blacklist part in the Domain tab, Admin page for the sources, docs (C34). It also fixes an F08 bug: a link on `www.x` was never tied to domain `x`.
+2. F16 is in the app now. F17 is still a DRAFT, not in the app: `lab-output/wip_F16_F17/` (git-ignored, this laptop only). `draft16/`, `draft17/` hold new files; `wire16.py`, `wire17.py` (argument: `backend`) and `infra16.py`, `infra17.py` (argument: repo root) make the edits to existing files; apply 16 before 17. The helper `.sh` files still name the old scratch folder.
    - F17 (payments): last staging runs passed for the analysis, storage and link tests. Not run: live lab test, full suite. Still to write: mutation script, `zxing-cpp==3.2.2` and `pillow==13.0.0` in `requirements.in` and the lock, docs (C35). `rule_config_v2.json` sha256 9cde9fbe...4180; `lab_static/` goes to `lab/labkit/static/`.
 3. Then F18 to F22 (not started).
 

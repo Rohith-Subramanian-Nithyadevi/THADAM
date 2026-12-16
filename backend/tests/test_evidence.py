@@ -103,6 +103,18 @@ def test_bundle_lists_all_12_ps_items_in_order(visited, client, db):
     assert m["label"] == "SYNTHETIC test data"
 
 
+def test_the_blacklist_answer_is_a_source_reference(visited, client, settings, db):
+    from app import intel
+
+    intel.tick(settings, None, lambda *a: ("timeout", "no answer", None))  # no usable list: the answer is Unknown
+    got = make(client, record_id(db))
+    item = got["manifest"]["ps_items"][11]
+    assert "Blacklist check: Unknown" in item["value"]
+    facts = json.loads(zipfile.ZipFile(io.BytesIO(zipped(client, got["bundle"]["id"]))).read("sources/sources.json"))
+    assert facts["blacklist_check"]["state"] == "unknown"
+    assert [x["current"] for x in facts["blacklist_check"]["sources"]] in ([], [False])
+
+
 def test_files_are_the_captured_bytes_and_hashes_are_right(visited, client, db):
     got = make(client, record_id(db))
     z = zipfile.ZipFile(io.BytesIO(zipped(client, got["bundle"]["id"])))

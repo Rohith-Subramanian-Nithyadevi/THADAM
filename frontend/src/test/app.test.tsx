@@ -129,7 +129,7 @@ describe('Shell', () => {
     expect(screen.getByText('THADAM')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['System health', 'Users'])
+    expect(links.map((a) => a.textContent)).toEqual(['System health', 'Users', 'Blacklists'])
     expect(links[0].getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByText('Administration')).toBeTruthy()
   })

@@ -17,7 +17,8 @@
     "health": "System health",
     "users": "Users",
     "intake": "Intake",
-    "queue": "Triage queue"
+    "queue": "Triage queue",
+    "blacklists": "Blacklists"
   },
   "lab": {
     "title": "LAB MODE.",
@@ -646,5 +647,67 @@
     "checker_wrote_the_notice": "You wrote this notice, so a different Reviewer must approve it.",
     "checker_reviewed_a_record": "You decided on or approved this case, so a different Reviewer must approve the notice.",
     "record_has_a_newer_decision": "The case has a newer decision than this notice. Return it and write a new one."
+  },
+  "blacklist": {
+    "title": "Blacklist check",
+    "state": {
+      "confirmed_blacklisted": "Confirmed Blacklisted",
+      "reported": "Reported",
+      "suspected": "Suspected",
+      "not_found": "Not Found",
+      "unknown": "Unknown"
+    },
+    "note": "A match is an intelligence indicator. It is not, by itself, a finding of fraud.",
+    "domain": "Blacklisted domain",
+    "source": "Source of blacklist information",
+    "time": "Date/time of blacklisting",
+    "category": "Category of blacklist/threat",
+    "reliability": "Reliability/confidence of source",
+    "complaints": "Previous complaint references",
+    "actions": "Previous action taken",
+    "related": "Related blacklisted domains",
+    "listed": "listed {{when}}",
+    "not_stated": "date not given by the source",
+    "copy": "local copy of {{when}}",
+    "none": "None",
+    "asked": "Sources checked",
+    "no_sources": "No source is switched on.",
+    "src_listed": "lists it",
+    "src_clear": "does not list it",
+    "src_old": "no current copy"
+  },
+  "blacklists": {
+    "title": "Blacklists",
+    "what": "Lists of known bad websites that THADAM compares with complaints.",
+    "next": "Load a list the Wing is allowed to use, then switch it on.",
+    "local": "Checks use the copy on this computer. No name from a complaint is sent to any outside service.",
+    "col": {
+      "name": "List",
+      "entries": "Entries",
+      "copy": "Local copy",
+      "state": "Status",
+      "actions": "Actions"
+    },
+    "on": "In use",
+    "off": "Switched off",
+    "lab_off": "Used only in lab mode",
+    "old": "In use, but the copy is missing or out of date",
+    "never": "Never loaded",
+    "failed": "Last try failed: {{why}}",
+    "keeps": "counts as current for {{n}} hours",
+    "switch_on": "Switch on",
+    "switch_off": "Switch off",
+    "switch_on_one": "Switch on: {{name}}",
+    "switch_off_one": "Switch off: {{name}}",
+    "load_title": "Load a list from a file",
+    "load_hint": "CSV, UTF-8, first line: value,category,listed_at. Loading replaces the whole list; the file is kept as evidence.",
+    "file": "List file for: {{name}}",
+    "load": "Load the list",
+    "choose": "Choose a file first.",
+    "loaded": "Loaded: {{n}} entries, {{bad}} rows could not be read.",
+    "refused": "The list was not loaded: {{why}}. The old copy is kept.",
+    "loading": "Loading the lists…",
+    "err": "The lists could not be loaded.",
+    "save_failed": "That did not work. Nothing was changed."
   }
 }

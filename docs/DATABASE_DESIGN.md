@@ -496,24 +496,17 @@ Built in F08 (migration 0007). **Change from the first design (DECISIONS C23):**
 
 **app.tls_snapshot**: **not built** (C25 f). The certificate fields of PS (e) are read from the latest F09 capture's `tls` (the browser-side certificate check), so no second connection to the site is made.
 
-**cfg.intel_source**: `id`, `name text UNIQUE`, `kind text` (internal, feed), `reliability numeric(3,2) CHECK 0..1`, `ttl interval`, `licence_note text`, `authorised boolean`, `enabled boolean`, `needs_key boolean`, `endpoint text`.
+*The four tables below are as built in migration 0016 (F16).*
 
-**app.intel_source_refresh**: `id`, `source_id FK`, `started_at`, `finished_at`, `status lookup_status`, `entry_count`, `download_sha256 bytea FK artifact_blob`.
+**cfg.intel_source**: `code text PK`, `name`, `kind` (`lab_feed`, `file_list`), `endpoint` (feeds only), `reliability numeric(3,2)` 0..1, `ttl_hours`, `licence_note`, `authorised`, `enabled` (CHECK: only when authorised), `switched_at`, `lab_only`, `is_placeholder`. Used only when authorised **and** enabled.
 
-**app.intel_feed_entry**: local mirror row. `id`, `source_id FK`, `value_type indicator_type`, `value_norm text`, `category text`, `listed_at timestamptz`, `first_seen_at`, `last_seen_at`, `removed_at`. `UNIQUE (source_id, value_type, value_norm)`.
+**app.intel_source_refresh** (insert-only): `id`, `source_code FK`, `started_at`, `finished_at`, `status lookup_status`, `detail`, `entry_count`, `bad_rows`, `file_sha256 FK artifact_blob`, `requested_by FK app_user` (file lists).
 
-**app.intel_check**: the five-state answer for one indicator at one time.
+**app.intel_feed_entry** (local copy): `id`, `source_code FK`, `value_type` (`domain`, `url`), `value_norm`, `registrable`, `category`, `listed_at`, `first_seen_at`, `last_refresh_id FK`, `removed_at` (set when the value leaves the list). `UNIQUE (source_code, value_type, value_norm)`.
 
-| Column | Type | Null | Meaning |
-|---|---|---|---|
-| id, indicator_id, checked_at | | no | |
-| state | blacklist_state | no | |
-| sources | jsonb | no | Every source queried with its freshness and result — needed to prove "Not Found" meant *all current sources were negative* |
-| reason | text | no | Plain words |
-| prior_internal_complaints | integer | no | PS (f) |
-| prior_actions | integer | no | PS (f) "previous blocking/takedown" |
+**app.intel_check** (insert-only): the five-state answer for one domain at one time: `id`, `indicator_id FK app.domain`, `checked_at`, `state blacklist_state`, `reason_en`, `reason_ta`, `sources jsonb` (every source asked, its freshness and result), `related jsonb` (blacklisted names tied to it and the link), `prior_complaints`, `prior_actions`. Trigger: `not_found` needs every source current and negative; `confirmed_blacklisted` needs a current source that lists it.
 
-**app.intel_hit**: `id`, `intel_check_id FK`, `source_id FK`, `feed_entry_id FK`, `listed_at`, `category`, `reliability`.
+**app.intel_hit** (insert-only): `intel_check_id FK`, `feed_entry_id FK`, `source_code`, `matched_value`, `listed_at`, `category`, `reliability`; PK (check, entry).
 
 ### 4.6 Schema `app` / `cfg` — payments
 
@@ -878,8 +871,8 @@ Child sheets are optional: a CSV or one-sheet XLSX keeps its old row hash (child
 | `registration_snapshot(domain_id, queried_at DESC)` | Latest registration |
 | `ip_snapshot(ip, queried_at)` (F10) | Latest owner/AS of an address; 24 h reuse check |
 | `enrich_job(state, lease_until) WHERE state IN ('queued','leased')` (F10) | Next lookups to run, expired leases |
-| `intel_feed_entry(value_type, value_norm)` | Blacklist lookup in local mirrors |
-| `intel_check(indicator_id, checked_at DESC)` | Latest blacklist state |
+| `intel_feed_entry(source_code, value_type, value_norm)` unique, `(registrable)` where not removed | Blacklist lookup in local mirrors |
+| `intel_check(indicator_id, id DESC)` | Latest blacklist state |
 | `payment_finding(identifier_id)` | "Which sites use this UPI ID?" (beneficiary dossier, repeated payment IDs) |
 | `score_run (indicator_id, id DESC)` | Current (latest) score of a website, and its history (F11; replaces the planned `superseded_by` index, C26e) |
 | `score_job(indicator_id) WHERE state='queued'` partial UNIQUE | At most one queued scoring per website |

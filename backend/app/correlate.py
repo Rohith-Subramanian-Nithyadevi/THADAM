@@ -322,12 +322,13 @@ def _insert_url(conn: psycopg.Connection, ind_id: int, value: str) -> str | None
     host = (parts.hostname or "").lower()
     if not parts.scheme or not host:
         return None
-    dom = conn.execute("SELECT i.id, d.indicator_id FROM app.indicator i LEFT JOIN app.domain d ON d.indicator_id = i.id "
-                       "WHERE i.type = 'domain' AND i.value_norm = %s", (host,)).fetchone()
+    dom = conn.execute("SELECT i.id, d.indicator_id, i.value_norm FROM app.indicator i LEFT JOIN app.domain d ON d.indicator_id = i.id "
+                       "WHERE i.type = 'domain' AND i.value_norm = ANY(%s) ORDER BY i.value_norm = %s DESC LIMIT 1",
+                       ([host, host.removeprefix("www.")], host)).fetchone()  # F06 stores domains without "www."
     domain_id = None
     if dom is not None:
         domain_id = dom[0]
-        if dom[1] is None and _insert_domain(conn, dom[0], host) is None:
+        if dom[1] is None and _insert_domain(conn, dom[0], dom[2]) is None:
             domain_id = None
     conn.execute("INSERT INTO app.url (indicator_id, domain_id, scheme, host, path, query_kept) "
                  "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",

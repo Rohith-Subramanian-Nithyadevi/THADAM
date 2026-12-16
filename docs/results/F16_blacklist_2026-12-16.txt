@@ -1,0 +1,18 @@
+F16 Blacklist checks, PS (f) - MEASURED 16 Dec 2026 (IST), owner's dev laptop, SYNTHETIC data only.
+
+Full scripts/test.ps1: backend 1312 of 1312 passed, isolation 20/20, UI 98. The long run was cut off after 1305 passed (0 failed);
+  the 7 tests it had not reached, and the isolation check, were run on the same images on 16 Dec and passed.
+tests/test_intel.py 33 passed; tests/test_intel_live.py 3 passed (the lab feed fetched through the egress-proxy).
+Mutation check backend/tools/mutate_intel.sh: 22 of 22 caught.
+UI: 98 passed.
+
+Running app in lab mode (17 domains from the SYNTHETIC complaints): 2 Confirmed Blacklisted, 10 Suspected, 5 Not Found;
+every answer matches the lab list (lab/labkit/catalog.py BLACKLIST).
+Keyboard-only walk in Chromium (1366x768): blacklist answer in the case view, Admin loads a list from a file, switches it
+on and off; English and Tamil; no sideways scrolling, no console error.
+
+Bugs found and fixed:
+- F08: a link on www.x was never tied to the domain x (fixed in the code; saved links repaired by migration 0016).
+- A link on a blacklisted domain was shown as "New" in the queue; it is now shown as "Blacklisted".
+Not built: any internet feed (OpenPhish, abuse.ch, ...): terms of use need the owner's confirmation first.
+Not verified: Tamil wording (DRAFT). Reliability 0.90 and the copy lifetimes (24 h, 720 h) are PLACEHOLDER.

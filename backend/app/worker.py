@@ -32,6 +32,8 @@ celery_app.conf.update(
         "capture-tick": {"task": "thadam.capture_tick", "schedule": 5.0, "args": [settings.postgres_db]},
         # F10: domain lookups (DNS, RDAP/WHOIS, IP RDAP), gated by NETWORK_MODE and the *_ONLINE switches.
         "enrich-tick": {"task": "thadam.enrich_tick", "schedule": 10.0, "args": [settings.postgres_db]},
+        # F16: refresh the local blacklist copies that are due, then check domains against them.
+        "intel-tick": {"task": "thadam.intel_tick", "schedule": 30.0, "args": [settings.postgres_db]},
         "score-tick": {"task": "thadam.score_tick", "schedule": 10.0, "args": [settings.postgres_db]},
         "notice-tick": {"task": "thadam.notice_tick", "schedule": 15.0, "args": [settings.postgres_db]},
     },
@@ -154,3 +156,14 @@ def notice_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return notice.tick(settings)
+
+
+@celery_app.task(name="thadam.intel_tick")
+def intel_tick(db_name: str) -> dict | str:
+    """F16: refresh local blacklist copies and check domains against them. One tick at a time."""
+    from app import intel
+    from app.blobstore import BlobStore
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return intel.tick(settings, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes))

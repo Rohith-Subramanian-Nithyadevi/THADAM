@@ -281,6 +281,12 @@ def test_extraction_queues_correlation(client, analyst, settings, db, jobs):
         [("queued",)]
 
 
+def test_a_www_link_belongs_to_the_domain_without_www(client, analyst, settings, db, jobs):
+    b = batch(client, settings, ["Paid on https://www.sbi-kyc.top/login today."], 1)
+    assert correlate.process_batch(settings, b, "w1") == "done"
+    assert q(db, "SELECT u.host, u.domain_id FROM app.url u") == [("www.sbi-kyc.top", ind_id(db, "sbi-kyc.top"))]
+
+
 def test_two_batches_end_to_end(client, analyst, settings, db, jobs):
     b1 = batch(client, settings, FIRST, 1)
     assert correlate.process_batch(settings, b1, "w1") == "done"

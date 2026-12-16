@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
 
-export type Page = 'health' | 'users' | 'intake' | 'queue' | 'case'
+export type Page = 'health' | 'users' | 'intake' | 'queue' | 'case' | 'blacklists'
 
 interface Props {
   networkMode: NetworkMode | null // null until the server has answered: never guessed
@@ -32,7 +32,10 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
   const admin: Item[] = me
     ? [
         { page: 'health', href: '/', label: t('nav.health') },
-        ...(me.role === 'admin' ? [{ page: 'users' as Page, href: '/users', label: t('nav.users') }] : []),
+        ...(me.role === 'admin' ? [
+          { page: 'users' as Page, href: '/users', label: t('nav.users') },
+          { page: 'blacklists' as Page, href: '/blacklists', label: t('nav.blacklists') },
+        ] : []),
       ]
     : []
   const link = (item: Item) => (

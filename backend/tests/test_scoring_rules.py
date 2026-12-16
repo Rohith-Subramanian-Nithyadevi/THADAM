@@ -402,7 +402,11 @@ def test_d06_lookalike():
 def test_d07_blacklist_is_true_or_unknown_never_false():
     assert flag(facts(statuses=[{"status": "blacklisted", "source": "lab_feed"}]), "D07")["result"] is True
     f = flag(facts(statuses=[]), "D07")
-    assert f["result"] is None and "F16" in f["reason_en"]
+    assert f["result"] is None and "Not checked against any blacklist" in f["reason_en"]
+    src = lambda **k: {"sources": [{"source": "lab", "current": True, "listed": False, **k}]}
+    assert flag(facts(intel=src()), "D07")["result"] is False              # checked, current, not listed
+    for doubt in (src(current=False), src(listed=None), {"sources": []}):  # stale or not answered: never "not listed"
+        assert flag(facts(intel=doubt), "D07")["result"] is None
 
 
 @pytest.mark.parametrize("capture,expected", [

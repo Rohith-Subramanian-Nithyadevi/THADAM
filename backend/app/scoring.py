@@ -246,8 +246,16 @@ def blacklist_listed(inputs, params) -> Outcome:
         return Outcome(True, f"Listed as blacklisted (source: {hits[0].get('source')}).",
                        f"கருப்புப் பட்டியலில் உள்ளது (மூலம்: {hits[0].get('source')}).",
                        [{"kind": "status", "source": h.get("source")} for h in hits[:10]])
-    return _unknown("No blacklist source is checked yet (F16): cannot say it is not listed.",
-                    "எந்தக் கருப்புப் பட்டியல் மூலமும் இன்னும் சரிபார்க்கப்படவில்லை (F16).")
+    check = inputs.get("intel")
+    src = [s for s in _list(_dict(check).get("sources")) if isinstance(s, dict)]
+    if src and all(s.get("current") is True and s.get("listed") is False for s in src):
+        names = ", ".join(str(s.get("source")) for s in src[:5])
+        return Outcome(False, f"Not listed in {len(src)} current blacklist source(s): {names}.",
+                       f"தற்போதைய {len(src)} கருப்புப் பட்டியல் மூலங்களில் இல்லை: {names}.")
+    if not isinstance(check, dict):
+        return _unknown("Not checked against any blacklist yet.", "எந்தக் கருப்புப் பட்டியலிலும் இன்னும் சரிபார்க்கப்படவில்லை.")
+    return _unknown("No blacklist source is switched on, or a local copy is out of date.",
+                    "கருப்புப் பட்டியல் மூலம் இயக்கப்படவில்லை அல்லது உள்ளூர் நகல் காலாவதியானது.")
 
 
 def _capture(inputs) -> tuple[dict | None, Outcome | None]:
