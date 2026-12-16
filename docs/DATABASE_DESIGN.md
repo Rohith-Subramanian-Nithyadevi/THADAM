@@ -643,7 +643,7 @@ Not built yet: `explanation` / `explanation_llm_call_id` (the model's paraphrase
 
 **gov.classification_signal_feature**: `signal_code FK`, `feature_group text`, `PRIMARY KEY (signal_code, feature_group)`. Maps owner's 12 technical groups onto the PS signals (for example "Lexical & URL Signals" → "URL/domain characteristics"; "Visual & Structural Fingerprints" → "Similarity with previously classified websites").
 
-**app.classification_proposal** (built F12, filled by F20): one AI suggestion for a record. Insert-only.
+**app.classification_proposal** (built F12, filled by F20, migration 0019): one AI suggestion for a record. Insert-only.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
@@ -655,6 +655,12 @@ Not built yet: `explanation` / `explanation_llm_call_id` (the model's paraphrase
 | signals_used | jsonb | no | Which of the 12 PS signals had data, which were Unknown |
 | llm_call_id | bigint FK llm_call | yes | |
 | is_synthetic | boolean | no | Tests insert SYNTHETIC proposals until F20 exists |
+| prompt_version, model_name, facts_sha256 | | no | What was asked with |
+| revision_id, capture_id | bigint FK | no, yes | The complaint text and the visit that were read; null visit = no page was read |
+| why_abstained | text | yes | Set exactly when `abstained` (CHECK) |
+| reasons_enc | bytea | yes | Checked reasons, encrypted: they quote the complaint and the page |
+
+**app.classify_request** (built F20, insert-only): `record_id`, `requested_by`, `requested_at`: a person asked the model again; answered by the next proposal. `app.llm_call` has the purpose `classify` and `record_id`. Not built: `gov.classification_signal` and `_feature` (the 12 signals are in `app/classify.py`).
 
 **app.record** (built F12): the PS "consolidated record", one per complaint × website named in it (a URL or a domain, as written; a domain seen only inside an e-mail address counts). `id`, `complaint_id FK`, `indicator_id FK indicator` (the design had `url_id`), `batch_id FK` (first seen), `created_at`; `UNIQUE (complaint_id, indicator_id)`. Created by correlation (F08) for each batch. Insert-only. The record's state is `app.record_state(id)`: the latest decision that is not a remark or evidence; with none, `ai_proposed` if a proposal exists, else `under_review`.
 

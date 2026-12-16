@@ -140,6 +140,7 @@ services:
       THADAM_TEXT_KEY: ${THADAM_TEXT_KEY:?run scripts/init-env.ps1}
     command: ["celery", "-A", "app.worker", "worker", "-Q", "llm", "--loglevel=INFO", "--concurrency=1",
               "--hostname=llm@%h"]
+    volumes: ["blobs:/data/blobs:ro"]   # F20: it reads the saved page text, never writes
     # "egress" only to reach the model runtime on the host (host.docker.internal); nothing else is called.
     networks: [internal, egress]
     extra_hosts:

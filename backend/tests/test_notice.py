@@ -102,8 +102,9 @@ def test_no_notice_without_a_human_decision_and_its_approval(visited, client, cl
 
 def test_an_ai_proposal_alone_never_gives_a_notice(visited, client, clock, db, people):  # noqa: F811
     rid = record_id(db)
-    run(db, "INSERT INTO app.classification_proposal (record_id, website_type_top3, confidence, abstained, is_synthetic) "
-            "VALUES (%s, %s, 0.9, false, true)", rid, json.dumps([{"code": "phishing", "confidence": 0.9}]))
+    run(db, "INSERT INTO app.classification_proposal (record_id, website_type_top3, confidence, abstained, is_synthetic, "
+            "prompt_version, model_name, revision_id, facts_sha256) "
+            "VALUES (%s, %s, 0.9, false, true, 'test', 'SYNTHETIC', (SELECT max(cr.id) FROM app.complaint_revision cr JOIN app.record r ON r.complaint_id = cr.complaint_id), sha256('x'))", rid, json.dumps([{"code": "phishing", "confidence": 0.9}]))
     as_user(client, people["analyst"], clock)
     assert draft(client, rid).json()["detail"] == "record_not_confirmed"
 
@@ -168,8 +169,9 @@ def test_configured_provisions_are_used_for_the_confirmed_fraud_type(visited, cl
 
 def test_the_template_follows_the_human_category_not_the_ai(visited, client, clock, db, people):  # noqa: F811
     rid = record_id(db)
-    run(db, "INSERT INTO app.classification_proposal (record_id, website_type_top3, confidence, abstained, is_synthetic) "
-            "VALUES (%s, %s, 0.9, false, true)", rid, json.dumps([{"code": "phishing", "confidence": 0.9}]))
+    run(db, "INSERT INTO app.classification_proposal (record_id, website_type_top3, confidence, abstained, is_synthetic, "
+            "prompt_version, model_name, revision_id, facts_sha256) "
+            "VALUES (%s, %s, 0.9, false, true, 'test', 'SYNTHETIC', (SELECT max(cr.id) FROM app.complaint_revision cr JOIN app.record r ON r.complaint_id = cr.complaint_id), sha256('x'))", rid, json.dumps([{"code": "phishing", "confidence": 0.9}]))
     ok_record(client, clock, people, rid, action="modify", website_type="illegal_content")
     v = draft(client, rid).json()
     assert v["template"] == "content"                       # phishing would have given "impersonation"

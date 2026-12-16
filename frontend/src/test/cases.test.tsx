@@ -43,6 +43,7 @@ const decided = (extra: Record<string, unknown> = {}) =>
 
 const CASE_ROUTES: Record<string, Reply> = {
   'GET /api/v1/records/1': [{ record: record() }, 200],
+  'GET /api/v1/records/1/suggestion': [{ suggestion: null, requested: false }, 200],
   'GET /api/v1/websites/101/score': [{ score: {
     ...score(), run_id: 5, computed_at: AT, hard_rule_code: null, config: { version: 1, sha256: 'a'.repeat(64), active: true },
     flags: [flag('D01', true), flag('D02', false), flag('P01', null), flag('C01', null, { applicable: false })],

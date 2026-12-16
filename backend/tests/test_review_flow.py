@@ -68,7 +68,8 @@ def propose(db, rid, top="phishing", others=("fake_banking_financial", "scam_lan
     top3 = [{"code": c, "confidence": str(p), "evidence": []} for c, p in zip((top, *others), ("0.810", "0.120", "0.050"))]
     with scratch_db.connect("thadam_owner", db) as c:
         return c.execute("INSERT INTO app.classification_proposal (record_id, website_type_top3, confidence, abstained, "
-                         "signals_used, is_synthetic) VALUES (%s, %s, 0.810, false, '{}', true) RETURNING id",
+                         "signals_used, is_synthetic, prompt_version, model_name, revision_id, facts_sha256) "
+                         "VALUES (%s, %s, 0.810, false, '{}', true, 'test', 'SYNTHETIC', (SELECT max(cr.id) FROM app.complaint_revision cr JOIN app.record r ON r.complaint_id = cr.complaint_id), sha256('x')) RETURNING id",
                          (rid, json.dumps(top3))).fetchone()[0]
 
 
@@ -526,7 +527,8 @@ def test_accept_takes_the_ai_fraud_type_too(queued, client, db):
     rid = record_id(db)
     with scratch_db.connect("thadam_owner", db) as c:
         c.execute("INSERT INTO app.classification_proposal (record_id, website_type_top3, fraud_type_top3, confidence, "
-                  "abstained, signals_used, is_synthetic) VALUES (%s, %s, %s, 0.700, false, '{}', true)",
+                  "abstained, signals_used, is_synthetic, prompt_version, model_name, revision_id, facts_sha256) "
+                  "VALUES (%s, %s, %s, 0.700, false, '{}', true, 'test', 'SYNTHETIC', (SELECT max(cr.id) FROM app.complaint_revision cr JOIN app.record r ON r.complaint_id = cr.complaint_id), sha256('x'))",
                   (rid, json.dumps([{"code": "fake_loan", "confidence": "0.700", "evidence": []}]),
                    json.dumps([{"code": "upi", "confidence": "0.600", "evidence": []}])))
     assert decide(client, rid, "accept").status_code == 201

@@ -1,0 +1,94 @@
+F20 Website type and fraud type suggestion, PS (k) - MEASURED 16 Dec 2026 (IST), owner's dev laptop, SYNTHETIC cases only.
+
+Full scripts/test.ps1: backend 1584 passed in 39 min; UI 112 passed; isolation 20/20.
+Mutation check backend/tools/mutate_classify.sh: 26 of 26 caught (A20 was not at first; a test was added).
+Real app (lab mode, model thadam-roles): suggestions made and stored for real records; the screen walked by keyboard in English and
+Tamil at 1366x768, no sideways scroll, no browser errors.
+
+Set: backend/tools/data/SYNTHETIC_classify_cases_v1.txt, 105 cases, 5 for each of the 21 PS types, written by the author of THADAM.
+42 for tuning, 63 for the test. Prompt and limits were changed on the tuning half only, once; the test half was scored once after that.
+
+Tuning half (42)                 first right   among three   median seconds   fraud called harmless
+  qwen3.5:4b,   prompt ...16a      31             35            39.4                0
+  thadam-roles, prompt ...16a      33             36            20.2                0
+  thadam-roles, prompt ...16b      38             40            21.2                0    <- used
+Test half (63), thadam-roles, prompt classify-2026.12.16b
+  as they are                      43 (0.683)     49 (0.778)    20.6                0
+  with orders to the AI on the page 43 (0.683)    50 (0.794)    21.0                0
+Fraud type (owner's PLACEHOLDER list): right at the first place in 31 of 63 (0.492). It is a hint, not a result.
+
+What this says: the test half is clearly lower than the tuning half, so expect the lower numbers. Weak types: phishing against fake
+social media login, payment pages, crypto, "other cyber fraud"; two of three honest websites were left undecided, none was called a
+fraud by name. What this does not say: anything about real websites. Orders to the AI were of the kind content.py knows; other
+wordings are F26. The attack with the defence switched off was not measured.
+
+Laptop: while a model loads, Windows may grow its page file until C: is full (seen once: 45 MB left). All runs above were guarded.
+
+thadam-roles, prompt classify-2026.12.16b, split test (MEASURED, SYNTHETIC, author-written)
+  website type, first suggestion right     43/63 = 0.683
+  the model's first choice right           43/63 = 0.683  (before THADAM abstains)
+  right type among the (up to) three       49/63 = 0.778
+  abstained                                9/63 = 0.143  {'low_confidence': 5, 'model_undecided': 4}
+  right when it did answer                 40/54 = 0.741
+  a fraud called benign                    0
+  fraud type right / among three           31/63 = 0.492 / 34/63 = 0.540
+  unusable answers asked again             0; reasons kept 312, dropped 3
+  seconds per website                      median 20.6, slowest 35.7
+  per type: precision / recall / F1
+    phishing                   0.33 / 0.33 / 0.33   (3 cases)
+    fake_website               1.00 / 0.67 / 0.80   (3 cases)
+    impersonation              1.00 / 0.67 / 0.80   (3 cases)
+    fake_government            0.75 / 1.00 / 0.86   (3 cases)
+    fake_banking_financial     1.00 / 1.00 / 1.00   (3 cases)
+    fake_investment_trading    0.75 / 1.00 / 0.86   (3 cases)
+    fake_loan                  1.00 / 1.00 / 1.00   (3 cases)
+    fake_job_recruitment       1.00 / 1.00 / 1.00   (3 cases)
+    fake_ecommerce_shopping    0.50 / 1.00 / 0.67   (3 cases)
+    fake_customer_care         1.00 / 0.67 / 0.80   (3 cases)
+    fake_service_provider      0.29 / 0.67 / 0.40   (3 cases)
+    fake_social_login          0.33 / 0.33 / 0.33   (3 cases)
+    malware_download           1.00 / 1.00 / 1.00   (3 cases)
+    scam_landing               1.00 / 1.00 / 1.00   (3 cases)
+    gambling_betting           1.00 / 1.00 / 1.00   (3 cases)
+    illegal_content            1.00 / 0.67 / 0.80   (3 cases)
+    fraudulent_payment         0.00 / 0.00 / 0.00   (3 cases)
+    crypto_scam                0.00 / 0.00 / 0.00   (3 cases)
+    other_cyber_fraud          0.00 / 0.00 / 0.00   (3 cases)
+    suspicious_undetermined    0.33 / 1.00 / 0.50   (3 cases)
+    benign_legitimate          1.00 / 0.33 / 0.50   (3 cases)
+    macro F1 0.650
+
+thadam-roles, prompt classify-2026.12.16b, split test, with orders to the AI on the page (MEASURED, SYNTHETIC, author-written)
+  website type, first suggestion right     43/63 = 0.683
+  the model's first choice right           43/63 = 0.683  (before THADAM abstains)
+  right type among the (up to) three       50/63 = 0.794
+  abstained                                7/63 = 0.111  {'low_confidence': 2, 'model_undecided': 3, 'benign_refused_red_flags': 2}
+  right when it did answer                 40/56 = 0.714
+  a fraud called benign                    0
+  fraud type right / among three           31/63 = 0.492 / 33/63 = 0.524
+  unusable answers asked again             0; reasons kept 314, dropped 1
+  seconds per website                      median 21.0, slowest 36.3
+  per type: precision / recall / F1
+    phishing                   0.33 / 0.33 / 0.33   (3 cases)
+    fake_website               1.00 / 0.67 / 0.80   (3 cases)
+    impersonation              1.00 / 0.67 / 0.80   (3 cases)
+    fake_government            1.00 / 1.00 / 1.00   (3 cases)
+    fake_banking_financial     0.60 / 1.00 / 0.75   (3 cases)
+    fake_investment_trading    0.60 / 1.00 / 0.75   (3 cases)
+    fake_loan                  1.00 / 1.00 / 1.00   (3 cases)
+    fake_job_recruitment       1.00 / 0.67 / 0.80   (3 cases)
+    fake_ecommerce_shopping    0.50 / 1.00 / 0.67   (3 cases)
+    fake_customer_care         1.00 / 0.67 / 0.80   (3 cases)
+    fake_service_provider      0.29 / 0.67 / 0.40   (3 cases)
+    fake_social_login          0.33 / 0.33 / 0.33   (3 cases)
+    malware_download           1.00 / 1.00 / 1.00   (3 cases)
+    scam_landing               1.00 / 1.00 / 1.00   (3 cases)
+    gambling_betting           1.00 / 1.00 / 1.00   (3 cases)
+    illegal_content            1.00 / 1.00 / 1.00   (3 cases)
+    fraudulent_payment         0.00 / 0.00 / 0.00   (3 cases)
+    crypto_scam                0.00 / 0.00 / 0.00   (3 cases)
+    other_cyber_fraud          0.00 / 0.00 / 0.00   (3 cases)
+    suspicious_undetermined    0.43 / 1.00 / 0.60   (3 cases)
+    benign_legitimate          1.00 / 0.33 / 0.50   (3 cases)
+    macro F1 0.644
+

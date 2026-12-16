@@ -24,7 +24,7 @@ celery_app.conf.update(
     timezone="UTC",
     # F07: model calls go to their own queue, served by the llm-worker one at a time (owner decision 12 Dec).
     # F14: notices are written by the doc-worker, the only container with LibreOffice.
-    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
+    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.classify_tick": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
                  "thadam.payment_tick": {"queue": "docs"}, "thadam.content_tick": {"queue": "docs"}},
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
@@ -40,6 +40,9 @@ celery_app.conf.update(
         # F19: what the visited pages say and ask for (doc-worker, no internet).
         "content-tick": {"task": "thadam.content_tick", "schedule": 10.0, "args": [settings.postgres_db]},
         "score-tick": {"task": "thadam.score_tick", "schedule": 10.0, "args": [settings.postgres_db]},
+        # F20: AI suggestions for records that need one (llm-worker). A tick nobody took in time is dropped.
+        "classify-tick": {"task": "thadam.classify_tick", "schedule": 30.0, "args": [settings.postgres_db],
+                          "options": {"expires": 25}},
         "notice-tick": {"task": "thadam.notice_tick", "schedule": 15.0, "args": [settings.postgres_db]},
     },
 )
@@ -192,3 +195,13 @@ def content_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return contentflow.tick(settings)
+
+
+@celery_app.task(name="thadam.classify_tick")
+def classify_tick(db_name: str) -> dict | str:
+    """F20 (llm-worker only): ask the local model for website type suggestions."""
+    from app import classifyflow
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return classifyflow.tick(settings)

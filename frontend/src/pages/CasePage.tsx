@@ -16,6 +16,7 @@ import EvidenceTab from './EvidenceTab'
 import FlagTable from './FlagTable'
 import PaymentTab from './PaymentTab'
 import RiskProfileTable from './RiskProfileTable'
+import SuggestionBox from './SuggestionBox'
 
 const TABS = ['reasons', 'payment', 'visit', 'domain', 'complaint', 'evidence'] as const
 type Tab = (typeof TABS)[number]
@@ -81,6 +82,7 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
                     {record.approval.remark && <><br />{record.approval.remark}</>}
                   </p>
                 )}
+                <SuggestionBox key={record.id} record={record.id} me={me} onSessionEnded={onSessionEnded} />
                 {me.role !== 'auditor' && (
                   <>
                     <Approval record={record} me={me} onDone={() => void rec.reload()} onSessionEnded={onSessionEnded} />

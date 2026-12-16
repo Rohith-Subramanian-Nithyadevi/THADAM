@@ -160,6 +160,12 @@ def test_model_calls_run_on_their_own_queue_one_at_a_time():
     from app.worker import celery_app
 
     assert celery_app.conf.task_routes["thadam.label_batch"] == {"queue": "llm"}
+    assert celery_app.conf.task_routes["thadam.classify_tick"] == {"queue": "llm"}
+
+
+def test_the_model_worker_reads_the_evidence_folder_but_never_writes_it():
+    """F20: the website type suggestion reads the saved page text."""
+    assert SERVICES["llm-worker"]["volumes"] == ["blobs:/data/blobs:ro"]
 
 
 # ---------------------------------------------------------------- F03 scam lab

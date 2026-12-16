@@ -292,6 +292,10 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Known limit: the automatic visit uses the desktop profile, so a page that shows its scam only to phones (the lab's `green-garden-tips.test`) looks harmless. The phone profile (`android_in`) sees it; visiting every website both ways is not built.
 - Needed from the Wing: a check of the word lists in `app/content.py` (claims, urgency, guaranteed returns, secrets asked for) in English and Tamil.
 
+**F20 built 16 Dec.** Website type suggestion, PS (k): migration 0019, `app/classify.py` (facts, prompt, checks), `app/classifyflow.py` (queue, storage), `app/classify_api.py` (`GET/POST /records/{id}/suggestion`), task in the `llm-worker` (which now reads the evidence folder, read-only). Screen: Case view, Review. Decisions: C38.
+- Check it: `tests/test_classify.py`, `test_classify_flow.py`, UI `suggestion.test.tsx`, mutation `sh /scratch/mutate_classify.sh`. Score a model: `python -m tools.eval_classify --split test [--attack]` in the `llm-worker`. Results: `docs/results/F20_classify_2026-12-16.txt`.
+- The labelled set is SYNTHETIC and written by the author of THADAM: it says nothing about real websites.
+
 **Drafts of the next features** (not in the app): `lab-output/wip_F18_F20/` (git-ignored, this laptop only): `draft18/`, `draft19/`, `draft20/` with `wire18.py`, `wire19.py`, `wire20.py` (argument: `backend`). Then F21 and F22.
 
 ## 7. Open questions for the owner

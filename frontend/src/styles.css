@@ -223,3 +223,8 @@ label.radio { display: flex; gap: 8px; font-weight: 400; margin: 4px 0; align-it
 .history ul { margin: 0; padding-left: 16px; font-size: 13px; }
 .rowacts { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+
+/* F20: the AI suggestion in the Review panel */
+.ai { border-bottom: 1px solid var(--line); margin-bottom: 12px; padding-bottom: 8px; }
+.ai h3 { font-size: 14px; margin: 0 0 4px; color: var(--navy); }
+.ai summary { cursor: pointer; font-size: 13px; padding: 3px 0; }

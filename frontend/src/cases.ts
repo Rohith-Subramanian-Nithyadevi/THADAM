@@ -189,6 +189,14 @@ export interface RiskProfile {
   families: { family: string; name: string; name_ta: string
     parameters: { name: string; name_ta: string; state: ParameterState; rules: string[]; reasons: { en: string; ta: string }[] }[] }[]
 }
+// F20: what the local model suggested. Advice only: a person decides.
+export interface Pick { code: string; confidence: string; label: string; label_ta: string }
+export interface Suggestion {
+  id: number; created_at: string; website_types: Pick[]; fraud_types: Pick[]; confidence: string; abstained: boolean
+  why_abstained: string | null; reasons: { signal: string; source: 'complaint' | 'page' | 'fact'; words: string }[]
+  signals: { code: string; name: string; state: 'given' | 'not_available'; why: string | null; facts: string[]; used: boolean }[]
+  reasons_dropped: number; orders_removed: number; model: string; prompt_version: string; page_read: boolean
+}
 export interface IndicatorRow { indicator_id: number; type: string; value: string; source_field: string; role: string; role_source: string }
 
 export interface Bundle { id: number; manifest_sha256: string; created_by: string; created_at: string; has_wacz: boolean }
@@ -235,6 +243,10 @@ export const getPayment = (site: number) =>
   get(`/api/v1/websites/${site}/payment`, has<Payment>('parameters', 'flags', 'findings', 'links'))
 export const getRiskProfile = (site: number) =>
   get(`/api/v1/websites/${site}/risk-profile`, has<RiskProfile>('families', 'counts'))
+export const getSuggestion = (record: number) =>
+  get(`/api/v1/records/${record}/suggestion`, has<{ suggestion: Suggestion | null; requested: boolean }>('suggestion', 'requested'))
+export const askSuggestion = async (record: number): Promise<Call<{ queued: boolean }>> =>
+  toCall(await request('POST', `/api/v1/records/${record}/suggestion`), 202, has<{ queued: boolean }>('queued'))
 export const getBlacklist = (site: number) =>
   get(`/api/v1/domains/${site}/blacklist`, has<Blacklist>('state', 'reason', 'items', 'sources'))
 export const getListSources = () => get('/api/v1/intel-sources', has<{ sources: ListSource[] }>('sources'))

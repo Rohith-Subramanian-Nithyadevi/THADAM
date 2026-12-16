@@ -785,5 +785,55 @@
       "unknown": "Unknown",
       "not_applicable": "Does not apply"
     }
+  },
+  "ai": {
+    "title": "AI suggestion",
+    "none": "The AI has not looked at this website yet.",
+    "waiting": "Asked. The AI answers one website at a time.",
+    "estimate": "{{pct}} by its own estimate",
+    "others": "Also possible:",
+    "leaned": "It leaned towards:",
+    "fraud": "Fraud type:",
+    "orders": "{{n}} sentence(s) on the page gave orders to an AI. They were removed before the AI read the page.",
+    "reasons": "Why",
+    "no_reasons": "No reason could be confirmed.",
+    "dropped": "{{n}} reason(s) were left out because their words are not in the material.",
+    "from": {
+      "complaint": "Complaint:",
+      "page": "Page:",
+      "fact": "Checked by THADAM:"
+    },
+    "signals": "What it looked at ({{n}} of {{all}})",
+    "used": "given, named as a reason",
+    "given": "given",
+    "missing": "not available: {{why}}",
+    "ask": "Ask the AI",
+    "again": "Ask the AI again",
+    "refresh": "Refresh the suggestion",
+    "note": "Advice only: a person decides. {{model}} on this computer, {{when}}.",
+    "no_page": "No page text was read.",
+    "why": {
+      "model_answer_unusable": "The AI gave no usable answer, so THADAM suggests no type.",
+      "nothing_to_read": "There was nothing to read: no page text and almost no complaint text.",
+      "model_undecided": "The AI could not decide on a type.",
+      "no_reason_found_in_the_material": "None of the AI's reasons could be found in the material, so its answer is not used.",
+      "benign_refused_red_flags": "The AI called this website harmless, but THADAM found serious red flags, so that answer is not used.",
+      "low_confidence": "The AI was not sure enough to name a type.",
+      "two_types_too_close": "Two types were too close to choose one."
+    },
+    "signal": {
+      "complaint": "NCRP complaint narrative",
+      "url": "URL/domain characteristics",
+      "page": "Website content",
+      "keywords": "Keywords and NLP analysis",
+      "structure": "Page structure",
+      "forms": "Forms and input fields",
+      "payment": "Payment mechanisms",
+      "domain_age": "Domain age/intelligence",
+      "infrastructure": "Infrastructure correlation",
+      "blacklist": "Blacklist/threat-intelligence results",
+      "similarity": "Similarity with previously classified websites",
+      "history": "Historical internal intelligence"
+    }
   }
 }
