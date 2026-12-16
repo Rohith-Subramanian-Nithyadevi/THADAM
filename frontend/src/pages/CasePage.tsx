@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { useTranslation } from 'react-i18next'
 import { readNarrative, type Call, type Me, type Narrative } from '../api'
 import {
-  approveRecord, askCapture, askIntel, confirmFlag, decide, getCapture, getCaptures, getCorrelation,
+  approveRecord, askCapture, askIntel, decide, getCapture, getCaptures, getCorrelation,
   getFraudTypes, getIndicators, getIntel, getRecord, getScore, getWebsiteTypes, type Capture, type CaptureRow,
   type CaseRecord, type Correlation, type Flag, type FraudTypes, type IndicatorRow, type Intel, type Score,
   type WebsiteType,
@@ -13,8 +13,10 @@ import { LevelBadge, StatusBadge, useLabel, Value, when } from '../components/Ca
 import { Loading, useLoad, useRefusal } from '../components/load'
 import BlacklistBox from './BlacklistBox'
 import EvidenceTab from './EvidenceTab'
+import FlagTable from './FlagTable'
+import PaymentTab from './PaymentTab'
 
-const TABS = ['reasons', 'visit', 'domain', 'complaint', 'evidence'] as const
+const TABS = ['reasons', 'payment', 'visit', 'domain', 'complaint', 'evidence'] as const
 type Tab = (typeof TABS)[number]
 const FINAL = ['confirmed', 'modified', 'rejected', 'benign_false_positive']
 const KEEP = ['add_remark', 'record_evidence']
@@ -55,6 +57,7 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
                     ))}
                   </div>
                   {tab === 'reasons' && <Reasons score={score} me={me} onChanged={reloadScore} onSessionEnded={onSessionEnded} />}
+                  {tab === 'payment' && <PaymentTab site={site} me={me} onChanged={reloadScore} onSessionEnded={onSessionEnded} />}
                   {tab === 'visit' && <Visit site={site} me={me} onSessionEnded={onSessionEnded} />}
                   {tab === 'domain' && <Domain site={site} me={me} onSessionEnded={onSessionEnded} />}
                   {tab === 'complaint' && <Complaint record={record} onSessionEnded={onSessionEnded} />}
@@ -145,20 +148,8 @@ function Reasons({ score, me, onChanged, onSessionEnded }: {
   onSessionEnded: () => void
 }) {
   const { t } = useTranslation()
-  const label = useLabel()
-  const refusal = useRefusal()
   const [kind, setKind] = useState<Kind>('found')
-  const [open, setOpen] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   if (!score) return <p className="box body pad">{t('case.no_score')}</p>
-  const shown = score.flags.filter((f) => kindOf(f) === kind)
-  const mark = async (f: Flag, state: 'confirmed' | 'rejected') => {
-    setError(null)
-    const r = await confirmFlag(f.id, state)
-    if (r.kind === 'signed_out') return onSessionEnded()
-    if (r.kind !== 'ok') return setError(refusal(r))
-    onChanged()
-  }
   return (
     <section>
       <div className="tabs sub" role="group" aria-label={t('case.kinds')}>
@@ -168,52 +159,8 @@ function Reasons({ score, me, onChanged, onSessionEnded }: {
           </button>
         ))}
       </div>
-      {error && <p className="err" role="alert">{error}</p>}
-      <div className="box list">
-        {shown.length === 0 && <p className="body pad">{t(`case.kind_empty.${kind}`)}</p>}
-        {shown.length > 0 && (
-          <table aria-label={t(`case.kind.${kind}`)}>
-            <tbody>
-              {shown.map((f) => (
-                <tr key={f.rule_code}>
-                  <td>
-                    <b>{label.pick(f.title_en, f.title_ta)}</b>
-                    <div>{label.pick(f.reason_en, f.reason_ta)}</div>
-                    <div className="small">
-                      {f.rule_code} · {t(`family.${f.family}`, { defaultValue: f.family })} · {t('case.weight', { n: f.weight })}
-                      {f.ps_reference && ` · ${f.ps_reference}`}
-                    </div>
-                    {open === f.rule_code && <div className="ev"><Value v={f.evidence} /></div>}
-                  </td>
-                  <td className="flagacts">
-                    {f.evidence !== null && (
-                      <button type="button" className="linkish" aria-expanded={open === f.rule_code}
-                        aria-label={t('case.evidence_of', { what: label.pick(f.title_en, f.title_ta) })}
-                        onClick={() => setOpen(open === f.rule_code ? null : f.rule_code)}>{t('case.evidence')}</button>
-                    )}
-                    {f.applicable && f.result !== null && (
-                      <div className="small">
-                        {f.human
-                          ? t(`case.human.${f.human.state}${f.human.current ? '' : '_old'}`, { by: f.human.by })
-                          : t('case.human.pending')}
-                      </div>
-                    )}
-                    {me.role !== 'auditor' && f.applicable && f.result !== null && (
-                      <div className="nw">
-                        {(['confirmed', 'rejected'] as const).map((s) => (
-                          <button key={s} type="button" className="mini" aria-pressed={f.human?.current === true && f.human.state === s}
-                            aria-label={t(`case.mark.${s}_one`, { what: label.pick(f.title_en, f.title_ta) })}
-                            onClick={() => void mark(f, s)}>{t(`case.mark.${s}`)}</button>
-                        ))}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <FlagTable flags={score.flags.filter((f) => kindOf(f) === kind)} name={t(`case.kind.${kind}`)}
+        empty={t(`case.kind_empty.${kind}`)} me={me} onChanged={onChanged} onSessionEnded={onSessionEnded} />
       <p className="small">{t('case.score_note', { version: score.config.version, when: when(score.computed_at) })}
         {!score.config.active && <> {t('case.old_config')}</>}</p>
     </section>

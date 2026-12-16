@@ -284,6 +284,9 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Check it: `tests/test_payments.py`, `test_payflow.py`, `test_payments_live.py` (lab), mutation `sh /scratch/mutate_payments.sh`. Results: `docs/results/F17_payments_2026-12-16.txt`.
 - Needed from the owner: the RBI list of authorised payment aggregators and the I4C watch list. Until then a real gateway is "Requires Verification".
 
+**F18 built 16 Dec.** Payment risk panel, PS (h): `app/payreport.py`, `app/payreport_api.py` (`GET /websites/{id}/payment`, `.csv`), `app/sheets.py` (safe cells), screen `PaymentTab.tsx` (Case view, Payment) with the shared `FlagTable.tsx`. Decisions: C36.
+- Check it: `tests/test_payreport.py`, UI `payment.test.tsx`, mutation `sh /scratch/mutate_payreport.sh`. Results: `docs/results/F18_payment_panel_2026-12-16.txt`.
+
 **Drafts of the next features** (not in the app): `lab-output/wip_F18_F20/` (git-ignored, this laptop only): `draft18/`, `draft19/`, `draft20/` with `wire18.py`, `wire19.py`, `wire20.py` (argument: `backend`). Then F21 and F22.
 
 ## 7. Open questions for the owner

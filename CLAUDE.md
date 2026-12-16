@@ -15,7 +15,7 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - Every Phase 2 feature report uses: 1 Feature and status, 2 What now works, 3 How to try it, 4 Test results (real output), 5 Not done / not verified, 6 Assumptions, 7 Questions.
 
 ## Environment
-- Dev laptop: Windows 11, Core Ultra 7 258V, 32 GB RAM, Intel Arc 140V (no NVIDIA), Docker Desktop on WSL2 (disk image to be moved to E:). Demo GPU: a team member's RTX 3050 (VRAM to confirm).
+- Dev laptop: Windows 11, Core Ultra 7 258V, 32 GB RAM (Windows reports 15.6 GB usable, 16 Dec: never run the model and the full tests together, C: fills up), Intel Arc 140V (no NVIDIA), Docker Desktop on WSL2 (disk image to be moved to E:). Demo GPU: a team member's RTX 3050 (VRAM to confirm).
 - Python 3.12 in containers (host has 3.14 — do not use it for the app).
 - LLM runs natively on the host: Ollama (dev), llama.cpp `llama-server` CUDA (demo), via one OpenAI-compatible adapter.
 
@@ -56,7 +56,8 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - F14 DONE backend 15 Dec: migration 0015, draft Section 79(3)(b) notice DOCX + PDF (python-docx, LibreOffice in `doc-worker`), two human decisions then a third person's approval, checked in the DB. Legal provisions typed by the officer (`gov.legal_mapping` empty: owner's table needed). Full `test.ps1` backend 1258 passed, UI 69, isolation 20/20; mutation 26/26. DECISIONS C32.
 - F15 DONE 15 Dec, full `test.ps1` backend 1274 passed, isolation 20/20: screens Triage queue + Case view, `app/triage_api.py`, UI 91 tests. DECISIONS C33. Commit 12063c6.
 - F16 DONE 16 Dec, backend 1312 passed, UI 98, isolation 20/20, mutation 22/22: blacklist checks (PS (f)) against local list copies, five states, migration 0016, `app/intel.py`, `app/intel_api.py`, screens BlacklistBox + Blacklists. Only the lab feed exists; internet feeds wait for the owner. DECISIONS C34.
-- F17 DONE backend 16 Dec, backend 1398 tests (1379 passed in the full run, 19 failures from one outdated test line, corrected and re-run), UI 98, isolation 20/20, mutation 22/22: payment analysis (PS (g)) in `doc-worker` (Tesseract, zxing-cpp), migration 0017, `app/payments.py`, `payrules.py`, `payflow.py`, shipped rule set v2. RBI and I4C lists missing = Requires Verification. DECISIONS C35. Screen comes with F18.
+- F17 DONE backend 16 Dec, backend 1398 tests (1379 passed in the full run, 19 failures from one outdated test line, corrected and re-run), UI 98, isolation 20/20, mutation 22/22: payment analysis (PS (g)) in `doc-worker` (Tesseract, zxing-cpp), migration 0017, `app/payments.py`, `payrules.py`, `payflow.py`, shipped rule set v2. RBI and I4C lists missing = Requires Verification. DECISIONS C35. Commit c35cc07.
+- F18 DONE 16 Dec, backend 1432 passed, UI 105, isolation 20/20, mutation 14/14: payment risk panel (PS (h)), `app/payreport.py`, `app/payreport_api.py`, `app/sheets.py` (safe cells), screen `PaymentTab.tsx` with `FlagTable.tsx`. No migration. DECISIONS C36.
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 

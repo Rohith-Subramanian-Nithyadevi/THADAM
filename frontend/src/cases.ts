@@ -169,6 +169,18 @@ export interface ListSource {
   last_detail: string | null
 }
 
+// F18: the 11 PS (h) parameters; `value` holds the exact PS words (or Unknown).
+export interface PayParameter { code: string; name: string; value: string; detail: string[] }
+export interface PayFinding {
+  mode: string; mode_label: { en: string; ta: string }; extractor: string; value: string | null; beneficiary: string | null
+  gateway_domain: string | null; gateway_name: string | null; evidence_sha256: string; quote: string | null
+  confidence: string | null; is_picture: boolean
+}
+export interface PayLink { url: string; outcome: string | null; landed_host: string | null; gateway: string | null; landed_suspicious: string[] }
+export interface Payment {
+  analysed: boolean; at: string | null; problems: string | null; parameters: PayParameter[]; flags: Flag[]
+  findings: PayFinding[]; links: PayLink[]
+}
 export interface IndicatorRow { indicator_id: number; type: string; value: string; source_field: string; role: string; role_source: string }
 
 export interface Bundle { id: number; manifest_sha256: string; created_by: string; created_at: string; has_wacz: boolean }
@@ -211,6 +223,8 @@ export const getCaptures = (site: number) =>
   get(`/api/v1/websites/${site}/captures`, has<{ captures: CaptureRow[] }>('captures'))
 export const getCapture = (id: number) => get(`/api/v1/captures/${id}`, has<Capture>('capture_id', 'hops', 'files'))
 export const getIntel = (site: number) => get(`/api/v1/domains/${site}/intel`, has<Intel>('domain', 'fields'))
+export const getPayment = (site: number) =>
+  get(`/api/v1/websites/${site}/payment`, has<Payment>('parameters', 'flags', 'findings', 'links'))
 export const getBlacklist = (site: number) =>
   get(`/api/v1/domains/${site}/blacklist`, has<Blacklist>('state', 'reason', 'items', 'sources'))
 export const getListSources = () => get('/api/v1/intel-sources', has<{ sources: ListSource[] }>('sources'))

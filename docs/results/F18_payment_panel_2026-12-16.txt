@@ -1,0 +1,9 @@
+F18 Payment risk panel, PS (h) - MEASURED 16 Dec 2026 (IST), owner's dev laptop, SYNTHETIC data only.
+
+Full scripts/test.ps1: backend 1432 passed in 38 min; UI 105 passed; isolation 20/20.
+tests/test_payreport.py: the 11 PS (h) parameters with the exact PS words and order, Unknown never shown as No, the CSV, who may
+read it, safe cells. Mutation check backend/tools/mutate_payreport.sh: 14 of 14 caught.
+Real browser (Chromium, lab mode, 1366x768, keyboard only): Payment opened on https://quickprofit-trade.test/, all 11 parameters
+shown, 2 red flags with reasons and saved files, CSV downloaded, English and Tamil, no sideways scroll, no browser errors.
+
+Not covered: a Tamil speaker has not checked the words; nothing here was seen by a police user.
