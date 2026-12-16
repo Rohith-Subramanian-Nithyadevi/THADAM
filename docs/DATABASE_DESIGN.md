@@ -813,6 +813,8 @@ A trigger refuses INSERT unless every linked record's latest review state is con
 
 ### 4.15 Government output views (schema `gov`)
 
+**Not built as a view (DECISIONS C39): `app/output.py` builds the record on read.** The mapping below is what it follows. `app.action_suggestion` is not built either.
+
 **gov.v_output_record**: the PS section C record, **exact PS names, PS order**, one row per `app.record`.
 
 | # | Column (quoted identifier) | Built from |

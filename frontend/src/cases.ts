@@ -189,10 +189,16 @@ export interface RiskProfile {
   families: { family: string; name: string; name_ta: string
     parameters: { name: string; name_ta: string; state: ParameterState; rules: string[]; reasons: { en: string; ta: string }[] }[] }[]
 }
+// F21: the consolidated record of PS section C, 24 fields with the PS names.
+export interface OutputRecord {
+  fields: { name: string; value: string }[]
+  action: { value: string; rule: number; reason: string }
+  synthetic: boolean
+}
 // F20: what the local model suggested. Advice only: a person decides.
-export interface Pick { code: string; confidence: string; label: string; label_ta: string }
+export interface AiPick { code: string; confidence: string; label: string; label_ta: string }
 export interface Suggestion {
-  id: number; created_at: string; website_types: Pick[]; fraud_types: Pick[]; confidence: string; abstained: boolean
+  id: number; created_at: string; website_types: AiPick[]; fraud_types: AiPick[]; confidence: string; abstained: boolean
   why_abstained: string | null; reasons: { signal: string; source: 'complaint' | 'page' | 'fact'; words: string }[]
   signals: { code: string; name: string; state: 'given' | 'not_available'; why: string | null; facts: string[]; used: boolean }[]
   reasons_dropped: number; orders_removed: number; model: string; prompt_version: string; page_read: boolean
@@ -243,6 +249,15 @@ export const getPayment = (site: number) =>
   get(`/api/v1/websites/${site}/payment`, has<Payment>('parameters', 'flags', 'findings', 'links'))
 export const getRiskProfile = (site: number) =>
   get(`/api/v1/websites/${site}/risk-profile`, has<RiskProfile>('families', 'counts'))
+export const getOutput = (record: number) =>
+  get(`/api/v1/records/${record}/output`, has<OutputRecord>('fields', 'action'))
+/** The address of the PS section C export of the list as it is filtered now. */
+export function exportUrl(kind: 'csv' | 'xlsx', f: Pick<QueueFilter, 'step' | 'level' | 'find'>): string {
+  const q = new URLSearchParams({ step: f.step })
+  if (f.level) q.set('level', f.level)
+  if (f.find.trim()) q.set('find', f.find.trim())
+  return `/api/v1/output-records.${kind}?${q}`
+}
 export const getSuggestion = (record: number) =>
   get(`/api/v1/records/${record}/suggestion`, has<{ suggestion: Suggestion | null; requested: boolean }>('suggestion', 'requested'))
 export const askSuggestion = async (record: number): Promise<Call<{ queued: boolean }>> =>

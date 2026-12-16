@@ -14,11 +14,12 @@ import { Loading, useLoad, useRefusal } from '../components/load'
 import BlacklistBox from './BlacklistBox'
 import EvidenceTab from './EvidenceTab'
 import FlagTable from './FlagTable'
+import OutputTab from './OutputTab'
 import PaymentTab from './PaymentTab'
 import RiskProfileTable from './RiskProfileTable'
 import SuggestionBox from './SuggestionBox'
 
-const TABS = ['reasons', 'payment', 'visit', 'domain', 'complaint', 'evidence'] as const
+const TABS = ['reasons', 'payment', 'visit', 'domain', 'complaint', 'evidence', 'record'] as const
 type Tab = (typeof TABS)[number]
 const FINAL = ['confirmed', 'modified', 'rejected', 'benign_false_positive']
 const KEEP = ['add_remark', 'record_evidence']
@@ -63,6 +64,7 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
                   {tab === 'visit' && <Visit site={site} me={me} onSessionEnded={onSessionEnded} />}
                   {tab === 'domain' && <Domain site={site} me={me} onSessionEnded={onSessionEnded} />}
                   {tab === 'complaint' && <Complaint record={record} onSessionEnded={onSessionEnded} />}
+                  {tab === 'record' && <OutputTab record={record.id} onSessionEnded={onSessionEnded} />}
                   {tab === 'evidence' && <EvidenceTab record={record} me={me} onSessionEnded={onSessionEnded} />}
                 </>
               )}

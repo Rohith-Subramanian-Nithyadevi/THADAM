@@ -367,7 +367,9 @@
     "open_one": "Open case: {{site}}",
     "prev": "Previous page",
     "more": "Next page",
-    "note": "\"Not scored yet\" and \"Not enough data\" do not mean safe. Website addresses are shown as text and never open."
+    "note": "\"Not scored yet\" and \"Not enough data\" do not mean safe. Website addresses are shown as text and never open.",
+    "export": "Export this list:",
+    "export_limit": "At most 2,000 records at a time: narrow the list first."
   },
   "case": {
     "yes": "Yes",
@@ -386,7 +388,8 @@
       "visit": "Website visit",
       "domain": "Domain",
       "complaint": "Complaint",
-      "evidence": "Evidence and notice"
+      "evidence": "Evidence and notice",
+      "record": "Record"
     },
     "review": "Review",
     "state": {
@@ -834,6 +837,21 @@
       "blacklist": "Blacklist/threat-intelligence results",
       "similarity": "Similarity with previously classified websites",
       "history": "Historical internal intelligence"
+    }
+  },
+  "output": {
+    "title": "Consolidated record",
+    "what": "The 24 fields of the problem statement, as they are exported.",
+    "csv": "Download CSV",
+    "xlsx": "Download Excel",
+    "advice": "Action recommended:",
+    "person": "This is advice; a person decides.",
+    "action": {
+      "Monitor": "Monitor",
+      "Verify": "Verify",
+      "Block": "Block",
+      "Notice": "Notice",
+      "Other": "Other"
     }
   }
 }

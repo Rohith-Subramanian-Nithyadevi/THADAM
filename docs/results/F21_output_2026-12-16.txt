@@ -1,0 +1,12 @@
+F21 Consolidated record, PS section C - MEASURED 16 Dec 2026 (IST), owner's dev laptop, SYNTHETIC data only.
+
+Full scripts/test.ps1: backend 1617 passed in 45 min; UI 114 passed; isolation 20/20.
+tests/test_output.py: the 24 field names compared with the PS list, word for word and in order; a cell that starts with = + - @ or a
+tab is made harmless in CSV and XLSX; Unknown stays Unknown; each of the five Action Recommended values (Monitor, Verify, Block,
+Notice, Other) comes out of at least one fixture record; who may read and export; every export audited.
+Mutation check backend/tools/mutate_output.sh: 18 of 18 caught.
+Real browser (Chromium, lab mode, 1366x768, keyboard only): the 24 fields of https://www.task-earn-daily.test/ on screen, CSV and Excel
+downloaded for that record and for the list shown in the queue (the 137 records still to decide), English and Tamil, no sideways scroll, no browser errors.
+
+Not covered: the Excel file was read back by the tests (openpyxl) but not opened in Microsoft Excel. The 50% coverage limit, under
+which the action is always Verify, is a starting value for the Wing. A Tamil speaker has not checked the words.

@@ -1,7 +1,7 @@
 // F15 Triage queue: which websites need a person now, highest risk first (wireframe 03).
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getQueue, QUEUE_PAGE, type Queue, type QueueFilter } from '../cases'
+import { exportUrl, getQueue, QUEUE_PAGE, type Queue, type QueueFilter } from '../cases'
 import { LevelBadge, StatusBadge, useLabel, when } from '../components/CaseBits'
 
 const STEPS = ['to_decide', 'to_approve', 'done', 'all'] as const
@@ -134,6 +134,12 @@ export default function QueuePage({ filter, onFilter, onOpen, onSessionEnded }: 
           {queue.records.length === QUEUE_PAGE && <button type="button" className="plain"
             onClick={() => change({ offset: filter.offset + QUEUE_PAGE })}>{t('queue.more')}</button>}
         </div>
+      )}
+      {queue && queue.counts[filter.step] > 0 && (
+        <p className="small">{t('queue.export')}{' '}
+          <a href={exportUrl('csv', filter)} download>{t('output.csv')}</a>{' · '}
+          <a href={exportUrl('xlsx', filter)} download>{t('output.xlsx')}</a>
+          {queue.counts[filter.step] > 2000 && <> {t('queue.export_limit')}</>}</p>
       )}
       <p className="small">{t('queue.note')}</p>
     </div>

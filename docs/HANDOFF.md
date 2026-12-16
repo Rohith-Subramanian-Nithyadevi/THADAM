@@ -296,6 +296,9 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - Check it: `tests/test_classify.py`, `test_classify_flow.py`, UI `suggestion.test.tsx`, mutation `sh /scratch/mutate_classify.sh`. Score a model: `python -m tools.eval_classify --split test [--attack]` in the `llm-worker`. Results: `docs/results/F20_classify_2026-12-16.txt`.
 - The labelled set is SYNTHETIC and written by the author of THADAM: it says nothing about real websites.
 
+**F21 built 16 Dec.** The PS section C record: `app/output.py` (24 fields, Action Recommended, CSV, XLSX), `app/output_api.py` (`GET /records/{id}/output`, `GET /output-records.csv|.xlsx`). No migration. Screens: Case view, Record; Triage queue, Download. Decisions: C39.
+- Check it: `tests/test_output.py`, UI `output.test.tsx`, mutation `sh /scratch/mutate_output.sh`. Results: `docs/results/F21_output_2026-12-16.txt`.
+
 **Drafts of the next features** (not in the app): `lab-output/wip_F18_F20/` (git-ignored, this laptop only): `draft18/`, `draft19/`, `draft20/` with `wire18.py`, `wire19.py`, `wire20.py` (argument: `backend`). Then F21 and F22.
 
 ## 7. Open questions for the owner

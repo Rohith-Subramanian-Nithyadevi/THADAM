@@ -3,11 +3,11 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Me } from '../api'
-import { askSuggestion, getSuggestion, type Pick } from '../cases'
+import { askSuggestion, getSuggestion, type AiPick } from '../cases'
 import { useLabel, when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
 
-const pct = (p: Pick) => `${Math.round(Number(p.confidence) * 100)}%`
+const pct = (p: AiPick) => `${Math.round(Number(p.confidence) * 100)}%`
 
 export default function SuggestionBox({ record, me, onSessionEnded }: { record: number; me: Me; onSessionEnded: () => void }) {
   const { t } = useTranslation()
