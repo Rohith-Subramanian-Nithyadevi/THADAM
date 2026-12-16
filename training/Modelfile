@@ -1,2 +1,4 @@
 FROM ./thadam-roles-q4_k_m.gguf
+RENDERER qwen3.5
+PARSER qwen3.5
 PARAMETER temperature 0
