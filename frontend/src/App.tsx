@@ -6,6 +6,11 @@ import SignIn, { type Notice } from './pages/SignIn'
 import UsersPage from './pages/UsersPage'
 import BlacklistsPage from './pages/BlacklistsPage'
 import CampaignsPage from './pages/CampaignsPage'
+import MonitoringPage from './pages/MonitoringPage'
+import VerifyPage from './pages/VerifyPage'
+import RulesPage from './pages/RulesPage'
+import NoticesPage from './pages/NoticesPage'
+import AuditPage from './pages/AuditPage'
 import IntakePage from './pages/IntakePage'
 import QueuePage, { START } from './pages/QueuePage'
 import CasePage from './pages/CasePage'
@@ -18,7 +23,7 @@ interface HealthState {
 
 type Auth = { kind: 'checking' } | { kind: 'out'; notice: Notice } | { kind: 'in'; me: Me }
 
-const PATHS: Record<Exclude<Page, 'case'>, string> = { health: '/', users: '/users', intake: '/intake', queue: '/queue', blacklists: '/blacklists', campaigns: '/campaigns' }
+const PATHS: Record<Exclude<Page, 'case'>, string> = { health: '/', users: '/users', intake: '/intake', queue: '/queue', blacklists: '/blacklists', campaigns: '/campaigns', monitoring: '/monitoring', verify: '/verify', rules: '/rules', notices: '/notices', audit: '/audit' }
 
 // /case/12 is the case view of record 12.
 function caseFromPath(): number | null {
@@ -35,9 +40,9 @@ function pageFromPath(): Page {
 
 // Screens an account may open (no menu item, and no screen, for what the role may not use).
 function allowed(me: Me, page: Page): boolean {
-  return page === 'health' || ((page === 'users' || page === 'blacklists') && me.role === 'admin') ||
+  return page === 'health' || (page === 'audit' && (me.role === 'auditor' || me.role === 'admin')) || (page === 'notices' && me.role !== 'admin') || (page === 'rules' && me.role !== 'analyst') || ((page === 'users' || page === 'blacklists') && me.role === 'admin') ||
     (page === 'intake' && (me.role === 'analyst' || me.role === 'reviewer')) ||
-    ((page === 'queue' || page === 'case' || page === 'campaigns') && me.role !== 'admin')
+    ((page === 'queue' || page === 'case' || page === 'campaigns' || page === 'monitoring' || page === 'verify') && me.role !== 'admin')
 }
 
 export default function App() {
@@ -112,6 +117,11 @@ export default function App() {
       {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
       {me && shown === 'blacklists' && <BlacklistsPage onSessionEnded={sessionEnded} />}
       {me && shown === 'campaigns' && <CampaignsPage me={me} onSessionEnded={sessionEnded} />}
+      {me && shown === 'notices' && <NoticesPage onOpenCase={openCase} onSessionEnded={sessionEnded} />}
+      {me && shown === 'audit' && <AuditPage onSessionEnded={sessionEnded} />}
+      {me && shown === 'rules' && <RulesPage me={me} onSessionEnded={sessionEnded} />}
+      {me && shown === 'verify' && <VerifyPage onSessionEnded={sessionEnded} />}
+      {me && shown === 'monitoring' && <MonitoringPage me={me} onSessionEnded={sessionEnded} />}
       {me && shown === 'intake' && <IntakePage onSessionEnded={sessionEnded} />}
       {me && shown === 'queue' && (
         <QueuePage filter={filter} onFilter={setFilter} onOpen={openCase} onSessionEnded={sessionEnded} />

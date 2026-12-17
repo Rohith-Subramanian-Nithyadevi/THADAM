@@ -1,12 +1,15 @@
 // F22: calls and shapes for campaigns.
 import { request, toCall, type Call } from './api'
 
-export type Campaign = { id: number; code: string; status: 'open' | 'actioned' | 'closed'; websites: number; complaints: number; reported_amount: number; names: string[] }
+export type Campaign = { id: number; code: string; status: 'open' | 'actioned' | 'closed'; websites: number; complaints: number; reported_amount: number; names: string[]; leads: number }
 export type LinkProof = { source: string; value: string; capture_id?: number; revision_id?: number; snapshot_id?: number }
 export type LinkEnd = { id: number; name: string; member: boolean; proof: LinkProof }
 export type CampaignLink = { a: LinkEnd; b: LinkEnd; type: string; strength: 'strong' | 'weak'; label_en: string; label_ta: string }
+/** F24: a website that joined after the campaign was actioned or closed. A lead, not proof. */
+export type Lead = { id: number; website: string; campaign_status: 'actioned' | 'closed'; actioned_at: string; detected_at: string; gap_days: number; reasons: { type: string; label_en: string; value: string | null }[] }
 export type CampaignDetail = Campaign & {
   members: { id: number; name: string }[]
+  leads: Lead[]
   links: CampaignLink[]
   history: { kind: string; by: string | null; detail: { reason?: string }; at: string }[]
 }

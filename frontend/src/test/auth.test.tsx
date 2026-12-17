@@ -43,6 +43,19 @@ describe('Sign in', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('User name')))
   })
 
+  it('Show and Hide switch the password box between hidden and plain text', async () => {
+    serve(fetchMock, { 'GET /api/v1/auth/me': SIGNED_OUT })
+    render(<App />)
+    const box = (await screen.findByLabelText('Password')) as HTMLInputElement
+    expect(box.type).toBe('password')
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }))
+    expect(box.type).toBe('text')
+    const hide = screen.getByRole('button', { name: 'Hide password' })
+    expect(hide.getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(hide)
+    expect(box.type).toBe('password')
+  })
+
   it('password, then code, then the health screen', async () => {
     let me: Reply = SIGNED_OUT
     serve(fetchMock, {
@@ -71,7 +84,7 @@ describe('Sign in', () => {
     expect(within(banner).getByText('Analyst')).toBeTruthy()
     // An Analyst sees Intake (F05) but not the Users screen.
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Intake', 'Triage queue', 'Campaigns', 'System health'])
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Intake', 'Triage queue', 'Campaigns', 'Monitoring', 'Notices', 'Verify a bundle', 'System health'])
   })
 
   it('wrong password: one message that does not say which part was wrong', async () => {

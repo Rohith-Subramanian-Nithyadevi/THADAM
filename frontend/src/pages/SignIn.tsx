@@ -33,6 +33,7 @@ export default function SignIn({ notice, onSignedIn }: Props) {
   const [step, setStep] = useState<Step>({ step: 'password' })
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<Message>(notice)
@@ -58,6 +59,7 @@ export default function SignIn({ notice, onSignedIn }: Props) {
     const r = await login(username.trim(), password)
     setBusy(false)
     setPassword('')
+    setShowPw(false)
     if (r.kind === 'totp') {
       setMessage(null)
       setStep({ step: 'code' })
@@ -102,11 +104,17 @@ export default function SignIn({ notice, onSignedIn }: Props) {
         <input id="si-user" ref={firstField} className="field" autoComplete="username" value={username}
           onChange={(e) => setUsername(e.target.value)} maxLength={64} />
         <label htmlFor="si-pw">{t('auth.password')}</label>
-        <input id="si-pw" className="field" type="password" autoComplete="current-password" value={password}
-          onChange={(e) => setPassword(e.target.value)} maxLength={1024} />
+        <div className="pw">
+          <input id="si-pw" className="field" type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password}
+            onChange={(e) => setPassword(e.target.value)} maxLength={1024} />
+          <button type="button" className="show" aria-controls="si-pw" aria-pressed={showPw}
+            aria-label={showPw ? t('auth.hide_password') : t('auth.show_password')} onClick={() => setShowPw((v) => !v)}>
+            {showPw ? t('auth.hide') : t('auth.show')}
+          </button>
+        </div>
         {alert}
         <div className="actions">
-          <button className="act" type="submit" aria-disabled={busy}>{t('auth.continue')}</button>
+          <button className="act full" type="submit" aria-disabled={busy}>{t('auth.continue')}</button>
         </div>
         <p className="hint">{t('auth.help')}</p>
       </form>

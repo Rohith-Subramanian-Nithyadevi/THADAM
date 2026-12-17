@@ -403,6 +403,11 @@ def activate_config(conn: psycopg.Connection, config_id: int, user_id) -> int:
         raise ConfigState(f"version {version} is {state}, not a draft")
     if author is not None and str(author) == str(user_id):
         raise MakerChecker("the author of a rule config cannot activate it")
+    from app import whatif  # F27: no action of the fixed Action Recommended rules may become impossible
+
+    body = conn.execute("SELECT body FROM cfg.rule_config WHERE id = %s", (config_id,)).fetchone()[0]
+    if reasons := whatif.unreachable_actions(json.loads(body)):
+        raise whatif.Unreachable(reasons)
     from app import review  # F12: the same maker-checker trigger as records (maker = the config's author)
 
     review.approve_rule_config(conn, config_id, user_id)

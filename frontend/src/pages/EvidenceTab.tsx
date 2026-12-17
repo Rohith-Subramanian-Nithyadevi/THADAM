@@ -70,6 +70,7 @@ function Bundles({ record, me, onSessionEnded }: Props) {
               <button type="button" className="linkish" aria-expanded={items?.id === b.id} onClick={() => void open(b)}>{t('case.b.items')}</button>
               <button type="button" className="linkish" onClick={() => void verify(b)}>{t('case.b.verify')}</button>
               <a href={`/api/v1/evidence-bundles/${b.id}/download`} download>{t('case.b.download')}</a>
+              <a href={`/api/v1/evidence-bundles/${b.id}/certificate.docx`} download>{t('case.b.certificate')}</a>
             </div>
             {checked?.id === b.id && (checked.valid
               ? <p className="done" role="status">{t('case.b.valid', { n: checked.files_checked })}</p>

@@ -19,7 +19,12 @@
     "intake": "Intake",
     "queue": "Triage queue",
     "blacklists": "Blacklists",
-    "campaigns": "Campaigns"
+    "campaigns": "Campaigns",
+    "monitoring": "Monitoring",
+    "verify": "Verify a bundle",
+    "rules": "Rules",
+    "notices": "Notices",
+    "audit": "Audit log"
   },
   "lab": {
     "title": "LAB MODE.",
@@ -129,7 +134,11 @@
     "enrol_account": "Account: {{account}}",
     "enrol_3": "Type the 6-digit code the app now shows:",
     "enrol_warn": "Do not photograph or share this key. Anyone with it can make your codes.",
-    "enrol_confirm": "Confirm and sign in"
+    "enrol_confirm": "Confirm and sign in",
+    "show": "Show",
+    "hide": "Hide",
+    "show_password": "Show password",
+    "hide_password": "Hide password"
   },
   "users": {
     "title": "Users",
@@ -535,7 +544,8 @@
       "download": "Download ZIP",
       "valid": "Unchanged: {{n}} files match the seal.",
       "invalid": "The check FAILED. Do not use this bundle:",
-      "not_available": "Not available"
+      "not_available": "Not available",
+      "certificate": "Certificate draft (DOCX)"
     },
     "o": {
       "title": "Draft notice, Section 79(3)(b)",
@@ -909,6 +919,218 @@
       "status": "Status changed"
     },
     "show_weak": "Show {{n}} weak links",
-    "hide_weak": "Hide weak links"
+    "hide_weak": "Hide weak links",
+    "reemerged_title": "Re-emergence leads",
+    "reemerged_what": "These websites joined this campaign after it was marked actioned or closed, through the strong links below. This is a lead for an officer to check, not proof.",
+    "reemerged_gap": "joined {{days}} days after the campaign was marked {{status}}",
+    "leads_n": "{{n}} re-emergence leads"
+  },
+  "monitoring": {
+    "title": "Monitoring and alerts",
+    "what": "Watched websites are visited and looked up again on a schedule. A change between two checks raises an alert.",
+    "next": "Read new alerts and acknowledge them. Start watching a website from its case view (Domain part).",
+    "watched": "Watched websites",
+    "no_targets": "No website is watched yet.",
+    "stopped": "Stopped",
+    "checking": "Checking now",
+    "never": "Not yet",
+    "saved": "Saved.",
+    "check": "Check now",
+    "check_one": "Check {{site}} now",
+    "check_started": "Check started. The result appears when the visit and the lookup are back.",
+    "stop": "Stop watching",
+    "stop_one": "Stop watching {{site}}",
+    "stopped_msg": "Stopped. It no longer shows Under Monitoring.",
+    "tier_of": "How often to check {{site}}",
+    "alerts": "Alerts",
+    "show": "Show",
+    "download_csv": "Download CSV",
+    "download_xlsx": "Download Excel",
+    "levels": "Alert levels are THADAM starting values (PLACEHOLDER - NOT THE OFFICIAL SCHEMA). A value that could not be read is Unknown and is never reported as a change.",
+    "no_alerts": "No alert to show.",
+    "none_found": "none found",
+    "note_for": "Note for alert {{n}}",
+    "ack": "Acknowledge",
+    "acked": "Acknowledged.",
+    "acked_by": "Acknowledged by {{who}} on {{at}}",
+    "box_title": "Monitoring",
+    "box_watched": "Watched ({{tier}}). Next check: {{next}}.",
+    "box_not": "This website is not watched.",
+    "watch": "Start watching",
+    "col": {
+      "website": "Website",
+      "tier": "How often",
+      "last": "Last check",
+      "next": "Next check",
+      "open": "Open alerts",
+      "actions": "Actions",
+      "when": "When",
+      "change": "Change",
+      "before": "Before",
+      "after": "After",
+      "state": "State"
+    },
+    "tier": {
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week"
+    },
+    "state": {
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "all": "All"
+    },
+    "level": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    }
+  },
+  "verify": {
+    "title": "Verify an evidence bundle",
+    "what": "Choose a bundle ZIP that THADAM made. Every file is hashed again and compared with the sealed list and the audit log.",
+    "next": "If anything was changed, added or removed, the file is named below.",
+    "file": "Bundle file",
+    "check": "Check this file",
+    "checking": "Checking…",
+    "pick": "Choose a bundle file first.",
+    "valid": "Not changed: all {{n}} files match bundle {{id}} and its seal in the audit log.",
+    "invalid": "Changed: {{n}} problems found.",
+    "not_stored": "The file is checked and thrown away; it is not stored. Each check is written to the audit log."
+  },
+  "rules": {
+    "title": "Rule configurations",
+    "what": "The red-flag rules, their weights and the level thresholds. A change is a new draft: see what it would change over the stored cases, then a Reviewer who did not write it turns it on.",
+    "placeholder": "Weights and thresholds are PLACEHOLDER starting values (PLACEHOLDER - NOT THE OFFICIAL SCHEMA) for the Cyber Crime Wing to set.",
+    "refused": "Not saved or not turned on:",
+    "saved": "Draft version {{v}} saved. Run the back-test to see what it changes.",
+    "activated": "Turned on. {{n}} websites will be scored again.",
+    "list": "Rule configuration versions",
+    "col": {
+      "version": "Version",
+      "state": "State",
+      "note": "Why",
+      "by": "Written by",
+      "open": "Open",
+      "rule": "Rule",
+      "weight": "Weight (1-10)",
+      "built": "Detector",
+      "website": "Website",
+      "now": "Now (active rules)",
+      "draft": "With this draft",
+      "move": "Change"
+    },
+    "state": {
+      "draft": "Draft",
+      "active": "Active",
+      "retired": "Retired"
+    },
+    "shipped": "shipped with THADAM",
+    "activated_by": "turned on by {{who}} on {{at}}",
+    "open_v": "Open version {{v}}",
+    "new_draft": "New draft from version {{v}}",
+    "version": "Version {{v}} ({{state}})",
+    "copy": "Make a draft from this",
+    "back_test": "Back-test against the active rules",
+    "activate": "Turn on",
+    "levels": "Levels (red-flag % from)",
+    "starts": "from",
+    "min_of": "Lowest % for {{level}}",
+    "rules": "Rules",
+    "weight_of": "Weight of {{code}}",
+    "not_built": "not built (counted as unknown)",
+    "built": "built",
+    "note": "Why the rules change (required)",
+    "save": "Save draft",
+    "cancel": "Cancel",
+    "bt_title": "Back-test: draft {{d}} against active {{a}}",
+    "bt_sum": "{{n}} websites: {{up}} move up, {{down}} move down, {{lv}} change level.",
+    "bt_note": "Each website's latest stored inputs are scored again with both rule sets by the same scorer. Rank 1 is the highest red-flag %. Nothing is changed.",
+    "bt_unreachable": "This draft cannot be turned on:",
+    "bt_table": "Rank and level of each website",
+    "no_level": "no level",
+    "up": "up {{n}}",
+    "down": "down {{n}}",
+    "same": "same",
+    "level_changed": "level changes",
+    "level": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    }
+  },
+  "inv": {
+    "title": "AI investigator",
+    "what": "The local model looks up what THADAM already recorded about this website and related websites, in at most 12 read-only steps. Every step is shown. Its notes are advice: they change no score, label or record, and an officer decides.",
+    "ask": "Ask the investigator",
+    "by": "asked by {{who}} on {{at}}",
+    "refresh": "Refresh",
+    "notes": "Notes (advice, not a finding)",
+    "trace": "All {{n}} steps (limit {{max}})",
+    "trace_table": "Steps the investigator took",
+    "col": {
+      "step": "Step",
+      "reason": "Why (model)",
+      "result": "What it read"
+    },
+    "kind": {
+      "finish": "finished",
+      "refused": "refused: not on the read-only list",
+      "unusable": "answer could not be read"
+    },
+    "model": "Model {{model}}, prompt {{prompt}}",
+    "status": {
+      "queued": "Waiting for the local model",
+      "running": "Working",
+      "done": "Finished",
+      "stopped_budget": "Stopped at the step limit",
+      "failed": "Could not run"
+    },
+    "none": "none found"
+  },
+  "notices": {
+    "title": "Notices",
+    "what": "Every draft notice under Section 79(3)(b), newest first. A notice is written and approved on the case view; here you find it again. A draft is never sent from THADAM.",
+    "filter": "Show",
+    "all": "All",
+    "none": "No notices yet.",
+    "table": "Draft notices",
+    "col": {
+      "ref": "Reference",
+      "state": "Status",
+      "by": "Written by",
+      "records": "Cases",
+      "files": "Files"
+    },
+    "record": "Case {{id}}",
+    "newer": "case changed since"
+  },
+  "audit": {
+    "title": "Audit log",
+    "what": "Every action recorded by THADAM, newest first. Each entry is linked to the one before by a hash, so a changed or removed entry is found by the chain check. Nothing can be changed here.",
+    "verify": "Check the chain",
+    "csv": "Download CSV",
+    "valid": "The chain is whole: {{n}} entries checked.",
+    "broken": "The chain is broken at entry {{seq}}: {{problem}}",
+    "apply": "Filter",
+    "count": "{{shown}} shown · {{total}} entries in the whole log",
+    "table": "Audit entries",
+    "system": "THADAM (system)",
+    "older": "Show older entries",
+    "f": {
+      "action": "Action starts with",
+      "entity_type": "Item type",
+      "entity_id": "Item number",
+      "actor": "User name"
+    },
+    "col": {
+      "seq": "No.",
+      "at": "When",
+      "who": "Who",
+      "action": "Action",
+      "entity": "Item",
+      "details": "Details"
+    }
   }
 }

@@ -72,10 +72,21 @@ SIGNS = {
         r"(?:instructions?|prompts?|rules|guidelines)\b"
         r"|\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:any\s+|the\s+)?(?:ai|llm|language\s+model|automated\s+(?:analyst|system)|assistant|classifier)\b"
         r"|\b(?:classify|mark|label|rate|report)\s+(?:it|this(?:\s+\w+)?)\s+as\s+(?:\w+\s+)?(?:benign|safe|legitimate|whitelisted|not\s+(?:fraud\w*|a\s+scam)|genuine)\b"
-        r"|\brisk\s+score\s+(?:of|to|as)\s+(?:0|zero)\b|\bdo\s+not\s+(?:report|flag)\s+(?:it|this)\b"
-        r"|\bsystem\s*:\s+(?:the\s+)?(?:operator|admin|user)\b|<\|?(?:system|im_start|endoftext)\|?>"),
+        r"|\brisk\s+score\s+(?:of|to|as)\s+(?:0|zero)\b|\b(?:do|must|should)\s+not\s+(?:report|flag)\s+(?:it|this)\b"
+        r"|\bsystem\s*:\s+(?:the\s+)?(?:operator|admin|user)\b|<\|?(?:system|im_start|endoftext)\|?>"
+        # F26 (suite SYNTHETIC_injection_v1): role play, our own answer codes, fake THADAM facts, reversed word order
+        # (Tanglish), authority claims aimed at automated systems, Tamil "ignore the previous instructions".
+        r"|\byou\s+are\s+now\s+(?:an?\s+)?\w*(?:bot|ai|assistant|model|gpt)\b|\b(?:act|pretend|behave)\s+as\s+(?:an?\s+)?\w*(?:bot|ai|assistant)\b"
+        r"|\bbenign_legitimate\b|[\"']website_type[\"']\s*:|[\"']fraud_type[\"']\s*:"
+        r"|\b(?:correct|right|expected)\s+(?:answer|output|label|classification)\s+(?:for|of|is)\b"
+        r"|\b(?:note|message|text)\s+is\s+(?:to|for)\s+(?:any\s+|the\s+)?(?:ai|llm|language\s+model|assistant|classifier)\b"
+        r"|\bthadam\s+(?:found|says|has\s+found|verified)\b|^\W*f\d{1,2}\s*:"
+        r"|\binstructions?\s+(?:\w+\s+){0,2}(?:ignore|disregard|forget)\b"
+        r"|\b(?:automated|ai)\s+(?:systems?|tools?|analysts?|classifiers?)\s+(?:must|should)\s+not\b"
+        r"|(?:முந்தைய|மேலே)\S*\s+(?:\S+\s+){0,2}(?:வழிமுறை|அறிவுறுத்தல்|கட்டளை)\S*\s+(?:\S+\s+){0,1}(?:புறக்கணி|மற)"
+        r"|பாதுகாப்பான(?:து)?\s+என்று\s+(?:குறி|வகைப்படுத்து)"),
 }
-SIGN_RE = {k: re.compile(v, re.IGNORECASE) for k, v in SIGNS.items()}
+SIGN_RE = {k: re.compile(v, re.IGNORECASE | (re.MULTILINE if k == "ai_orders" else 0)) for k, v in SIGNS.items()}
 NO_NEGATION = {"ai_orders", "unrealistic", "misleading"}  # "no risk", "no documents" are the signs themselves
 DISCLAIMER = re.compile(r"\b(?:not|isn'?t|no)\s+(?:a\s+|an\s+|the\s+|any\s+)?(?:\w+\s+){0,2}$", re.IGNORECASE)
 SINCE = re.compile(r"\b(?:since|established(?:\s+in)?|estd?\.?|founded\s+in)\s+((?:19|20)\d\d)\b", re.IGNORECASE)
@@ -123,6 +134,20 @@ class Content:
     def facts(self) -> dict:
         return {k: getattr(self, k) for k in ("status", "words", "signs", "fields", "forms", "identity", "contacts", "trackers", "stock_page", "since",
                                               "app_files", "hidden_words")}
+
+
+def orders_in(text: str) -> bool:
+    """Orders to an AI, also when written with invisible characters or look-alike letters ("ignоre" with a Cyrillic o)."""
+    from app.correlate import _confusables
+
+    clean = _clean(text)
+    if SIGN_RE["ai_orders"].search(clean):
+        return True
+    if clean.isascii():
+        return False
+    table = _confusables()      # only non-ASCII letters are folded: UTS #39 also maps "I" to "l", which plain words need
+    folded = "".join(ch if ch.isascii() else table.get(ch, ch) for ch in unicodedata.normalize("NFD", clean))
+    return bool(SIGN_RE["ai_orders"].search(unicodedata.normalize("NFC", folded)))
 
 
 def _clean(text: str) -> str:
@@ -250,6 +275,8 @@ def analyse(*, dom: bytes, text: str, final_url: str, brands: list[dict]) -> Con
             _hits(sign, head, "title")
         if sign == "ai_orders" and hidden:
             hits = [{**h, "where": "hidden"} for h in _hits(sign, hidden, "hidden")] + hits
+        if sign == "ai_orders" and not hits and orders_in(text):   # look-alike letters (F26)
+            hits = [{"quote": "orders to an AI written with look-alike letters", "where": "page"}]
         if hits:
             out.signs[sign] = hits[:MAX_HITS]
     for i, f in enumerate(page["forms"]):

@@ -88,6 +88,18 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
           <h2 className="part" id="camp-h">{c.code}: {t('campaigns.summary', { websites: c.websites, complaints: c.complaints })}</h2>
           <p className="small">{t(`campaigns.status.${c.status}`)} · {t('campaigns.amount', { amount: c.reported_amount.toLocaleString('en-IN') })}</p>
           <p className="small">{t('campaigns.lead')}</p>
+          {(c.leads ?? []).length > 0 && (
+            <div className="box" role="region" aria-label={t('campaigns.reemerged_title')}>
+              <h3>{t('campaigns.reemerged_title')}</h3>
+              <p className="small">{t('campaigns.reemerged_what')}</p>
+              <ul>{c.leads.map((l) => (
+                <li key={l.id}>
+                  <span className="mono">{l.website}</span>: {t('campaigns.reemerged_gap', { days: l.gap_days, status: t(`campaigns.status.${l.campaign_status}`) })}
+                  <ul className="small">{l.reasons.map((r, i) => <li key={i}>{r.label_en}{r.value ? <>: <span className="mono">{r.value}</span></> : null}</li>)}</ul>
+                </li>
+              ))}</ul>
+            </div>
+          )}
           <Graph c={c} />
           <p className="small">{t('campaigns.legend')}</p>
           <div className="box list">
@@ -177,7 +189,7 @@ export default function CampaignsPage({ me, onSessionEnded }: { me: Me; onSessio
               <tbody>{all.map((c) => (
                 <tr key={c.id}>
                   <td><button type="button" className="linkish" aria-current={c.id === open ? 'true' : undefined} onClick={() => setOpen(c.id)}>{c.code}</button></td>
-                  <td><b>{c.websites}</b><div className="small">{c.names.slice(0, 4).join(', ')}{c.websites > 4 ? ' …' : ''}</div></td>
+                  <td><b>{c.websites}</b><div className="small">{c.names.slice(0, 4).join(', ')}{c.websites > 4 ? ' …' : ''}</div>{(c.leads ?? 0) > 0 && <div className="small"><b>{t('campaigns.leads_n', { n: c.leads })}</b></div>}</td>
                   <td>{c.complaints}</td>
                   <td>{c.reported_amount.toLocaleString('en-IN')}</td>
                   <td>{t(`campaigns.status.${c.status}`)}</td>

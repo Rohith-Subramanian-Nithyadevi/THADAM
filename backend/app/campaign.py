@@ -322,8 +322,33 @@ def regroup(conn: psycopg.Connection, actor=None) -> int:
         for ind in sorted(g - old.get(cid, set())):
             conn.execute("INSERT INTO app.campaign_member (campaign_id, indicator_id) VALUES (%s, %s)", (cid, ind))
             _event(conn, cid, "member_added", {"website": ind}, actor)
+            _reemerged(conn, cid, ind, g - {ind})
             changes += 1
     return changes
+
+
+def _reemerged(conn: psycopg.Connection, campaign_id: int, website: int, others: set[int]) -> None:
+    """F24: a website joining a campaign that was already actioned or closed is a re-emergence lead."""
+    status = conn.execute("SELECT status FROM app.campaign WHERE id = %s", (campaign_id,)).fetchone()[0]
+    if status not in ("actioned", "closed"):
+        return
+    at = conn.execute("SELECT max(at) FROM app.campaign_event WHERE campaign_id = %s AND kind = 'status' "
+                      "AND detail->>'to' IN ('actioned', 'closed')", (campaign_id,)).fetchone()[0]
+    rows = conn.execute(
+        "SELECT e.edge_type, t.description_en, e.src_id, e.dst_id, e.evidence FROM app.edge e "
+        "JOIN cfg.edge_type t ON t.code = e.edge_type WHERE t.strength = 'strong' AND e.active AND "
+        "((e.src_id = %(w)s AND e.dst_id = ANY(%(o)s)) OR (e.dst_id = %(w)s AND e.src_id = ANY(%(o)s))) "
+        "ORDER BY e.id", {"w": website, "o": sorted(others)}).fetchall()
+    reasons = [{"type": t, "label_en": en, "other": b if a == website else a,
+                "value": (ev["a"] if a == website else ev["b"]).get("value")} for t, en, a, b, ev in rows]
+    if at is None or not reasons:
+        return  # joined only through an analyst decision: not a re-emergence found by THADAM
+    lead = conn.execute("INSERT INTO app.reemergence_lead (campaign_id, website_id, campaign_status, actioned_at, reasons) "
+                        "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (campaign_id, website_id) DO NOTHING RETURNING id",
+                        (campaign_id, website, status, at, json.dumps(reasons))).fetchone()
+    if lead:
+        record_event(conn, action="campaign.reemerged", entity_type="campaign", entity_id=str(campaign_id),
+                     payload={"website": website, "lead": lead[0], "reasons": len(reasons)})
 
 
 LOCK = 770022  # one rebuild or analyst change at a time
@@ -425,7 +450,8 @@ SELECT c.id, c.status, c.created_at,
        (SELECT count(*) FROM r WHERE r.campaign_id = c.id),
        (SELECT coalesce(sum(v.fraud_amount), 0) FROM r JOIN app.complaint p ON p.id = r.complaint_id
         JOIN app.complaint_revision v ON v.id = p.latest_revision_id WHERE r.campaign_id = c.id),
-       (SELECT array_agg(m.registrable ORDER BY m.registrable) FROM m WHERE m.campaign_id = c.id)
+       (SELECT array_agg(m.registrable ORDER BY m.registrable) FROM m WHERE m.campaign_id = c.id),
+       (SELECT count(*) FROM app.reemergence_lead l WHERE l.campaign_id = c.id)
 FROM app.campaign c WHERE EXISTS (SELECT 1 FROM m WHERE m.campaign_id = c.id)
   AND (%(id)s::bigint IS NULL OR c.id = %(id)s)
 ORDER BY 5 DESC, 4 DESC, c.id LIMIT 500
@@ -434,8 +460,8 @@ ORDER BY 5 DESC, 4 DESC, c.id LIMIT 500
 
 def summaries(conn: psycopg.Connection, campaign_id: int | None = None) -> list[dict]:
     return [{"id": i, "code": code(i, made), "status": status, "websites": n, "complaints": comp,
-             "reported_amount": float(amount), "names": names[:20]}
-            for i, status, made, n, comp, amount, names in conn.execute(SUMMARY, {"id": campaign_id}).fetchall()]
+             "reported_amount": float(amount), "names": names[:20], "leads": leads}
+            for i, status, made, n, comp, amount, names, leads in conn.execute(SUMMARY, {"id": campaign_id}).fetchall()]
 
 
 def detail(conn: psycopg.Connection, campaign_id: int) -> dict | None:
@@ -457,7 +483,14 @@ def detail(conn: psycopg.Connection, campaign_id: int) -> dict | None:
         "SELECT e.kind, u.username, e.detail, e.at FROM app.campaign_event e "
         "LEFT JOIN app.app_user u ON u.id = e.actor_id WHERE e.campaign_id = %s ORDER BY e.id DESC LIMIT 200",
         (campaign_id,)).fetchall()
+    leads = conn.execute(
+        "SELECT l.id, d.registrable, l.campaign_status, l.actioned_at, l.detected_at, l.reasons FROM app.reemergence_lead l "
+        "JOIN app.domain d ON d.indicator_id = l.website_id WHERE l.campaign_id = %s ORDER BY l.id DESC",
+        (campaign_id,)).fetchall()
     return {**found[0],
+            "leads": [{"id": i, "website": w, "campaign_status": st, "actioned_at": a.isoformat(),
+                       "detected_at": d.isoformat(), "gap_days": round((d - a).total_seconds() / 86400, 1),
+                       "reasons": r} for i, w, st, a, d, r in leads],
             "members": [{"id": m, "name": names[m]} for m in sorted(members, key=lambda x: names[x])],
             "links": [{"a": {"id": a, "name": names[a], "member": a in inside, "proof": proof["a"]},
                        "b": {"id": b, "name": names[b], "member": b in inside, "proof": proof["b"]},

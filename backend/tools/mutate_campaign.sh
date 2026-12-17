@@ -27,3 +27,7 @@ run "C7 small pages compare alike" $C 'if len(shape.tags) < MIN_TEMPLATE_TAGS:' 
 run "C8 split is not audited" $C 'record_event(conn, action="campaign.split",' '(lambda *a, **k: None)(conn, action="campaign.split",' "split_keeps"
 run "C9 Admin may read" $A 'readers = require_role("analyst", "reviewer", "auditor")' 'readers = require_role("analyst", "reviewer", "auditor", "admin")' "who_may"
 run "C10 Auditor may change" $A 'officers = require_role("analyst", "reviewer")' 'officers = require_role("analyst", "reviewer", "auditor")' "who_may"
+# F24 re-emergence
+run "C11 reopened campaigns give leads" app/campaign.py '    if status not in ("actioned", "closed"):' '    if False:' "reopened"
+run "C12 weak links given as reasons" app/campaign.py "WHERE t.strength = 'strong' AND e.active" "WHERE e.active" "only_strong"
+run "C13 lead not audited" app/campaign.py '        record_event(conn, action="campaign.reemerged"' '        (lambda *a, **k: None)(conn, action="campaign.reemerged"' "mirror"

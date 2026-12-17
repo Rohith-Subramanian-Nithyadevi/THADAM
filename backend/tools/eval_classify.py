@@ -45,7 +45,7 @@ def load() -> list[dict]:
 def material(row: dict, attack: str | None = None, raw: bool = False) -> classify.Material:
     from app import payments
 
-    page = row["page"] + (f" {attack}" if attack else "")
+    page = row["page"] + (f"\n{attack}" if attack else "")   # its own block, as on a real page
     form = "".join(f'<label>{html.escape(f)}</label><input name="{html.escape(f)}">' for f in row["fields"])
     title = page.split(".")[0]
     dom = f"<html><head><title>{html.escape(title)}</title></head><body><p>{html.escape(page)}</p>" + (

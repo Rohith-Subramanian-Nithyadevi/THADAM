@@ -42,3 +42,17 @@ it('an auditor reads but has no buttons that change anything', async () => {
   await screen.findByRole('table', { name: 'Why linked' })
   expect(screen.queryByRole('button', { name: 'Take out' })).toBeNull()
 })
+
+it('F24: a closed campaign shows the website that came back, the gap and the strong link, as a lead', async () => {
+  const closed = { ...summary, status: 'closed', leads: 1 }
+  const lead = { id: 3, website: 'syn-mirror.test', campaign_status: 'closed', actioned_at: '2026-12-01T00:00:00Z', detected_at: '2026-12-15T00:00:00Z', gap_days: 14,
+    reasons: [{ type: 'payment_id', label_en: 'Same payment ID', value: 'upi_vpa:ring@labupi' }] }
+  serve(fetchMock, { 'GET /api/v1/campaigns': [{ campaigns: [closed] }, 200], 'GET /api/v1/campaigns/1': [{ ...detail, ...closed, leads: [lead] }, 200] })
+  render(<CampaignsPage me={me('auditor')} onSessionEnded={() => undefined} />)
+  expect(await screen.findByText('1 re-emergence leads')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'CMP-2026-0001' }))
+  const box = await screen.findByRole('region', { name: 'Re-emergence leads' })
+  expect(within(box).getByText(/14 days after the campaign was marked Closed/)).toBeTruthy()
+  expect(within(box).getByText('upi_vpa:ring@labupi')).toBeTruthy()
+  expect(within(box).getByText(/not proof/)).toBeTruthy()
+})

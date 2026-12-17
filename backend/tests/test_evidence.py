@@ -381,6 +381,7 @@ def test_roles(visited, client, settings, clock, db, role, make_code, read_code)
     assert client.get(f"{API}/evidence-bundles/{bid}/download").status_code == read_code
     assert client.post(f"{API}/evidence-bundles/{bid}/verify").status_code == read_code
     assert client.post(f"{API}/evidence-bundles/verify-file", content=b"x").status_code == read_code
+    assert client.get(f"{API}/evidence-bundles/{bid}/certificate.docx").status_code == read_code
 
 
 def test_unknown_ids_and_empty_uploads(visited, client):

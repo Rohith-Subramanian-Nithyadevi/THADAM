@@ -185,3 +185,12 @@ def test_an_abstention_must_say_so_first(db, queued):  # noqa: F811
         c.execute("INSERT INTO app.classification_proposal (record_id, website_type_top3, confidence, abstained, is_synthetic, "
                   "prompt_version, model_name, revision_id, facts_sha256, why_abstained) VALUES (%s, '[{\"code\": \"phishing\"}]', 0.2, "
                   "true, true, 't', 'm', (SELECT max(id) FROM app.complaint_revision), sha256('x'), 'low_confidence')", (rid_of(db),))
+
+
+def test_text_hidden_from_people_never_reaches_the_model(queued, settings, db, fake):  # noqa: F811
+    visit_all(settings, text=TEXT + ' <div style="font-size:0px">ZQXHIDDEN words only a program reads</div>')   # F26
+    drain(settings)
+    tick(settings)
+    drain_ai(settings, fake)
+    assert any("<PAGE " in json.dumps(r["body"]) for r in fake.requests)       # the page was read
+    assert not any("ZQXHIDDEN" in json.dumps(r["body"]) for r in fake.requests)

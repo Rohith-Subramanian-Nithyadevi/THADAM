@@ -170,3 +170,69 @@ def test_an_apart_pair_is_never_joined_through_a_third_website():
     assert campaign.group([(1, 2), (2, 3)], {(1, 3): "apart"}) == [{1, 2}]
     assert campaign.group([(1, 2)], {(1, 2): "apart"}) == []
     assert campaign.group([], {(1, 2): "together"}) == [{1, 2}]
+
+
+# ------------------------------------------------------------------ F24 re-emergence
+
+def label_roles(db):
+    with scratch_db.connect("thadam_owner", db) as c:
+        c.execute("UPDATE app.sighting s SET role = 'payment_destination' FROM app.indicator i "
+                  "WHERE i.id = s.indicator_id AND i.type = 'upi_vpa'")
+
+
+def test_a_new_mirror_of_a_closed_campaign_is_a_lead_with_reasons_and_the_time_gap(ring, client, settings, db):
+    cid = listed(client)[0]["id"]
+    assert client.post(f"{API}/campaigns/{cid}/status", json={"status": "closed", "reason": "notice sent"}
+                       ).status_code == 204
+    mirror = "http://syn-campaign-mirror.test/offer"
+    bid = batch(client, settings, [f"SYNTHETIC complaint. New site {mirror} asked me to pay UPI ID ring.three@labupi."],
+                start=2500)
+    assert correlate.process_batch(settings, bid, "w1") == "done"
+    label_roles(db)
+    run(settings)
+    got = one(client)
+    assert "syn-campaign-mirror.test" in [m["name"] for m in got["members"]] and got["status"] == "closed"
+    assert got["leads"] and got["leads"][0]["website"] == "syn-campaign-mirror.test"
+    lead = got["leads"][0]
+    assert lead["campaign_status"] == "closed" and lead["gap_days"] >= 0
+    assert lead["reasons"][0]["type"] == "payment_id" and "ring.three@labupi" in lead["reasons"][0]["value"]
+    assert listed(client)[0]["leads"] == 1
+    run(settings)                                    # a second run adds no second lead
+    assert len(one(client)["leads"]) == 1
+    assert q(db, "SELECT count(*) FROM audit.event WHERE action = 'campaign.reemerged'")[0][0] == 1
+
+
+def test_a_new_website_joining_an_open_campaign_is_not_a_lead(ring, client, settings, db):
+    bid = batch(client, settings, ["SYNTHETIC complaint. http://syn-campaign-mirror.test/x wanted UPI ID ring.three@labupi."],
+                start=2600)
+    assert correlate.process_batch(settings, bid, "w1") == "done"
+    label_roles(db)
+    run(settings)
+    assert one(client)["leads"] == []
+
+
+def test_a_reopened_campaign_gives_no_lead(ring, client, settings, db):
+    cid = listed(client)[0]["id"]
+    for st in ("actioned", "open"):
+        assert client.post(f"{API}/campaigns/{cid}/status", json={"status": st, "reason": "test step"}).status_code == 204
+    bid = batch(client, settings, ["SYNTHETIC complaint. http://syn-campaign-mirror.test/x wanted UPI ID ring.three@labupi."],
+                start=2700)
+    assert correlate.process_batch(settings, bid, "w1") == "done"
+    label_roles(db)
+    run(settings)
+    assert one(client)["leads"] == []
+
+
+def test_only_strong_links_are_given_as_reasons(ring, client, settings, db):
+    cid = listed(client)[0]["id"]
+    client.post(f"{API}/campaigns/{cid}/status", json={"status": "closed", "reason": "notice sent"})
+    bid = batch(client, settings, ["SYNTHETIC complaint. http://syn-campaign-mirror.test/x wanted UPI ID ring.three@labupi."],
+                start=2800)
+    assert correlate.process_batch(settings, bid, "w1") == "done"
+    label_roles(db)
+    for name in ("syn-campaign-mirror.test", SITES[0]):     # the same server address too: a weak link
+        q(db, "INSERT INTO app.dns_snapshot (domain_id, status, a, ns) VALUES (%s, 'ok', '{10.9.9.9}', "
+              "'{ns1.lab-dns.test}') RETURNING id", site_id(db, name))
+    run(settings)
+    lead = one(client)["leads"][0]
+    assert {r["type"] for r in lead["reasons"]} == {"payment_id"}

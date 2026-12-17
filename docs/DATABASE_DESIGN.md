@@ -713,6 +713,12 @@ Consequence for the demo: at least **two Reviewer accounts** are needed (one dec
 
 **Built in F22 (migration 0020, 16 Dec; DECISIONS C40).** Changes from the design below: edges join `app.domain` rows (one node per website) and carry `active`; `app.campaign` has only `id`, `status`, `created_at` (the code CMP-year-id is derived; no fingerprint yet, F24); `campaign_member` holds one campaign per website and no reason column; analyst decisions are in the new insert-only `app.campaign_override`; `campaign_event` is insert-only. Favicon matching is not built.
 
+**Built in F23 (migration 0021, 17 Dec; DECISIONS C41).** `cfg.change_type` (the 11 PS (p) types in PS order, EN/TA names, `severity` PLACEHOLDER); `app.monitor_target` (one per domain, `tier` hourly/daily/weekly, `next_due_at`, `active`; column UPDATE grants only); `app.monitor_run` (reason first/scheduled/analyst_request, `capture_job_id`, `enrich_job_id`, status collecting/done/incomplete, `state` jsonb with the values read, one collecting run per target); `app.change_event` (insert-only, one per run and type, before/after jsonb); `app.alert` (one per change, severity copied, state open → acknowledged once, enforced by trigger `app.alert_guard`). `app.status_fact_guard` now also lets the 'monitoring' fact be ended once.
+
+**Built in F24 (migration 0022, 17 Dec; DECISIONS C42).** `app.reemergence_lead` (campaign, website, campaign status, when it was actioned/closed, when found, `reasons` jsonb = the strong links; UNIQUE (campaign, website); insert-only).
+
+**Built in F28 (migration 0023):** `app.investigation` (one request; status queued/running/done/stopped_budget/failed; one open per website by partial unique index; summary only when done) and `app.investigation_step` (insert-only, n 1-12 CHECK, UNIQUE (investigation, n), tool, argument, model reason, result jsonb). thadam_app may update only the status columns of app.investigation.
+
 **cfg.edge_type**: `code text PK`, `strength text CHECK IN ('strong','weak')`, `description_en`, `description_ta`. Seed: strong = same payment ID, same page template (TLSH), same favicon hash, same analytics ID, same phone/Telegram contact, same certificate serial, redirects_to; weak = same IP, same ASN, same nameserver, same registrar, registration burst.
 
 **app.edge**

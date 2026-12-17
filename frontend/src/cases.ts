@@ -285,6 +285,22 @@ export async function loadList(code: string, file: File): Promise<Call<{ entries
     return { kind: 'unreachable' }
   }
 }
+/** F25: a bundle ZIP from anywhere is checked on the server and thrown away, never stored. */
+export async function verifyFile(file: File): Promise<Call<Checked & { bundle_id: number | null; manifest_sha256: string | null }>> {
+  try {
+    const r = await fetch('/api/v1/evidence-bundles/verify-file', {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/octet-stream', 'X-Requested-With': 'thadam' },
+      body: file,
+    })
+    const body: unknown = await r.json().catch(() => null)
+    return toCall({ status: r.status, body }, 200, has<Checked & { bundle_id: number | null; manifest_sha256: string | null }>('valid', 'files_checked', 'problems'))
+  } catch {
+    return { kind: 'unreachable' }
+  }
+}
 export const getIndicators = (rev: number) =>
   get(`/api/v1/revisions/${rev}/indicators`, has<{ indicators: IndicatorRow[]; extracted: boolean }>('indicators'))
 export const getWebsiteTypes = () => get('/api/v1/website-types', has<{ website_types: WebsiteType[] }>('website_types'))

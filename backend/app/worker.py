@@ -24,7 +24,7 @@ celery_app.conf.update(
     timezone="UTC",
     # F07: model calls go to their own queue, served by the llm-worker one at a time (owner decision 12 Dec).
     # F14: notices are written by the doc-worker, the only container with LibreOffice.
-    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.classify_tick": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
+    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.classify_tick": {"queue": "llm"}, "thadam.investigate_tick": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
                  "thadam.payment_tick": {"queue": "docs"}, "thadam.content_tick": {"queue": "docs"}},
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
@@ -43,6 +43,8 @@ celery_app.conf.update(
         # F20: AI suggestions for records that need one (llm-worker). A tick nobody took in time is dropped.
         "classify-tick": {"task": "thadam.classify_tick", "schedule": 30.0, "args": [settings.postgres_db],
                           "options": {"expires": 25}},
+        "investigate-tick": {"task": "thadam.investigate_tick", "schedule": 30.0, "args": [settings.postgres_db]},
+        "monitor-tick": {"task": "thadam.monitor_tick", "schedule": 30.0, "args": [settings.postgres_db]},
         "campaign-tick": {"task": "thadam.campaign_tick", "schedule": 60.0, "args": [settings.postgres_db]},
         "notice-tick": {"task": "thadam.notice_tick", "schedule": 15.0, "args": [settings.postgres_db]},
     },
@@ -216,3 +218,23 @@ def campaign_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return campaign.tick(settings)
+
+
+@celery_app.task(name="thadam.monitor_tick")
+def monitor_tick(db_name: str) -> dict | str:
+    """F23: start due monitoring runs and finish those whose answers are in."""
+    from app import monitor
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return monitor.tick(settings)
+
+
+@celery_app.task(name="thadam.investigate_tick")
+def investigate_tick(db_name: str) -> dict | str:
+    """F28: run one queued investigation (llm queue, one at a time)."""
+    from app import investigator
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return investigator.tick(settings)

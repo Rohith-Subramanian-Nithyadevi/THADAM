@@ -294,7 +294,7 @@ def create(conn: psycopg.Connection, settings, record_id: int, user_id, now: dat
                                              "is_latest_visit": cap_id == latest_id},
         "ps_items": ps_items(website, cap, paths, pay, sources),
         "not_included": ["Complaint text (it can contain personal data; use the NCRP number)",
-                         "Section 63(4)(c) certificate (not built yet, F25)"],
+                         "Section 63(4)(c) certificate (a DRAFT is made separately for counsel; it is not part of the sealed bundle)"],
         "files": sorted(files, key=lambda f: f["path"]),
     }
     raw_manifest = canonical(manifest)

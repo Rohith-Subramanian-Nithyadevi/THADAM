@@ -12,6 +12,8 @@ import {
 import { LevelBadge, StatusBadge, useLabel, Value, when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
 import BlacklistBox from './BlacklistBox'
+import WatchBox from './WatchBox'
+import InvestigatorBox from './InvestigatorBox'
 import EvidenceTab from './EvidenceTab'
 import FlagTable from './FlagTable'
 import OutputTab from './OutputTab'
@@ -279,6 +281,8 @@ function Domain({ site, me, onSessionEnded }: { site: number; me: Me; onSessionE
   return (
     <section>
       <BlacklistBox site={site} onSessionEnded={onSessionEnded} />
+      <WatchBox site={site} me={me} onSessionEnded={onSessionEnded} />
+      <InvestigatorBox site={site} me={me} onSessionEnded={onSessionEnded} />
       <Ask ask={() => askIntel(site)} name={t('case.domain.again')} me={me} onAsked={() => void intel.reload()} onSessionEnded={onSessionEnded} />
       {corr.data && corr.data.lookalikes.length > 0 && (
         <div className="box list">

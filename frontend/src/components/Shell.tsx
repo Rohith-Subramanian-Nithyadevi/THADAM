@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
 
-export type Page = 'health' | 'users' | 'intake' | 'queue' | 'case' | 'blacklists' | 'campaigns'
+export type Page = 'health' | 'users' | 'intake' | 'queue' | 'case' | 'blacklists' | 'campaigns' | 'monitoring' | 'verify' | 'rules' | 'notices' | 'audit'
 
 interface Props {
   networkMode: NetworkMode | null // null until the server has answered: never guessed
@@ -27,11 +27,13 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
   // Only screens that work for this role are listed (no menu item for a feature that does not work).
   type Item = { page: Page; href: string; label: string }
   const work: Item[] = me && (me.role === 'analyst' || me.role === 'reviewer')
-    ? [{ page: 'intake', href: '/intake', label: t('nav.intake') }, { page: 'queue', href: '/queue', label: t('nav.queue') }, { page: 'campaigns', href: '/campaigns', label: t('nav.campaigns') }]
-    : me?.role === 'auditor' ? [{ page: 'queue', href: '/queue', label: t('nav.queue') }, { page: 'campaigns', href: '/campaigns', label: t('nav.campaigns') }] : []
+    ? [{ page: 'intake', href: '/intake', label: t('nav.intake') }, { page: 'queue', href: '/queue', label: t('nav.queue') }, { page: 'campaigns', href: '/campaigns', label: t('nav.campaigns') }, { page: 'monitoring', href: '/monitoring', label: t('nav.monitoring') }, { page: 'notices', href: '/notices', label: t('nav.notices') }, { page: 'verify', href: '/verify', label: t('nav.verify') }]
+    : me?.role === 'auditor' ? [{ page: 'queue', href: '/queue', label: t('nav.queue') }, { page: 'campaigns', href: '/campaigns', label: t('nav.campaigns') }, { page: 'monitoring', href: '/monitoring', label: t('nav.monitoring') }, { page: 'notices', href: '/notices', label: t('nav.notices') }, { page: 'verify', href: '/verify', label: t('nav.verify') }] : []
   const admin: Item[] = me
     ? [
         { page: 'health', href: '/', label: t('nav.health') },
+        ...(me.role !== 'analyst' ? [{ page: 'rules' as Page, href: '/rules', label: t('nav.rules') }] : []),
+        ...(me.role === 'auditor' || me.role === 'admin' ? [{ page: 'audit' as Page, href: '/audit', label: t('nav.audit') }] : []),
         ...(me.role === 'admin' ? [
           { page: 'users' as Page, href: '/users', label: t('nav.users') },
           { page: 'blacklists' as Page, href: '/blacklists', label: t('nav.blacklists') },
@@ -45,7 +47,6 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
       aria-current={item.page === page || (item.page === 'queue' && page === 'case') ? 'page' : undefined}
       onClick={(e) => go(e, item.page)}
     >
-      <span className="n" />
       <span>{item.label}</span>
     </a>
   )

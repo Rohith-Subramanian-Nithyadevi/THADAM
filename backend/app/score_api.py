@@ -12,7 +12,9 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
-from app import review, riskprofile, score
+from app import review, riskprofile, score, whatif
+from app.audit import record_event
+from app.blobstore import BlobStore
 from app.auth_api import CurrentUser, require_role
 from app.config import Settings, get_settings
 from app.db import get_db
@@ -111,6 +113,22 @@ def draft_config(draft: ConfigDraft, user: CurrentUser = Depends(authors),
     return {"id": cid, "version": version, "state": "draft"}
 
 
+@router.get("/rule-configs/{config_id}/back-test")
+def back_test(config_id: int, user: CurrentUser = Depends(everyone), conn: psycopg.Connection = Depends(get_db),
+              settings: Settings = Depends(get_settings)) -> dict:
+    """F27: the rank and level of every scored website under the active configuration and under this one."""
+    try:
+        out = whatif.back_test(conn, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes), config_id, user.id)
+    except LookupError as exc:
+        conn.rollback()
+        raise HTTPException(status_code=404, detail="not_found" if isinstance(exc.args[0], int) else "no_active_config") from None
+    except OverflowError:
+        conn.rollback()
+        raise HTTPException(status_code=413, detail="too_many_websites") from None
+    conn.commit()
+    return out
+
+
 @router.post("/rule-configs/{config_id}/activate")
 def activate_config(config_id: int, user: CurrentUser = Depends(checkers), conn: psycopg.Connection = Depends(get_db),
                     settings: Settings = Depends(get_settings)) -> dict:
@@ -125,6 +143,12 @@ def activate_config(config_id: int, user: CurrentUser = Depends(checkers), conn:
     except score.MakerChecker:
         conn.rollback()
         raise HTTPException(status_code=403, detail="author_cannot_activate") from None
+    except whatif.Unreachable as exc:
+        conn.rollback()
+        record_event(conn, action="rule_config.activation_refused", entity_type="rule_config", entity_id=config_id,
+                     actor_id=user.id, payload={"reasons": exc.reasons})
+        conn.commit()
+        raise HTTPException(status_code=409, detail={"code": "action_unreachable", "reasons": exc.reasons}) from None
     except review.Refused as exc:
         conn.rollback()
         raise HTTPException(status_code=exc.status, detail=exc.code) from None

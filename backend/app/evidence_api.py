@@ -104,6 +104,27 @@ def verify(bundle_id: int, user: CurrentUser = Depends(readers), conn: psycopg.C
     return r
 
 
+@router.get("/evidence-bundles/{bundle_id}/certificate.docx")
+def certificate(bundle_id: int, user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db),
+                settings: Settings = Depends(get_settings)) -> Response:
+    """F25: a DRAFT Section 63(4)(c) certificate, Part A filled from the sealed bundle, Part B blank. Built on request,
+    never stored; every download is audited with the file's SHA-256."""
+    from app import certificate as cert
+
+    _bundle(conn, bundle_id)
+    try:
+        body = cert.build_docx(cert.content(conn, settings, bundle_id))
+    except (BlobMissing, BlobCorrupt):
+        raise HTTPException(status_code=409, detail="stored_file_damaged") from None
+    sha = cert.digest(body)
+    record_event(conn, action="certificate.drafted", entity_type="evidence_bundle", entity_id=bundle_id,
+                 actor_id=user.id, payload={"sha256": sha, "draft": True})
+    conn.commit()
+    return Response(body, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f'attachment; filename="THADAM-certificate-DRAFT-bundle-{bundle_id}.docx"',
+                             "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
 @router.post("/evidence-bundles/verify-file")
 async def verify_file(request: Request, user: CurrentUser = Depends(readers),
                       conn: psycopg.Connection = Depends(get_db)) -> dict:

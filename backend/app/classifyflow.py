@@ -112,6 +112,13 @@ def material(conn, settings: Settings, store: BlobStore, record_id: int) -> tupl
                            (capture,)).fetchone()
         if row:
             text = b"".join(store.read_verified(row[0])).decode("utf-8", "replace")
+        dom = conn.execute("SELECT encode(a.sha256, 'hex'), c.final_url FROM app.capture_artifact a JOIN app.capture c "
+                           "ON c.id = a.capture_id WHERE a.capture_id = %s AND a.kind = 'dom_html'", (capture,)).fetchone()
+        if dom and text:
+            from app import content
+
+            hidden = content._dom(b"".join(store.read_verified(dom[0])), dom[1] or "")["hidden"]
+            text, _ = classify.strip_hidden(text, hidden)
     text, orders = classify.cut_orders(text)
     genuine = {r[0]: list(r[1]) for r in conn.execute("SELECT name, legit_domains FROM cfg.brand WHERE active").fetchall()}
     facts, missing = classify.facts_of(inputs, _known_types(conn, (page or {}).get("similar")), genuine)
