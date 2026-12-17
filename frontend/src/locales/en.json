@@ -581,7 +581,9 @@
       "prov_note": "THADAM does not suggest legal provisions. Type what counsel has confirmed.",
       "make": "Write the draft",
       "cancel": "Cancel"
-    }
+    },
+    "crumbs": "Breadcrumb",
+    "crumb_here": "Case"
   },
   "family": {
     "domain_infrastructure": "Domain and infrastructure",
@@ -1132,5 +1134,11 @@
       "entity": "Item",
       "details": "Details"
     }
+  },
+  "a11y": {
+    "text_size": "Text size",
+    "size_m": "Normal text",
+    "size_l": "Large text",
+    "size_xl": "Larger text"
   }
 }

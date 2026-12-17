@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import i18n, { LANGUAGE_KEY } from '../i18n'
+import { TEXT_SIZE_KEY } from '../components/Shell'
 import { HEALTHY, LAB_MODE, ME_ADMIN, QUEUE_DOWN, STRANGE_CODE, serve, type Reply } from './fixtures'
 
 const fetchMock = vi.fn()
@@ -147,6 +148,19 @@ describe('Shell', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('System health')
     expect(localStorage.getItem(LANGUAGE_KEY)).toBe('en')
     expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('text size buttons scale the work area, show the pressed size and remember it', async () => {
+    await showHealth()
+    const group = screen.getByRole('group', { name: 'Text size' })
+    expect(within(group).getByRole('button', { name: 'Normal text' }).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(within(group).getByRole('button', { name: 'Larger text' }))
+    expect(within(group).getByRole('button', { name: 'Larger text' }).getAttribute('aria-pressed')).toBe('true')
+    expect(document.documentElement.style.getPropertyValue('--text-zoom')).toBe('1.25')
+    expect(localStorage.getItem(TEXT_SIZE_KEY)).toBe('xl')
+    await userEvent.click(within(group).getByRole('button', { name: 'Normal text' }))
+    expect(document.documentElement.style.getPropertyValue('--text-zoom')).toBe('1')
+    expect(localStorage.getItem(TEXT_SIZE_KEY)).toBe('m')
   })
 
   it('shows the lab banner only in lab mode', async () => {

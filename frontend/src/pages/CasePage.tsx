@@ -41,7 +41,12 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
 
   return (
     <div className="case">
-      <div className="back"><button type="button" className="linkish" onClick={onBack}>{t('case.back')}</button></div>
+      <nav className="crumbs" aria-label={t('case.crumbs')}>
+        <ol>
+          <li><button type="button" className="linkish" onClick={onBack}>{t('nav.queue')}</button></li>
+          <li aria-current="page">{record ? record.website.value : t('case.crumb_here')}</li>
+        </ol>
+      </nav>
       {!record && (rec.error?.status === 404
         ? <p className="err" role="alert">{t('case.not_found')}</p>
         : <Loading state={rec} />)}

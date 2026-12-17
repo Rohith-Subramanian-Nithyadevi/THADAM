@@ -153,7 +153,7 @@ describe('Triage queue', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('heading', { level: 1, name: SITE })).toBeTruthy()
     expect(window.location.pathname).toBe('/case/1')
-    await user.click(screen.getByRole('button', { name: 'Back to the queue' }))
+    await user.click(screen.getByRole('button', { name: 'Triage queue' }))
     expect(await screen.findByRole('table', { name: 'Triage queue' })).toBeTruthy()
     expect(window.location.pathname).toBe('/queue')
   })

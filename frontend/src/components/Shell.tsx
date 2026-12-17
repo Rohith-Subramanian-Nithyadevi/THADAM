@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
@@ -16,8 +16,36 @@ interface Props {
 
 const LANGS: Lang[] = ['en', 'ta']
 
+// Text size: three steps for the work area (menu and header stay put), remembered on this computer.
+const TEXT_SIZES = ['m', 'l', 'xl'] as const
+type TextSize = (typeof TEXT_SIZES)[number]
+const TEXT_ZOOM: Record<TextSize, number> = { m: 1, l: 1.125, xl: 1.25 }
+const TEXT_GLYPH: Record<TextSize, string> = { m: 'A', l: 'A+', xl: 'A++' }
+export const TEXT_SIZE_KEY = 'thadam.textsize'
+function savedTextSize(): TextSize {
+  try {
+    const v = localStorage.getItem(TEXT_SIZE_KEY)
+    return v === 'l' || v === 'xl' ? v : 'm'
+  } catch {
+    return 'm'
+  }
+}
+
 export default function Shell({ networkMode, me, page, onNavigate, onSignOut, children }: Props) {
   const { t, i18n } = useTranslation()
+  const [size, setSize] = useState<TextSize>(savedTextSize)
+  useEffect(() => {
+    document.documentElement.style.setProperty('--text-zoom', String(TEXT_ZOOM[size]))
+    try { localStorage.setItem(TEXT_SIZE_KEY, size) } catch { /* storage blocked: works for this visit */ }
+  }, [size])
+  // On a phone the menu is one row that scrolls sideways; keep the current screen's item in view.
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav || nav.scrollWidth <= nav.clientWidth) return
+    const here = nav.querySelector<HTMLElement>('[aria-current="page"]')
+    if (here) nav.scrollLeft = Math.max(0, here.offsetLeft - nav.offsetLeft - 16)
+  }, [page, i18n.language])
   const footer = [
     t('footer.local'),
     networkMode ? t(`footer.internet_${networkMode}`) : null,
@@ -75,6 +103,12 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
               </button>
             </>
           )}
+          <div className="tsize" role="group" aria-label={t('a11y.text_size')}>
+            {TEXT_SIZES.map((s) => (
+              <button key={s} type="button" className={`ts-${s}`} aria-pressed={size === s}
+                aria-label={t(`a11y.size_${s}`)} onClick={() => setSize(s)}>{TEXT_GLYPH[s]}</button>
+            ))}
+          </div>
           <div className="lang" role="group" aria-label={t('lang.label')}>
             {LANGS.map((lang) => (
               <button
@@ -97,7 +131,7 @@ export default function Shell({ networkMode, me, page, onNavigate, onSignOut, ch
       )}
       {me ? (
         <div className="main-wrap">
-          <nav aria-label={t('nav.label')}>
+          <nav ref={navRef} aria-label={t('nav.label')}>
             {work.map(link)}
             <div className={work.length ? 'sect gap' : 'sect'}>{t('nav.admin')}</div>
             {admin.map(link)}
