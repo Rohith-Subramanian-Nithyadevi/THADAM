@@ -61,7 +61,7 @@ it('an Auditor reads but cannot ask; a waiting question is said', async () => {
 })
 
 it('every abstention reason and every PS signal has words in both languages', () => {
-  const why = ['model_answer_unusable', 'nothing_to_read', 'model_undecided', 'no_reason_found_in_the_material', 'benign_refused_red_flags', 'low_confidence', 'two_types_too_close']
+  const why = ['model_answer_unusable', 'nothing_to_read', 'page_not_read', 'model_undecided', 'no_reason_found_in_the_material', 'benign_refused_red_flags', 'low_confidence', 'two_types_too_close']
   for (const l of [en, ta]) {
     expect(Object.keys(l.ai.why).sort()).toEqual([...why].sort())
     expect(Object.keys(l.ai.signal)).toHaveLength(12)

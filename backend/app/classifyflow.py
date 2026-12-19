@@ -30,7 +30,7 @@ PER_TICK = 5  # role labelling shares this worker, so it gets a turn in between
 UNDECIDED = ("ai_proposed", "under_review", "needs_examination")
 
 DUE = """
-WITH last AS (SELECT DISTINCT ON (record_id) record_id, created_at, capture_id FROM app.classification_proposal
+WITH last AS (SELECT DISTINCT ON (record_id) record_id, created_at, capture_id, abstained FROM app.classification_proposal
               ORDER BY record_id, id DESC),
      asked AS (SELECT record_id, max(requested_at) AS at FROM app.classify_request GROUP BY record_id),
      seen AS (SELECT j.indicator_id, max(s.capture_id) AS capture_id FROM app.content_scan s JOIN app.capture c ON c.id = s.capture_id
@@ -39,7 +39,8 @@ SELECT r.id FROM app.record r
 LEFT JOIN last ON last.record_id = r.id LEFT JOIN asked ON asked.record_id = r.id LEFT JOIN seen ON seen.indicator_id = r.indicator_id
 WHERE (asked.at IS NOT NULL AND (last.record_id IS NULL OR last.created_at < asked.at))
    OR (app.record_state(r.id)::text = ANY(%s)
-       AND (last.record_id IS NULL OR seen.capture_id > coalesce(last.capture_id, 0))
+       AND (last.record_id IS NULL OR seen.capture_id > coalesce(last.capture_id, 0)
+            OR (last.capture_id IS NULL AND NOT last.abstained))  -- a type named without the page, before C51: replaced once
        AND EXISTS (SELECT 1 FROM app.score_run sr WHERE sr.indicator_id = r.indicator_id)
        AND NOT EXISTS (SELECT 1 FROM app.score_job q WHERE q.indicator_id = r.indicator_id AND q.state IN ('queued', 'leased')))
 ORDER BY asked.at IS NULL OR last.created_at >= asked.at, last.record_id IS NOT NULL, r.id DESC LIMIT %s"""

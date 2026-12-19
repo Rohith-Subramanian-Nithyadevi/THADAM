@@ -39,6 +39,24 @@ def test_highest_risk_first_and_the_score_matches_the_score_api(visited, client,
     assert [r["id"] for r in queue(client, sort="newest")["records"]] == sorted((r["id"] for r in got), reverse=True)
 
 
+def test_low_with_little_checked_is_not_shown_as_low_anywhere(visited, client, db):  # noqa: F811
+    """C51: the stored level stays; the queue, its filter, the case and the record all say it is not known."""
+    from tests.test_output import fields, rescore
+
+    one = queue(client)["records"][0]
+    rid, ind = one["id"], one["website"]["id"]
+    for pct, shown in ((13, None), (80, "low")):
+        rescore(db, ind, "low", coverage=pct)
+        got = next(r for r in queue(client)["records"] if r["id"] == rid)
+        assert got["score"]["level"] == shown
+        assert client.get(f"{API}/websites/{ind}/score").json()["score"]["level"] == shown
+        assert (rid in [r["id"] for r in queue(client, level="low")["records"]]) is (shown == "low")
+        assert (rid in [r["id"] for r in queue(client, level="not_scored")["records"]]) is (shown is None)
+        assert fields(client, rid)["Risk Level"] == ("Low" if shown else "Unknown")
+    rescore(db, ind, "high", coverage=13)                     # red flags that were found always stand
+    assert next(r for r in queue(client)["records"] if r["id"] == rid)["score"]["level"] == "high"
+
+
 def test_steps_follow_decisions_and_approvals(visited, client, clock, db, settings):  # noqa: F811
     rid = record_id(db)
     decide(client, rid, "requires_further_examination")

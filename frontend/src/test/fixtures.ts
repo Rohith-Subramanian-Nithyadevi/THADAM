@@ -15,6 +15,7 @@ export const HEALTHY: HealthBody = {
   checked_at: '2026-12-12T08:35:31+00:00',
   version: '0.1.0',
   network_mode: 'offline',
+  network_setting: 'offline',
   components: [
     part('database', 'ok', 'db_ok', {}, 'PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1)'),
     part('job_queue', 'ok', 'queue_ok', {}, 'Redis 8.2.13'),
@@ -39,7 +40,8 @@ export const QUEUE_DOWN: HealthBody = {
   ],
 }
 
-export const LAB_MODE: HealthBody = { ...HEALTHY, network_mode: 'lab' }
+export const LAB_MODE: HealthBody = { ...HEALTHY, network_mode: 'lab', network_setting: 'lab' }
+export const ONLINE: HealthBody = { ...HEALTHY, network_mode: 'online', network_setting: 'online' }
 
 export const STRANGE_CODE: HealthBody = {
   ...HEALTHY,

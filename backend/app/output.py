@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
-from app import enrich, evidence, intel, notice, payflow, payreport, review, score
+from app import enrich, evidence, intel, notice, payflow, payreport, review, score, scoring
 from app.config import Settings
 from app.sheets import safe_cell
 
@@ -35,7 +35,7 @@ HUMAN = {"ai_proposed": "Pending", "under_review": "Pending", "needs_examination
          "modified": "Confirmed", "rejected": "Rejected", "benign_false_positive": "Rejected"}  # DECISIONS A15
 WALLS = {"login_required": "a sign-in page", "private_profile": "a private profile", "account_suspended": "a suspended account",
          "access_denied": "an access-denied page", "captcha_bot_protection": "a CAPTCHA", "geo_blocked": "a suspected country block"}
-MIN_COVERAGE = 50  # percent; PLACEHOLDER, for the Wing to set
+MIN_COVERAGE = scoring.MIN_COVERAGE
 MAX_RECORDS = 2000
 
 

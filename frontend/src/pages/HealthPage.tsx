@@ -1,10 +1,14 @@
 import { useTranslation } from 'react-i18next'
-import type { HealthResult, Part, PartStatus } from '../api'
+import type { HealthResult, Me, NetworkMode, Part, PartStatus } from '../api'
+import NetworkSwitch from '../components/NetworkSwitch'
 
 interface Props {
+  me: Me
   loading: boolean
   result: HealthResult | null
   onCheck: () => void
+  onSwitched: (mode: NetworkMode) => void
+  onSessionEnded: () => void
 }
 
 function Badge({ status }: { status: PartStatus }) {
@@ -21,7 +25,7 @@ function useReason() {
   }
 }
 
-export default function HealthPage({ loading, result, onCheck }: Props) {
+export default function HealthPage({ me, loading, result, onCheck, onSwitched, onSessionEnded }: Props) {
   const { t, i18n } = useTranslation()
   const reason = useReason()
   const answer = !loading && result?.kind === 'answer' ? result.body : null
@@ -67,6 +71,8 @@ export default function HealthPage({ loading, result, onCheck }: Props) {
 
       {answer && (
         <>
+          <NetworkSwitch me={me} mode={answer.network_mode} setting={answer.network_setting} onSwitched={onSwitched}
+            onSessionEnded={onSessionEnded} />
           <div className="box">
             <table>
               <thead>

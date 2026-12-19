@@ -168,6 +168,18 @@ def test_a_brand_on_its_own_site_and_on_another():
     assert none["C08"]["result"] is None and "PLACEHOLDER" in none["C08"]["reason_en"]
 
 
+def test_naming_a_brand_further_down_the_page_is_no_claim_to_be_it():
+    """C53: shops write "Pay with PhonePe" or "10% off with HDFC Bank cards" in their headings."""
+    known = [{"name": "HDFC Bank", "keywords": ["hdfc bank"], "legit_domains": ["hdfc.bank.in"], "sector": "bank"},
+             {"name": "Amazon", "keywords": ["amazon"], "legit_domains": ["amazon.in"], "sector": "shopping"}]
+    shop = flags(inputs(scan(f"<title>Corner shop</title><h1>Shoes</h1><h2>10% off with HDFC Bank cards</h2><p>{FILL}</p>", brands=known)))
+    assert shop["C02"]["result"] is not True and shop["C08"]["result"] is not True
+    sale = f"<title>Amazon sale with HDFC Bank offers</title><p>{FILL}</p>"
+    assert flags(inputs(scan(sale, url="https://www.amazon.in/", brands=known)))["C02"]["result"] is False
+    for html in (f"<title>HDFC Bank KYC</title><p>{FILL}</p>", f"<title>Welcome</title><h1>HDFC Bank KYC</h1><p>{FILL}</p>"):
+        assert flags(inputs(scan(html, brands=known)))["C02"]["result"] is True
+
+
 @pytest.mark.parametrize("form,url,want", [
     ('<form action="/in"><input name="user"><input type="password" name="pass"></form>', "https://shop-x.test/", None),
     ('<form action="https://collector.test/x"><input type="password" name="p"></form>', "https://shop-x.test/", True),

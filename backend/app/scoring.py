@@ -33,6 +33,13 @@ CONFIG_SCHEMA = "rule-config-1"
 INPUTS_SCHEMA = "score-inputs-1"
 FAMILIES = ("domain_infrastructure", "website_content", "payment", "intelligence_correlation")
 LEVELS = ("low", "medium", "high", "critical")
+MIN_COVERAGE = 50  # percent of the weight that must be checked before "Low" is shown (C51); PLACEHOLDER, for the Wing to set
+
+
+def shown_level(level: str | None, coverage_pct) -> str | None:
+    """The level a person sees. "Low" with little checked would read as safe, so it becomes None (not enough checked).
+    Medium and above come from red flags that were found, so they always stand. The stored level never changes."""
+    return None if level == "low" and (coverage_pct is None or coverage_pct < MIN_COVERAGE) else level
 NOT_ENOUGH_DATA = "Not enough data"
 SUSPICIOUS = ("blacklisted", "previously_reported", "previously_actioned", "under_monitoring")
 CONFIG_KEYS = {"schema", "note", "levels", "params", "rules", "hard_rules"}

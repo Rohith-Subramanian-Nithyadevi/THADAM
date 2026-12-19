@@ -70,6 +70,8 @@ services:
       THADAM_APP_KEY: ${THADAM_APP_KEY:?run scripts/init-env.ps1}
       # Reads and writes complaint text only (F06). Derived from THADAM_APP_KEY by init-env.ps1.
       THADAM_TEXT_KEY: ${THADAM_TEXT_KEY:?run scripts/init-env.ps1}
+      # F09: "Visit the website again" is checked against the network gate here, so the api needs the same switch.
+      CAPTURE_ONLINE: ${CAPTURE_ONLINE:-false}
     volumes:
       - blobs:/data/blobs
     # "ui" is a normal bridge network, needed only to publish the port to 127.0.0.1.

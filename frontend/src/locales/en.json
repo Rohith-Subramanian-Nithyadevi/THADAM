@@ -43,6 +43,18 @@
     "unknown": "Could not check"
   },
   "health": {
+    "net": {
+      "title": "Internet use",
+      "online": "Online",
+      "offline": "Offline",
+      "online_text": "THADAM can visit websites and look up their domain details.",
+      "offline_text": "THADAM does not visit websites or look anything up. Saved cases still open. For a website added now, go back Online, open its case and press “Visit the website again”.",
+      "lab_text": "Practice mode: only the practice websites on this computer are visited. Your system administrator sets this.",
+      "fixed_text": "Your system administrator has set this computer to stay offline, so Online cannot be chosen here.",
+      "unknown_text": "The current mode could not be read. Press Check again.",
+      "see_only": "Your role can see this but not change it.",
+      "failed": "The mode could not be changed. Press Check again to see the current mode."
+    },
     "title": "System health",
     "what": "Shows whether each part of THADAM is running right now.",
     "next": "If a part still shows Not working after you press Check again, tell your system administrator.",
@@ -185,13 +197,11 @@
   },
   "intake": {
     "title": "Intake",
-    "what": "Upload the daily NCRP file (CSV or Excel). THADAM reads it once and then discards it: only its fingerprint (SHA-256), name and column names are kept.",
-    "next": "Complainant name, mobile and e-mail are stored only as fingerprints; the complaint text is stored encrypted. Sending the same file twice does nothing new.",
     "file_label": "Daily NCRP file (CSV or Excel)",
     "upload": "Upload",
     "sending": "Sending the file… large files take a little while.",
-    "limits": "Up to {{mb}} MB and {{rows}} rows.",
-    "synthetic_only": "Until the real-data checks are done, only SYNTHETIC test files are accepted.",
+    "limits": "Up to {{mb}} MB, {{rows}} rows.",
+    "synthetic_only": "SYNTHETIC test files only.",
     "choose_first": "Choose a file first.",
     "received": "{{rows}} rows received. They are being saved in the background; this list updates by itself.",
     "duplicate": "This file was already received on {{when}}. Nothing new was saved.",
@@ -199,7 +209,7 @@
     "load_failed": "The list of files could not be loaded. Try again in a minute.",
     "recent": "Recent files",
     "empty": "No files received yet.",
-    "col_file": "File (sent by · received)",
+    "col_file": "File",
     "col_rows": "Rows",
     "col_saved": "Saved",
     "col_aside": "Set aside",
@@ -320,7 +330,8 @@
   "risk": {
     "not_scored": "Not scored yet",
     "not_enough": "Not enough data",
-    "no_level": "No level yet",
+    "no_level": "Not enough checked",
+    "none_filter": "Not scored or not enough checked",
     "level": {
       "low": "Low",
       "medium": "Medium",
@@ -831,6 +842,7 @@
     "why": {
       "model_answer_unusable": "The AI gave no usable answer, so THADAM suggests no type.",
       "nothing_to_read": "There was nothing to read: no page text and almost no complaint text.",
+      "page_not_read": "THADAM has no page text from this website that the AI can use, so the AI names no type. Visit the website again, or look at it yourself.",
       "model_undecided": "The AI could not decide on a type.",
       "no_reason_found_in_the_material": "None of the AI's reasons could be found in the material, so its answer is not used.",
       "benign_refused_red_flags": "The AI called this website harmless, but THADAM found serious red flags, so that answer is not used.",

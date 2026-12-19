@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 
 import psycopg
 
-from app import llm
+from app import llm, scoring
 from app.audit import record_event
 from app.config import Settings
 from app.db import connect
@@ -56,7 +56,7 @@ def t_score(ro, arg):
         return {"found": True, "scored": False}
     flags = ro.execute("SELECT rule_code FROM app.flag_result WHERE score_run_id = %s AND result IS TRUE ORDER BY 1",
                        (row[0],)).fetchall()
-    return {"found": True, "level": row[1], "red_flag_pct": row[2], "coverage_pct": row[3],
+    return {"found": True, "level": scoring.shown_level(row[1], None if row[3] is None else float(row[3])), "red_flag_pct": row[2], "coverage_pct": row[3],
             "rules_true": [f[0] for f in flags]}
 
 

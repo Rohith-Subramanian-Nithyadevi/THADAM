@@ -336,11 +336,17 @@ def _insert_url(conn: psycopg.Connection, ind_id: int, value: str) -> str | None
     return host
 
 
-def _brands(conn: psycopg.Connection) -> list[tuple[int, list[str], list[DomainParts]]]:
+# Only official bodies can register under these, so a name there is never a look-alike (same list as content.OFFICIAL_SUFFIXES).
+OFFICIAL_SUFFIXES = frozenset({"gov.in", "nic.in", "bank.in", "fin.in"})
+
+
+def _brands(conn: psycopg.Connection) -> list[tuple[int, list[str], list[DomainParts], list[str]]]:
+    """(id, keywords, the sites new names are compared with, all genuine sites; the main one first)."""
     out = []
-    for bid, keywords, sites in conn.execute("SELECT id, keywords, legit_domains FROM cfg.brand WHERE active ORDER BY id"):
-        parts = [p for p in (domain_parts(s) for s in sites) if p is not None]
-        out.append((bid, list(keywords), parts))
+    for bid, keywords, sites, compared in conn.execute(
+            "SELECT id, keywords, legit_domains, coalesce(compare_domains, legit_domains) FROM cfg.brand WHERE active ORDER BY id"):
+        parts = [p for p in (domain_parts(s) for s in compared) if p is not None]
+        out.append((bid, list(keywords), parts, list(sites)))
     return out
 
 
@@ -348,13 +354,17 @@ def _lookalikes(conn: psycopg.Connection, settings: Settings, ind_id: int, p: Do
                 brands: list, brand_sites: list[str]) -> None:
     kw = dict(max_edit=settings.lookalike_max_edit, min_jw=settings.lookalike_min_jw,
               short_label=settings.lookalike_short_label)
-    for bid, keywords, sites in brands:
+    for bid, keywords, sites, genuine in brands:
+        top: dict[str, tuple[float, str]] = {}  # one match per method: a brand can have many sites with the same name
         for site in sites:
             for m in compare(p, site, **kw):
-                conn.execute(INSERT_MATCH, (ind_id, None, bid, site.registrable, m.method, m.score))
+                if m.method not in top or m.score > top[m.method][0]:
+                    top[m.method] = (m.score, site.registrable)
+        for method, (score, reg) in top.items():
+            conn.execute(INSERT_MATCH, (ind_id, None, bid, reg, method, score))
         lure = brand_lure(p, keywords)
-        if lure is not None and sites:
-            conn.execute(INSERT_MATCH, (ind_id, None, bid, sites[0].registrable, "brand_lure", lure))
+        if lure is not None and genuine:
+            conn.execute(INSERT_MATCH, (ind_id, None, bid, genuine[0], "brand_lure", lure))
     rows = candidates(conn, ind_id, p, brand_sites)
     best: dict[str, tuple[int, str]] = {}  # one known indicator per site: the bare site name if it was reported
     for known_id, value, reg in rows:
@@ -395,7 +405,7 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
             allow_map = dict(conn.execute(
                 "SELECT value_norm, source FROM cfg.allow_list_entry WHERE active AND kind = 'domain'").fetchall())
             brands = _brands(conn)
-            brand_sites = sorted({s.registrable for _, _, sites in brands for s in sites})
+            brand_sites = sorted({s for _, _, _, genuine in brands for s in genuine})
             parts: dict[int, DomainParts] = {}
             # 1. Domain parts first, so every URL can point at its host's domain.
             for chunk in _chunks([r for r in inds if r[1] == "domain"], settings.correlate_chunk):
@@ -424,7 +434,7 @@ def process_batch(settings: Settings, batch_id: int, worker_id: str) -> str:
                             "ON CONFLICT (indicator_id, status, source) WHERE valid_to IS NULL DO NOTHING",
                             (ind_id, f"On the allow-list: {listed} ({allow_map[listed]})"[:300]))
                     if type_ == "domain" and ind_id in parts and listed is None \
-                            and parts[ind_id].registrable not in brand_sites:
+                            and parts[ind_id].registrable not in brand_sites and parts[ind_id].suffix not in OFFICIAL_SUFFIXES:
                         _lookalikes(conn, settings, ind_id, parts[ind_id], brands, brand_sites)
                 renew()
             ids = [r[0] for r in inds]

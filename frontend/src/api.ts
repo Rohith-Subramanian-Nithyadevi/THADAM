@@ -18,13 +18,15 @@ export interface HealthBody {
   status: 'ok' | 'degraded'
   checked_at: string
   version: string
-  network_mode: NetworkMode
+  network_mode: NetworkMode | null // as it counts now; null: the server could not read it
+  network_setting: NetworkMode // what the administrator allows
   components: Part[]
 }
 
 export type HealthResult = { kind: 'answer'; body: HealthBody } | { kind: 'unreachable' }
 
 const PART_STATUSES: readonly string[] = ['ok', 'down', 'unknown']
+const NETWORK_MODES: readonly string[] = ['offline', 'lab', 'online']
 
 function isHealthBody(x: unknown): x is HealthBody {
   if (!x || typeof x !== 'object') return false
@@ -32,7 +34,8 @@ function isHealthBody(x: unknown): x is HealthBody {
   return (
     (b.status === 'ok' || b.status === 'degraded') &&
     typeof b.checked_at === 'string' &&
-    ['offline', 'lab', 'online'].includes(String(b.network_mode)) &&
+    (b.network_mode === null || NETWORK_MODES.includes(String(b.network_mode))) &&
+    NETWORK_MODES.includes(String(b.network_setting)) &&
     Array.isArray(b.components) &&
     b.components.every(
       (c: Record<string, unknown>) =>
@@ -342,4 +345,13 @@ export async function uploadBatch(file: File): Promise<Upload> {
   if (r.status === 413) return { kind: 'refused', code: 'file_too_large' }
   if (r.status === 422 && obj(body) && typeof body.detail === 'string') return { kind: 'refused', code: body.detail }
   return { kind: 'refused', code: `http_${r.status}` }
+}
+
+// ---------------------------------------------------------------- C54: the Online / Offline switch
+type Switched = { network_mode: 'online' | 'offline' }
+const isSwitched = (x: unknown): x is Switched =>
+  !!x && typeof x === 'object' && ['online', 'offline'].includes(String((x as Record<string, unknown>).network_mode))
+
+export async function switchNetwork(mode: 'online' | 'offline'): Promise<Call<Switched>> {
+  return toCall(await request('POST', '/api/v1/network-mode', { mode }), 200, isSwitched)
 }

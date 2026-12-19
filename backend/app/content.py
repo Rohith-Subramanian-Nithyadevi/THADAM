@@ -199,7 +199,7 @@ def official(host: str | None) -> bool:
 
 
 def _brands(head: str, host: str, brands: list[dict]) -> list[dict]:
-    """Known names used in the title or headings, and whether this host is one of that name's genuine sites."""
+    """Known names used in the title or the first heading ("Pay with PhonePe" further down is no claim to be it), and whether this host is one of that name's genuine sites."""
     out = []
     squashed = re.sub(r"[^a-z0-9]", "", head.lower())
     for b in brands:
@@ -287,7 +287,7 @@ def analyse(*, dom: bytes, text: str, final_url: str, brands: list[dict]) -> Con
         out.fields += [{"kind": k, "form": i} for k in kinds]
     out.fields += [{"kind": k, "form": None} for k in sorted({k for a in page["loose"] for k, rx in FIELD_RE.items() if rx.search(a)})]
     out.identity = {"title": page["title"] or None, "headings": page["headings"], "host": host, "official_name": official(host),
-                    "brands": _brands(head, host, brands)}
+                    "brands": _brands("\n".join([page["title"], *page["headings"][:1]]), host, brands)}
     out.contacts = {"mobiles": sorted({re.sub(r"\D", "", m.group(0))[-10:] for m in MOBILE.finditer(text)})[:20]}
     raw = dom[:20 * 1024 * 1024].decode("utf-8", "replace")
     out.contacts["chats"] = sorted({f"telegram:{m.group(1).lower()}" if m.group(1) else f"whatsapp:{m.group(2)[-10:]}"

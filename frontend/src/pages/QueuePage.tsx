@@ -61,7 +61,7 @@ export default function QueuePage({ filter, onFilter, onOpen, onSessionEnded }: 
           <select id="q-level" className="field" value={filter.level}
             onChange={(e) => change({ level: e.target.value as QueueFilter['level'] })}>
             <option value="">{t('queue.any_level')}</option>
-            {LEVELS.map((l) => <option key={l} value={l}>{l === 'not_scored' ? t('risk.not_scored') : t(`risk.level.${l}`)}</option>)}
+            {LEVELS.map((l) => <option key={l} value={l}>{l === 'not_scored' ? t('risk.none_filter') : t(`risk.level.${l}`)}</option>)}
           </select>
         </div>
         <div>

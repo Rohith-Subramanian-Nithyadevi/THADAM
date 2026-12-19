@@ -162,7 +162,7 @@ def test_unknown_record(client, analyst):  # noqa: F811
     assert client.get(f"{API}/records/999999/output").status_code == 404
 
 
-def rescore(db, ind, level, p08=False):
+def rescore(db, ind, level, p08=False, coverage=80):
     """A SYNTHETIC newer score of the website: a copy of its stored one with another level."""
     with scratch_db.connect("thadam_owner", db) as c:
         def copy(table, where, args, **change):
@@ -173,7 +173,7 @@ def rescore(db, ind, level, p08=False):
                       (*[change[k] for k in cols if k in change], *args))
 
         old = c.execute("SELECT max(id) FROM app.score_run WHERE indicator_id = %s", (ind,)).fetchone()[0]
-        copy("score_run", "id = %s", (old,), level=level, coverage_pct=80)
+        copy("score_run", "id = %s", (old,), level=level, coverage_pct=coverage)
         new = c.execute("SELECT max(id) FROM app.score_run WHERE indicator_id = %s", (ind,)).fetchone()[0]
         copy("flag_result", "score_run_id = %s AND rule_code <> 'P08'", (old,), score_run_id=new)
         copy("flag_result", "score_run_id = %s AND rule_code = 'P08'", (old,), score_run_id=new, applicable=True, result=p08)

@@ -9,7 +9,7 @@ values are untrusted text from the internet, returned for the screen to show as 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from app import enrich
+from app import enrich, netmode
 from app.auth_api import CurrentUser, require_role
 from app.config import Settings, get_settings
 from app.db import get_db
@@ -54,4 +54,5 @@ def request_intel(indicator_id: int, response: Response, user: CurrentUser = Dep
         enrich.dispatch(settings)
     response.status_code = 201 if created else 200
     state = conn.execute("SELECT state::text FROM app.enrich_job WHERE id = %s", (job_id,)).fetchone()[0]
-    return {"job_id": job_id, "domain_id": domain_id, "state": state, "network_mode": settings.network_mode}
+    return {"job_id": job_id, "domain_id": domain_id, "state": state,
+            "network_mode": netmode.effective(conn, settings).network_mode}

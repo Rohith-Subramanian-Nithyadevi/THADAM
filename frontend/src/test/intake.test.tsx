@@ -85,8 +85,8 @@ describe('Intake: file list', () => {
     const working = within(rowOf(table, BATCHES[0].file_name)).getAllByRole('cell')
     expect(working[2].textContent).toBe('–')
     // Limits come from the server; the SYNTHETIC-only sentence only while the real-data gate is on.
-    expect(screen.getByText(/Up to 50 MB and 200,000 rows/)).toBeTruthy()
-    expect(screen.getByText(/only SYNTHETIC test files are accepted/)).toBeTruthy()
+    expect(screen.getByText(/Up to 50 MB, 200,000 rows/)).toBeTruthy()
+    expect(screen.getByText(/SYNTHETIC test files only/)).toBeTruthy()
   })
 
   it('a file whose layout was saved meanwhile asks for the file, not for a second matching', async () => {
@@ -100,7 +100,7 @@ describe('Intake: file list', () => {
 
   it('does not show the SYNTHETIC-only sentence once real data is allowed', async () => {
     await openEmpty({ ...LIMITS, real_data_allowed: true })
-    expect(screen.queryByText(/only SYNTHETIC test files are accepted/)).toBeNull()
+    expect(screen.queryByText(/SYNTHETIC test files only/)).toBeNull()
   })
 
   it('refreshes by itself while a file is being saved, and stops when none is', async () => {

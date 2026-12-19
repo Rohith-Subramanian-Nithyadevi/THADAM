@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchHealth, getMe, logout, type HealthResult, type Me } from './api'
+import { fetchHealth, getMe, logout, type HealthResult, type Me, type NetworkMode } from './api'
 import Shell, { type Page } from './components/Shell'
 import HealthPage from './pages/HealthPage'
 import SignIn, { type Notice } from './pages/SignIn'
@@ -60,6 +60,11 @@ export default function App() {
     setHealth({ loading: false, result })
   }, [])
 
+  // The switch answers with the mode that now counts; the other parts of the last check stay as they are.
+  const switched = useCallback((mode: NetworkMode) => {
+    setHealth((h) => (h.result?.kind === 'answer' ? { ...h, result: { kind: 'answer', body: { ...h.result.body, network_mode: mode } } } : h))
+  }, [])
+
   useEffect(() => {
     void check()
     void getMe().then((r) =>
@@ -112,7 +117,8 @@ export default function App() {
       {auth.kind === 'checking' && null}
       {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => setAuth({ kind: 'in', me: signedIn })} />}
       {me && shown === 'health' && (
-        <HealthPage loading={health.loading} result={health.result} onCheck={() => void check()} />
+        <HealthPage me={me} loading={health.loading} result={health.result} onCheck={() => void check()}
+          onSwitched={switched} onSessionEnded={sessionEnded} />
       )}
       {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
       {me && shown === 'blacklists' && <BlacklistsPage onSessionEnded={sessionEnded} />}

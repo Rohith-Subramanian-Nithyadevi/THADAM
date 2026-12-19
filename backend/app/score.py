@@ -202,7 +202,7 @@ def gather(conn: psycopg.Connection, ind_id: int, as_of: datetime) -> dict:
                                        "statuses": sorted({s["status"] for s in _statuses(conn, [nid])})})
         lookalikes = [{"matched_domain": m[0], "method": m[1], "score": m[2], "brand": m[3],
                        "known_bad": bool(contentflow.KNOWN_BAD & set(contentflow.known_as(conn, m[4]))) if m[4] else False} for m in conn.execute(
-            "SELECT DISTINCT l.matched_domain, l.method::text, l.score::text, b.name, l.matched_indicator_id FROM app.lookalike_match l "
+            "SELECT DISTINCT l.matched_domain, l.method::text, l.score::text, b.name, l.matched_indicator_id FROM app.lookalike_current l "
             "LEFT JOIN cfg.brand b ON b.id = l.brand_id WHERE l.indicator_id = %s ORDER BY 1, 2, 3",
             (domain_id,)).fetchall()]
 
@@ -446,7 +446,7 @@ def latest(conn: psycopg.Connection, ind_id: int) -> dict | None:
         "run_id": row[0], "computed_at": row[1], "as_of": row[2], "red_flags": row[3], "applicable_criteria": row[4],
         "evaluated_criteria": row[5], "weighted_score": _str(row[6]), "red_flag_pct": _str(row[7]),
         "pct_label": scoring.pct_label(row[7]), "coverage_pct": _str(row[8]), "payment_risk_pct": _str(row[9]),
-        "payment_flag_count": row[10], "website_flag_count": row[11], "level": row[12], "hard_rule_code": row[13],
+        "payment_flag_count": row[10], "website_flag_count": row[11], "level": scoring.shown_level(row[12], row[8]), "hard_rule_code": row[13],
         "config": {"id": row[14], "version": row[15], "sha256": row[16], "active": row[17] == "active"},
         "scorer_version": row[18], "inputs_sha256": row[19],
         "flags": [dict(zip(("rule_code", "title_en", "title_ta", "ps_reference", "family", "weight", "applicable",

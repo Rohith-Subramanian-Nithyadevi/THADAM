@@ -32,7 +32,7 @@ run "A11 the marker can be guessed" $C '    marker = marker or f"M{uuid.uuid4().
 run "A12 a marker inside the page is kept" $C '    while marker in m.story or marker in m.page:' '    while False:' "fresh_markers"
 run "A13 the page is not cut to its limit" $C "m.page[:MAX_PAGE])}" "m.page)}" "fresh_markers"
 run "A14 never asked a second time" $C '    for n in (1, 2):' '    for n in (1,):' "asked_once_more"
-run "A15 the model is asked about nothing" $C '    if not m.page.strip() and len(m.story.split()) < MIN_STORY_WORDS:
+run "A15 the model is asked about nothing" $C '    if not m.page.strip():  # nothing seen of the website itself: no guess (C51)
         return check' '    if False:
         return check' "nothing_to_read"
 run "A16 the fraud type never abstains" $C 'fraud[0]["percent"] < MIN_TOP' 'False' "fraud_type_abstains"

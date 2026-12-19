@@ -13,6 +13,7 @@ brands only); thresholds are starting values in settings.
 """
 
 import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg
@@ -327,6 +328,48 @@ def test_two_batches_end_to_end(client, analyst, settings, db, jobs):
     ev = events(db, "correlate.")
     assert [e[0] for e in ev] == ["correlate.batch", "correlate.batch"]
     assert ev[1][3]["lookalikes"] >= 4 and ev[1][3]["psl_version"] == correlate.psl_version()
+
+
+def test_a_genuine_shop_is_no_lookalike_and_its_copies_still_are(client, analyst, settings, db, jobs):
+    """C52: amazon.in was flagged as a copy of amazon.com. Names only: nothing is visited or looked up here."""
+    b1 = batch(client, settings, ["I bought on amazon.com first."], 1)
+    assert correlate.process_batch(settings, b1, "w1") == "done"
+    b2 = batch(client, settings, ["Then on amazon.in and amazon.co.uk, then amazon.top and amazom.in and amazon-offers.test."], 10)
+    assert correlate.process_batch(settings, b2, "w1") == "done"
+    for genuine in ("amazon.com", "amazon.in", "amazon.co.uk"):
+        assert matches(db, genuine) == set()
+        assert status(db, genuine)[0] != "whitelisted_benign"     # still visited and scored: a seller on it can cheat
+    brand = q(db, "SELECT i.value_norm, m.method::text, m.matched_domain FROM app.lookalike_match m JOIN app.indicator i "
+                  "ON i.id = m.indicator_id WHERE m.brand_id IS NOT NULL")
+    assert ("amazon.top", "tld_variant", "amazon.in") in brand and ("amazom.in", "edit_distance", "amazon.in") in brand
+    assert len(brand) == len({(v, m) for v, m, _ in brand})       # once per method, not for each of its 20+ stores
+    assert {m for m, _, _ in matches(db, "amazon-offers.test")} >= {"brand_lure"}
+
+
+def test_a_match_stored_before_the_brand_was_known_no_longer_counts(client, analyst, settings, db, jobs):
+    from app import payflow, score
+    from tools import scratch_db
+
+    with scratch_db.connect("thadam_owner", db) as c:
+        c.execute("UPDATE cfg.brand SET active = false WHERE name = 'Amazon'")
+    b = batch(client, settings, ["First amazon.com, then amazon.in, then amazon.top."], 1)
+    assert correlate.process_batch(settings, b, "w1") == "done"
+    stored = {v: matches(db, v) for v in ("amazon.com", "amazon.in", "amazon.top")}
+    later = next(v for v in ("amazon.in", "amazon.com") if stored[v])         # which came first depends on the reading order
+
+    def looks(value):
+        with score.connect(settings, "test") as conn:
+            got = score.gather(conn, ind_id(db, value), datetime.now(timezone.utc))["lookalikes"], payflow._suspicious(conn, value)
+            conn.rollback()
+        api = client.get(f"{API}/indicators/{ind_id(db, value)}/correlation").json()["lookalikes"]
+        return bool(got[0]), "lookalike" in got[1], any(x["direction"] == "resembles" for x in api)
+
+    assert looks(later) == (True, True, True)
+    with scratch_db.connect("thadam_owner", db) as c:
+        c.execute("UPDATE cfg.brand SET active = true WHERE name = 'Amazon'")
+    assert looks(later) == (False, False, False) and matches(db, later) == stored[later]   # the stored row is untouched
+    if stored["amazon.top"]:
+        assert looks("amazon.top") == (True, True, True)
 
 
 def test_running_the_job_again_adds_nothing(client, analyst, settings, db, jobs):

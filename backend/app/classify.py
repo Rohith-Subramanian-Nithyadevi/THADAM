@@ -9,6 +9,7 @@ Nothing the model says is trusted as it stands:
 - a reason counts only if its words are really in the complaint or on the page, or it names a fact that was given;
 - THADAM abstains ("Suspicious website - category undetermined") when the best type is under MIN_TOP percent, when the first
   two are closer than MIN_GAP, when no reason survives the check, or when there was nothing to read;
+- without text of the visited page the model is not asked at all: from the complaint alone it named opposite types at 100% (C51);
 - "Benign/legitimate website" is refused when a serious red flag is found: a page cannot talk itself into being harmless;
 - sentences on a page that give orders to an AI are cut out before the model sees the page, and that is a red flag (X01).
 
@@ -329,6 +330,8 @@ def check(m: Material, a: Answer | None) -> Suggestion:
         why = "model_answer_unusable"
     elif not m.page.strip() and len(m.story.split()) < MIN_STORY_WORDS:
         why = "nothing_to_read"
+    elif not m.page.strip():
+        why = "page_not_read"
     elif web[0]["code"] == ABSTAIN:
         why = "model_undecided"
     elif not reasons:
@@ -342,7 +345,7 @@ def check(m: Material, a: Answer | None) -> Suggestion:
     if why:
         web = [{"code": ABSTAIN, "percent": 0}] + [w for w in web if w["code"] != ABSTAIN]
     if not fraud or fraud[0]["percent"] < MIN_TOP or fraud[0]["code"] == FRAUD_ABSTAIN or why in (
-            "model_answer_unusable", "nothing_to_read", "no_reason_found_in_the_material"):
+            "model_answer_unusable", "nothing_to_read", "page_not_read", "no_reason_found_in_the_material"):
         fraud = [{"code": FRAUD_ABSTAIN, "percent": 0}] + [f for f in fraud if f["code"] != FRAUD_ABSTAIN]
     return Suggestion(_shown(web[:3]), _shown(fraud[:3]), top / 100, why is not None, why, reasons, dropped, trace(m, used))
 
@@ -373,7 +376,7 @@ class Attempt:
 
 def suggest(client: llm.LlmClient, m: Material) -> tuple[Suggestion, list[Attempt]]:
     """Ask the model, once more if the answer is unusable. LlmUnavailable passes through: nothing was asked, so wait."""
-    if not m.page.strip() and len(m.story.split()) < MIN_STORY_WORDS:
+    if not m.page.strip():  # nothing seen of the website itself: no guess (C51)
         return check(m, Answer(reasons=[], website_type=[Pick(code=ABSTAIN, percent=0)],
                                fraud_type=[Pick(code=FRAUD_ABSTAIN, percent=0)])), []
     prompt, attempts = build_prompt(m), []

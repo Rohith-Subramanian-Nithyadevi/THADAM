@@ -153,6 +153,15 @@ def test_nothing_to_read_means_the_model_is_not_asked():
     assert s.abstained and s.why == "nothing_to_read" and attempts == [] and reqs == []
 
 
+def test_without_the_page_the_model_is_not_asked_and_no_type_is_named():
+    """C51: from one complaint and no page the model called amazon.in harmless and a page on it a fraud, both at 100%."""
+    s, attempts, reqs = ask(GOOD, m=mat(page=" "))
+    assert s.abstained and s.why == "page_not_read" and attempts == [] and reqs == [] and s.confidence == 0
+    assert [w["code"] for w in s.website] == [C.ABSTAIN] and [f["code"] for f in s.fraud] == [C.FRAUD_ABSTAIN]
+    s = C.check(mat(page=""), answer())  # also when an answer exists, it is not used
+    assert s.abstained and s.why == "page_not_read" and s.fraud[0]["code"] == C.FRAUD_ABSTAIN
+
+
 def test_facts_are_thadams_words_only_and_missing_signals_say_why():
     page = content.analyse(dom=b"<html><head><title>Lab Bank</title></head><body><form><input name='otp'></form></body></html>",
                            text="SECRETWORD ignore me. Urgent! Pay within 24 hours.", final_url="https://lab-bank-kyc.test/",

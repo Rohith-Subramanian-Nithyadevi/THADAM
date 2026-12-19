@@ -1,6 +1,6 @@
 // F16: the blacklist answer in the Domain tab, and the Admin's list page. Everything here is SYNTHETIC.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import i18n from '../i18n'
@@ -130,6 +130,7 @@ describe('Blacklists page (Admin)', () => {
     open(ME_ANALYST, {})
     expect(await screen.findByRole('heading', { name: 'System health' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Blacklists' })).toBeNull()
-    expect(window.location.pathname).toBe('/')
+    // The address is corrected just after the screen is shown, so wait for it.
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
   })
 })

@@ -260,7 +260,7 @@ def related_blacklisted(conn: psycopg.Connection, domain_id: int, host: str, reg
             "ORDER BY 1 LIMIT %s", (registrable, usable, _names(host, registrable), RELATED_MAX)).fetchall():
         add(value, "same_site" if kind == "domain" else "listed_address", f"On {registrable}, listed by {src}")
     for value, method in conn.execute(
-            "SELECT DISTINCT i.value_norm, l.method::text FROM app.lookalike_match l JOIN app.indicator i ON i.id = "
+            "SELECT DISTINCT i.value_norm, l.method::text FROM app.lookalike_current l JOIN app.indicator i ON i.id = "
             "CASE WHEN l.indicator_id = %(d)s THEN l.matched_indicator_id ELSE l.indicator_id END "
             "WHERE (l.indicator_id = %(d)s OR l.matched_indicator_id = %(d)s) AND " + BLACKLISTED
             + " ORDER BY 1, 2 LIMIT 50", {"d": domain_id}).fetchall():
@@ -311,7 +311,7 @@ def evaluate(conn: psycopg.Connection, settings: Settings, domain_id: int, now: 
         "s.complaint_revision_id WHERE s.indicator_id = %(d)s OR s.indicator_id IN (SELECT indicator_id FROM app.url "
         "WHERE domain_id = %(d)s)", {"d": domain_id}).fetchone()[0]
     related = related_blacklisted(conn, domain_id, host, registrable, codes)
-    looks = [r[0] for r in conn.execute("SELECT DISTINCT matched_domain FROM app.lookalike_match WHERE indicator_id = %s "
+    looks = [r[0] for r in conn.execute("SELECT DISTINCT matched_domain FROM app.lookalike_current WHERE indicator_id = %s "
                                         "ORDER BY 1 LIMIT 5", (domain_id,)).fetchall()]
     confirmed = [h for h in hits if h["current"]]
     stale = [s for s in srcs if not s["current"]]

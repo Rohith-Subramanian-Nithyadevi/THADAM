@@ -45,10 +45,10 @@ def indicator_correlation(indicator_id: int, response: Response, user: CurrentUs
     url = conn.execute("SELECT scheme, host, path, query_kept, domain_id FROM app.url WHERE indicator_id = %s",
                        (indicator_id,)).fetchone()
     looks = conn.execute(
-        "SELECT m.matched_domain, m.method::text, m.score, b.name, 'resembles' FROM app.lookalike_match m "
+        "SELECT m.matched_domain, m.method::text, m.score, b.name, 'resembles' FROM app.lookalike_current m "
         "LEFT JOIN cfg.brand b ON b.id = m.brand_id WHERE m.indicator_id = %(id)s "
         "UNION ALL "
-        "SELECT d.registrable, m.method::text, m.score, NULL, 'resembled_by' FROM app.lookalike_match m "
+        "SELECT d.registrable, m.method::text, m.score, NULL, 'resembled_by' FROM app.lookalike_current m "
         "JOIN app.domain d ON d.indicator_id = m.indicator_id WHERE m.matched_indicator_id = %(id)s "
         "ORDER BY 3 DESC, 1, 2", {"id": indicator_id}).fetchall()
     response.headers["Cache-Control"] = "no-store"

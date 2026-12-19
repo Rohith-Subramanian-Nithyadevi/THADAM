@@ -31,7 +31,9 @@ WITH d AS (SELECT DISTINCT ON (record_id) record_id, id, resulting_state, websit
             WHERE action NOT IN ('add_remark', 'record_evidence') ORDER BY record_id, id DESC),
      a AS (SELECT DISTINCT ON (decision_id) decision_id, decision FROM app.approval WHERE subject_type = 'record'
             ORDER BY decision_id, id DESC),
-     {"s AS MATERIALIZED (SELECT DISTINCT ON (indicator_id) indicator_id, level, red_flag_pct FROM app.score_run "
+     {"s AS MATERIALIZED (SELECT DISTINCT ON (indicator_id) indicator_id, "
+      f"CASE WHEN level = 'low' AND coalesce(coverage_pct, 0) < {scoring.MIN_COVERAGE} THEN NULL ELSE level END AS level, "  # shown_level
+      "red_flag_pct FROM app.score_run "
       "ORDER BY indicator_id, id DESC)," if score else ""}
      q AS MATERIALIZED (
     SELECT r.id, r.indicator_id AS ind_id, d.resulting_state::text AS state, d.website_type_code,
@@ -92,7 +94,7 @@ def queue(response: Response, step: Literal["to_decide", "to_approve", "done", "
             "batch_id": r[5], "created_at": r[6], "step": r[7], "returned": r[8], "state": r[9],
             "website_type": None if r[10] is None else {"code": r[10], "label_ps": r[11], "label_ta": r[12]},
             "score": None if r[13] is None else {
-                "level": r[14], "red_flag_pct": None if r[15] is None else str(r[15]),
+                "level": scoring.shown_level(r[14], r[16]), "red_flag_pct": None if r[15] is None else str(r[15]),
                 "pct_label": scoring.pct_label(r[15]), "coverage_pct": None if r[16] is None else str(r[16]),
                 "red_flags": r[17], "evaluated_criteria": r[18], "applicable_criteria": r[19]},
             "status": r[20]} for r in rows],

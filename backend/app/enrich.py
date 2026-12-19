@@ -29,6 +29,7 @@ from typing import Callable, Iterable
 
 import psycopg
 
+from app import netmode
 from app.audit import record_event
 from app.config import Settings
 from app.db import connect
@@ -676,16 +677,17 @@ def queue_batch(conn: psycopg.Connection, settings: Settings, batch_id: int) -> 
               for (d,) in conn.execute(BATCH_DOMAINS, (batch_id,)).fetchall())
     if new:
         record_event(conn, action="enrich.queued", entity_type="batch", entity_id=batch_id,
-                     payload={"queued": new, "network_mode": settings.network_mode})
+                     payload={"queued": new, "network_mode": netmode.effective(conn, settings).network_mode})
     return new
 
 
 def request_lookup(conn: psycopg.Connection, settings: Settings, domain_id: int, user_id) -> tuple[int, bool]:
     hour = datetime.now(timezone.utc).strftime("%Y%m%d%H")
-    job_id, created = create_job(conn, domain_id, "analyst_request", f"{domain_id}:analyst_request:{hour}", user_id)
+    key = f"{domain_id}:analyst_request:{hour}{netmode.request_key(conn, settings)}"
+    job_id, created = create_job(conn, domain_id, "analyst_request", key, user_id)
     if created:
         record_event(conn, action="enrich.requested", entity_type="enrich_job", entity_id=job_id, actor_id=user_id,
-                     payload={"domain_id": domain_id, "network_mode": settings.network_mode})
+                     payload={"domain_id": domain_id, "network_mode": netmode.effective(conn, settings).network_mode})
     return job_id, created
 
 
@@ -712,6 +714,7 @@ def _gated(settings, kind, target, call: Callable[[], Fetch]) -> Fetch:
 
 
 def enrich_one(conn: psycopg.Connection, settings: Settings, store, job_id: int, lookups) -> dict:
+    settings = netmode.effective(conn, settings)
     name, registrable, domain_id = conn.execute(
         "SELECT i.value_norm, d.registrable, d.indicator_id FROM app.enrich_job j "
         "JOIN app.domain d ON d.indicator_id = j.indicator_id JOIN app.indicator i ON i.id = d.indicator_id "

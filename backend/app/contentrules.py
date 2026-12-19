@@ -101,8 +101,9 @@ def fake_identity(inputs, params):
     if who.get("official_name"):
         return Outcome(False, f"{who.get('host')} is a name only official bodies can register.",
                        f"{who.get('host')} அதிகாரப்பூர்வ அமைப்புகள் மட்டுமே பதியக்கூடிய பெயர்.")
-    brands = [b for b in who.get("brands") or [] if isinstance(b, dict) and b.get("sector") in ("bank", "government", "insurance", "police")]
-    if any(b.get("genuine_site") for b in brands):
+    known = [b for b in who.get("brands") or [] if isinstance(b, dict)]
+    brands = [b for b in known if b.get("sector") in ("bank", "government", "insurance", "police")]
+    if any(b.get("genuine_site") for b in known):   # also a genuine shop whose title names a bank offer
         return Outcome(False, "This is one of the known genuine sites of the name it uses.",
                        "அது பயன்படுத்தும் பெயரின் அறியப்பட்ட உண்மையான தளங்களில் இதுவும் ஒன்று.")
     if brands:

@@ -249,7 +249,7 @@ def _suspicious(conn, host: str) -> list[str]:
         return []
     out = [r[0] for r in conn.execute("SELECT DISTINCT status::text FROM app.indicator_status_fact WHERE indicator_id = %s "
                                       "AND valid_to IS NULL AND status <> 'whitelisted_benign' ORDER BY 1", row).fetchall()]
-    if conn.execute("SELECT 1 FROM app.lookalike_match WHERE indicator_id = %s LIMIT 1", row).fetchone():
+    if conn.execute("SELECT 1 FROM app.lookalike_current WHERE indicator_id = %s LIMIT 1", row).fetchone():
         out.append("lookalike")
     return out
 

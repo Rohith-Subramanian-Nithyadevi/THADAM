@@ -71,6 +71,14 @@ def test_unknown_changes_coverage_not_the_percentage():
     assert r1["coverage_pct"] == Decimal("100.00") and r2["coverage_pct"] == Decimal("53.33")
 
 
+@pytest.mark.parametrize("level,coverage,shown", [
+    ("low", 13.16, None), ("low", 49.99, None), ("low", None, None), ("low", 50, "low"), ("low", 90, "low"),
+    ("medium", 10, "medium"), ("high", 10, "high"), ("critical", 10, "critical"), (None, 90, None)])
+def test_low_is_shown_only_when_enough_was_checked(level, coverage, shown):
+    """C51: "Low" with 5 of 44 checks done reads as safe. A level that rests on found red flags always stands."""
+    assert S.shown_level(level, coverage) == shown
+
+
 def test_nothing_evaluated_is_not_enough_data_never_zero():
     r = run({"t_a": None, "t_b": None}, [rule("A", 5, "t_a"), rule("B", 3, "t_b")])
     assert r["weighted_score"] is None and r["red_flag_pct"] is None and r["level"] is None

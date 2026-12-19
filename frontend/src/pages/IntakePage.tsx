@@ -139,8 +139,6 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
   return (
     <div className="intake">
       <h1>{t('intake.title')}</h1>
-      <p className="what">{t('intake.what')}</p>
-      <p className="next">{t('intake.next')}</p>
 
       <form className="box up" onSubmit={(e) => void upload(e)} noValidate>
         <div className="grow">

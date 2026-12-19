@@ -30,6 +30,7 @@ from urllib.parse import urljoin, urlsplit
 
 import psycopg
 
+from app import netmode
 from app.audit import record_event
 from app.config import Settings
 from app.db import connect
@@ -257,6 +258,7 @@ def _record_without_visit(conn, job_id: int, url: str, persona_id: int, outcome:
 
 def _create_job(conn, settings: Settings, ind_id: int, url: str, persona_id: int, reason: str, key: str,
                 user_id=None, allow_listed: str | None = None) -> tuple[int, bool]:
+    settings = netmode.effective(conn, settings)
     row = conn.execute(
         "INSERT INTO app.capture_job (indicator_id, target_url, persona_id, reason, requested_by, idempotency_key, "
         "token) VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
@@ -284,6 +286,7 @@ def queue_batch(conn: psycopg.Connection, settings: Settings, batch_id: int) -> 
     rows = conn.execute(BATCH_WEBSITES, (batch_id,)).fetchall()
     url_hosts = {_bare(_host(v)) for _, t, v, _ in rows if t == "url"}
     pid = _persona(conn)[0]
+    settings = netmode.effective(conn, settings)
     made = {"queued": 0, "skipped_allow_listed": 0, "not_attempted_offline": 0}
     new = 0
     for ind_id, type_, value, allow in rows:
@@ -310,7 +313,7 @@ def request_capture(conn: psycopg.Connection, settings: Settings, ind_id: int, u
     pid = _persona(conn)[0]
     hour = datetime.now(timezone.utc).strftime("%Y%m%d%H")
     job_id, created = _create_job(conn, settings, ind_id, target_url(type_, value), pid, "analyst_request",
-                                  f"{ind_id}:{pid}:analyst_request:{hour}", user_id=user_id)
+                                  f"{ind_id}:{pid}:analyst_request:{hour}{netmode.request_key(conn, settings)}", user_id=user_id)
     if created:
         record_event(conn, action="capture.requested", entity_type="capture_job", entity_id=job_id,
                      actor_id=user_id, payload={"indicator_id": ind_id})
@@ -384,6 +387,8 @@ def _expire(conn, settings: Settings) -> int:
 
 
 def _send(conn, settings: Settings, bus) -> int:
+    if netmode.effective(conn, settings) is not settings:
+        return 0  # the switch is on Offline (C54): queued visits wait
     out = conn.execute("SELECT count(*) FROM app.capture_job WHERE state = 'leased'").fetchone()[0]
     room = settings.capture_max_in_flight - out
     if room <= 0:
