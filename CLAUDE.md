@@ -69,6 +69,7 @@ Local, human-gated cyber patrol workbench for TN Police Hackathon 2026, PS "Agen
 - F27 DONE 17 Dec: what-if back-test of a draft rule config over stored cases (`app/whatif.py`, `GET /rule-configs/{id}/back-test`), activation refused with the reason when Monitor, Notice or Block could never be recommended; Rules screen (Admin drafts, Reviewer turns on). test_whatif 11, mutation 9/9. DECISIONS C45.
 - F28 DONE 17 Dec: AI investigator (migration 0023, `app/investigator.py`, `investigator_api.py`, task `thadam.investigate_tick` on the llm queue), own loop (no LangGraph), 7 read-only tools, at most 12 steps (also a CHECK), trace kept, notes are advice; box on the Case view. test_investigator 10, mutation 10/10. Real-model run not done. DECISIONS C46.
 - F29 DONE 17 Dec: screens Notices (all draft notices) and Audit log (filters, chain check, CSV), `app/audit_api.py`; Admin menu = health, rules, audit, users, blacklists; template editing not built (official text missing). test_audit_api 8, mutation 6/6, UI 129. DECISIONS C47.
+- 20 Dec: fix for "reason: http_403" on Intake: a tab left on the screen of an account that was replaced by a sign-in in another tab. The screen now re-checks who is signed in on a 403 and on returning to the tab (DECISIONS C55). UI 144 tests; reproduced and checked in Chromium against the real api.
 - Frontend builds and tests only inside node:22.24.0 (host Node 20 is too old) - DECISIONS D15.
 - Waiting for owner: B8 (api outbound route), D14 (Tailwind/shadcn deferred).
 

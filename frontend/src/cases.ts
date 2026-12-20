@@ -1,6 +1,6 @@
 // F15: calls behind the Triage queue and the Case view. Same rules as api.ts: anything that is not a well-formed
 // answer counts as an error, never as a result.
-import { request, toCall, type Call } from './api'
+import { noteRefusal, request, toCall, type Call } from './api'
 
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const has = <T>(...keys: string[]) => (x: unknown): x is T => obj(x) && keys.every((k) => k in x)
@@ -279,6 +279,7 @@ export async function loadList(code: string, file: File): Promise<Call<{ entries
       body: file,
     })
     const body: unknown = await r.json().catch(() => null)
+    noteRefusal(r.status, body)
     if (r.status === 422 && obj(body) && obj(body.detail)) return { kind: 'error', status: 422, detail: String(body.detail.reason) }
     return toCall({ status: r.status, body }, 201, has<{ entries: number; bad_rows: number }>('entries', 'bad_rows'))
   } catch {
@@ -296,6 +297,7 @@ export async function verifyFile(file: File): Promise<Call<Checked & { bundle_id
       body: file,
     })
     const body: unknown = await r.json().catch(() => null)
+    noteRefusal(r.status, body)
     return toCall({ status: r.status, body }, 200, has<Checked & { bundle_id: number | null; manifest_sha256: string | null }>('valid', 'files_checked', 'problems'))
   } catch {
     return { kind: 'unreachable' }

@@ -21,7 +21,7 @@ const when = (iso: string) =>
 const mb = (limits: Limits | null) => String(limits ? Math.floor(limits.max_bytes / MIB) : 50)
 
 const KNOWN_REFUSALS = ['file_too_large', 'too_many_rows', 'file_type', 'encoding', 'empty', 'no_rows', 'header_duplicate',
-  'header_blank', 'csv_malformed', 'unpacked_too_large', 'not_synthetic']
+  'header_blank', 'csv_malformed', 'unpacked_too_large', 'not_synthetic', 'forbidden', 'request_not_allowed']
 
 function refusal(code: string, limits: Limits | null): Msg {
   if (!KNOWN_REFUSALS.includes(code)) return { tone: 'error', key: 'intake.refused_other', params: { code } }

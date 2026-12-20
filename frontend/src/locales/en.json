@@ -150,7 +150,8 @@
     "show": "Show",
     "hide": "Hide",
     "show_password": "Show password",
-    "hide_password": "Hide password"
+    "hide_password": "Hide password",
+    "account_changed": "This browser is now signed in as {{name}} ({{role}}), for example from another tab. The screens of the earlier account were closed. To work as another person, sign out and sign in again."
   },
   "users": {
     "title": "Users",
@@ -241,7 +242,9 @@
       "child_header_duplicate": "Two columns in a Payments, Crypto, Incident_Platforms or Suspects sheet have the same name. Rename one and send the file again.",
       "csv_malformed": "The CSV structure is broken (for example a quote that is never closed). Save it again from the original program.",
       "unpacked_too_large": "This Excel file unpacks to more than THADAM allows. Save it as CSV UTF-8 and send that instead.",
-      "not_synthetic": "Real complaint data is not accepted yet. Only SYNTHETIC test files can be used until the real-data checks are done."
+      "not_synthetic": "Real complaint data is not accepted yet. Only SYNTHETIC test files can be used until the real-data checks are done.",
+      "forbidden": "This account may not add files. Only an Analyst or a Reviewer can.",
+      "request_not_allowed": "THADAM did not accept this request from this page. Open THADAM at http://127.0.0.1:8080, sign in and try again."
     },
     "refused_other": "The file was not accepted. Tell your system administrator (reason: {{code}}).",
     "map": {

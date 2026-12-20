@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { fetchHealth, getMe, logout, type HealthResult, type Me, type NetworkMode } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ROLE_REFUSED_EVENT, fetchHealth, getMe, logout, type HealthResult, type Me, type NetworkMode } from './api'
 import Shell, { type Page } from './components/Shell'
 import HealthPage from './pages/HealthPage'
 import SignIn, { type Notice } from './pages/SignIn'
@@ -46,8 +47,13 @@ function allowed(me: Me, page: Page): boolean {
 }
 
 export default function App() {
+  const { t } = useTranslation()
   const [health, setHealth] = useState<HealthState>({ loading: true, result: null })
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
+  // Set when the browser turned out to be signed in as another account (another tab); cleared on sign-in or sign-out.
+  const [changedTo, setChangedTo] = useState<Me | null>(null)
+  const authRef = useRef(auth)
+  authRef.current = auth
   const [page, setPage] = useState<Page>(pageFromPath)
   const [caseId, setCaseId] = useState<number | null>(caseFromPath)
   const [filter, setFilter] = useState<QueueFilter>(START)
@@ -72,6 +78,32 @@ export default function App() {
     )
   }, [check])
 
+  // All tabs share one sign-in cookie. On a role refusal (403) and when the officer comes back to this tab, ask who is
+  // signed in now. Another account: show its screens with a notice. Nobody: back to sign in. Same account: nothing.
+  useEffect(() => {
+    let busy = false
+    const recheck = async () => {
+      const before = authRef.current
+      if (busy || before.kind !== 'in' || document.visibilityState === 'hidden') return
+      busy = true
+      const r = await getMe()
+      busy = false
+      if (authRef.current !== before) return
+      if (r.kind === 'out') return setAuth({ kind: 'out', notice: 'session_ended' })
+      if (r.kind === 'in' && (r.me.id !== before.me.id || r.me.role !== before.me.role)) {
+        setChangedTo(r.me)
+        setAuth({ kind: 'in', me: r.me })
+      }
+    }
+    const onRefused = () => void recheck()
+    window.addEventListener(ROLE_REFUSED_EVENT, onRefused)
+    document.addEventListener('visibilitychange', onRefused)
+    return () => {
+      window.removeEventListener(ROLE_REFUSED_EVENT, onRefused)
+      document.removeEventListener('visibilitychange', onRefused)
+    }
+  }, [])
+
   useEffect(() => {
     const onPop = () => {
       setPage(pageFromPath())
@@ -93,10 +125,14 @@ export default function App() {
     setPage('case')
   }, [])
 
-  const sessionEnded = useCallback(() => setAuth({ kind: 'out', notice: 'session_ended' }), [])
+  const sessionEnded = useCallback(() => {
+    setChangedTo(null)
+    setAuth({ kind: 'out', notice: 'session_ended' })
+  }, [])
 
   const signOut = useCallback(async () => {
     await logout()
+    setChangedTo(null)
     setAuth({ kind: 'out', notice: null })
   }, [])
 
@@ -115,7 +151,12 @@ export default function App() {
   return (
     <Shell networkMode={networkMode} me={me} page={shown} onNavigate={navigate} onSignOut={() => void signOut()}>
       {auth.kind === 'checking' && null}
-      {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => setAuth({ kind: 'in', me: signedIn })} />}
+      {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => { setChangedTo(null); setAuth({ kind: 'in', me: signedIn }) }} />}
+      {me && changedTo && changedTo.id === me.id && (
+        <p className="warn" role="alert">
+          {t('auth.account_changed', { name: changedTo.display_name, role: t(`roles.${changedTo.role}`) })}
+        </p>
+      )}
       {me && shown === 'health' && (
         <HealthPage me={me} loading={health.loading} result={health.result} onCheck={() => void check()}
           onSwitched={switched} onSessionEnded={sessionEnded} />
