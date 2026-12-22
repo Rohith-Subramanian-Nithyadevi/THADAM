@@ -1,0 +1,9 @@
+.fig { margin: 0 0 var(--s-3, 12px); padding: var(--s-3, 12px); }
+.svg { width: 100%; height: auto; max-height: 520px; display: block; }
+.strong { stroke: var(--navy-ink); stroke-width: 2.5; }
+.weak { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.edge { font-size: 11px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.node { fill: var(--surface); stroke: var(--ink-2); stroke-width: 2; }
+.me { fill: var(--navy); }
+.name { font-size: 12.5px; fill: var(--ink); font-family: var(--font-mono); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.meName { font-size: 13.5px; font-weight: 700; fill: var(--ink); font-family: var(--font-mono); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }

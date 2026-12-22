@@ -1,17 +1,26 @@
 // F23: watched websites and their alerts (PS (p)). Read: Analyst, Reviewer, Auditor; act: Analyst, Reviewer.
+// Stage 7 (S14, C59): two tabs, Alerts and Watched sites; the tab and the alert state live in the address, and each
+// website opens its profile in THADAM (the address is text, never a link to the site).
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Me } from '../api'
 import { acknowledge, alertsUrl, changeTarget, checkNow, listAlerts, listTargets, shown, type Alert, type Target, type Tier } from '../monitoring'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import { Link, setSearch, useLocation } from '../app/router'
+import { href } from '../app/routes'
+
+type AlertState = '' | 'open' | 'acknowledged'
 
 const LEVEL: Record<Alert['severity'], string> = { high: 'lv-high', medium: 'lv-medium', low: 'lv-low' }
 
 export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessionEnded: () => void }) {
   const { t, i18n } = useTranslation()
   const officer = me.role === 'analyst' || me.role === 'reviewer'
-  const [filter, setFilter] = useState<'' | 'open' | 'acknowledged'>('open')
+  const { search } = useLocation()
+  const tab = search.get('tab') === 'watched' ? 'watched' : 'alerts'
+  const asked = search.get('state')
+  const filter: AlertState = asked === 'all' ? '' : asked === 'acknowledged' ? 'acknowledged' : 'open'
   const targets = useLoad(useCallback(() => listTargets(), []), onSessionEnded)
   const alerts = useLoad(useCallback(() => listAlerts(filter), [filter]), onSessionEnded)
   const refusal = useRefusal()
@@ -31,6 +40,8 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
   }
   const name = (a: Alert) => (i18n.language === 'ta' ? a.name_ta : a.name_en)
   const none = t('monitoring.none_found')
+  const site = (id: number, value: string) => <Link to={href('website', { id })} className="mono wrap">{value}</Link>
+  const open = targets.data?.targets.filter((x) => x.active).length
 
   return (
     <>
@@ -39,6 +50,12 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
       <p className="next">{t('monitoring.next')}</p>
       {error && <p className="err" role="alert">{error}</p>}
       {done && <p className="small" role="status">{done}</p>}
+      <div className="tabs" role="group" aria-label={t('monitoring.parts')}>
+        <button type="button" aria-pressed={tab === 'alerts'} onClick={() => setSearch({ tab: null }, { push: true })}>{t('monitoring.alerts')}</button>
+        <button type="button" aria-pressed={tab === 'watched'} onClick={() => setSearch({ tab: 'watched' }, { push: true })}>
+          {t('monitoring.watched')}{open !== undefined ? ` (${open})` : ''}</button>
+      </div>
+      {tab === 'watched' && (<>
       <h2 className="part">{t('monitoring.watched')}</h2>
       <Loading state={targets}>
         {(targets.data?.targets.length ?? 0) === 0 ? <p>{t('monitoring.no_targets')}</p> : (
@@ -51,7 +68,7 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
                 <th scope="col"><span className="sr-only">{t('monitoring.col.actions')}</span></th></tr></thead>
               <tbody>{targets.data?.targets.map((x: Target) => (
                 <tr key={x.id}>
-                  <td className="mono">{x.website}{!x.active && <div className="small">{t('monitoring.stopped')}</div>}</td>
+                  <td>{site(x.website_id, x.website)}{!x.active && <div className="small">{t('monitoring.stopped')}</div>}</td>
                   <td>{officer && x.active ? (
                     <select aria-label={t('monitoring.tier_of', { site: x.website })} value={x.tier}
                       onChange={(e) => void act(changeTarget(x.id, { tier: e.target.value as Tier }), t('monitoring.saved'))}>
@@ -73,10 +90,12 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
           </div>
         )}
       </Loading>
+      </>)}
+      {tab === 'alerts' && (<>
       <h2 className="part">{t('monitoring.alerts')}</h2>
       <p>
         <label htmlFor="al-state">{t('monitoring.show')}</label>{' '}
-        <select id="al-state" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+        <select id="al-state" value={filter} onChange={(e) => setSearch({ state: e.target.value === 'open' ? null : e.target.value || 'all' }, { push: true })}>
           <option value="open">{t('monitoring.state.open')}</option>
           <option value="acknowledged">{t('monitoring.state.acknowledged')}</option>
           <option value="">{t('monitoring.state.all')}</option>
@@ -96,7 +115,7 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
               <tbody>{alerts.data?.alerts.map((a) => (
                 <tr key={a.id}>
                   <td>{when(a.detected_at)}</td>
-                  <td className="mono">{a.website}</td>
+                  <td>{site(a.website_id, a.website)}</td>
                   <td>{name(a)}<div><span className={`badge ${LEVEL[a.severity]}`}>{t(`monitoring.level.${a.severity}`)}</span></div></td>
                   <td className="mono small">{shown(a.before, none)}</td>
                   <td className="mono small">{shown(a.after, none)}</td>
@@ -113,6 +132,7 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
           </div>
         )}
       </Loading>
+      </>)}
     </>
   )
 }

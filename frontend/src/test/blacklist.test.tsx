@@ -128,7 +128,7 @@ describe('Blacklists page (Admin)', () => {
 
   it('is not there for an Analyst', async () => {
     open(ME_ANALYST, {})
-    expect(await screen.findByRole('heading', { name: 'System health' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Blacklists' })).toBeNull()
     // The address is corrected just after the screen is shown, so wait for it.
     await waitFor(() => expect(window.location.pathname).toBe('/'))

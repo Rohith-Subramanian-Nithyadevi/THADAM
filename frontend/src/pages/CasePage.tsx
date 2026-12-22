@@ -1,13 +1,14 @@
 // F15 Case view: one complaint x one website (wireframe 04). Score and reasons first, evidence one click away, and the
 // human decision always on the right. The AI's suggestion and the score are advice; only people decide.
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { readNarrative, type Call, type Me, type Narrative } from '../api'
 import {
   approveRecord, askCapture, askIntel, decide, getCapture, getCaptures, getCorrelation,
   getFraudTypes, getIndicators, getIntel, getRecord, getScore, getWebsiteTypes, type Capture, type CaptureRow,
-  type CaseRecord, type Correlation, type Flag, type FraudTypes, type IndicatorRow, type Intel, type Score,
-  type WebsiteType,
+  type CaseRecord, type Correlation, type EvidenceFile, type Flag, type FraudTypes, type IndicatorRow, type Intel, type Score,
+  type WebsiteType, uploadEvidence,
 } from '../cases'
 import { LevelBadge, StatusBadge, useLabel, Value, when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
@@ -20,24 +21,81 @@ import OutputTab from './OutputTab'
 import PaymentTab from './PaymentTab'
 import RiskProfileTable from './RiskProfileTable'
 import SuggestionBox from './SuggestionBox'
+import { SideBySide } from '../ui/SideBySide'
+import { Hash } from '../ui/Hash'
+import { navigate, setSearch, useLocation } from '../app/router'
+import { href } from '../app/routes'
+import { filterOf, useQueue } from './QueuePage'
+
+// Side by side only where the names are spelled alike (Stage 5). A brand lure or a picture/page match has nothing to
+// line up letter by letter.
+const SPELLING = ['tld_variant', 'edit_distance', 'jaro_winkler', 'confusable_skeleton', 'permutation']
 
 const TABS = ['reasons', 'payment', 'visit', 'domain', 'complaint', 'evidence', 'record'] as const
 type Tab = (typeof TABS)[number]
 const FINAL = ['confirmed', 'modified', 'rejected', 'benign_false_positive']
 const KEEP = ['add_remark', 'record_evidence']
 
-export default function CasePage({ id, me, onBack, onSessionEnded }: {
+/** Keys after G that open a tab (Stage 2 design W7). */
+const TAB_KEYS: Record<string, Tab> = { r: 'reasons', p: 'payment', v: 'visit', d: 'domain', c: 'complaint', e: 'evidence', o: 'record' }
+
+/** True while the officer is typing, so single-letter keys never fire. Radio buttons and check boxes are not typing. */
+export function typing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true
+  return target.tagName === 'INPUT' && !['radio', 'checkbox', 'button', 'submit', 'reset'].includes((target as HTMLInputElement).type)
+}
+
+export default function CasePage({ id, me, queueSearch = '', onBack, onSessionEnded }: {
   id: number
   me: Me
+  /** The queue list the officer came from (its address query), for "Case 3 of 14" and Previous / Next. */
+  queueSearch?: string
   onBack: () => void
   onSessionEnded: () => void
 }) {
   const { t } = useTranslation()
   const label = useLabel()
-  const [tab, setTab] = useState<Tab>('reasons')
+  const { search } = useLocation()
+  const asked = search.get('tab') as Tab | null
+  const tab: Tab = asked && TABS.includes(asked) ? asked : 'reasons'
+  const setTab = useCallback((x: Tab) => setSearch({ tab: x === 'reasons' ? null : x }), [])
   const rec = useLoad(useCallback(() => getRecord(id), [id]), onSessionEnded)
   const record = rec.data?.record ?? null
   const site = record?.website.id ?? 0
+
+  // Where this case sits in the list the officer is working through. Same question as the queue screen, asked once.
+  const filter = filterOf(new URLSearchParams(queueSearch))
+  const list = useQueue(filter)
+  const rows = list.data?.records ?? []
+  const at = rows.findIndex((r) => r.id === id)
+  const prev = at > 0 ? rows[at - 1].id : null
+  const next = at >= 0 && at < rows.length - 1 ? rows[at + 1].id : null
+  const total = list.data ? list.data.counts[filter.step as keyof typeof list.data.counts] : undefined
+  const go = useCallback((rid: number) => navigate(href('case', { id: rid })), [])
+  const [help, setHelp] = useState(false)
+
+  // J next, K previous, G then a letter opens a tab, ? lists the keys. Never while typing; every key has a button too.
+  useEffect(() => {
+    let afterG = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return
+      const k = e.key.toLowerCase()
+      if (afterG) {
+        afterG = false
+        const x = TAB_KEYS[k]
+        if (x) { e.preventDefault(); setTab(x) }
+        return
+      }
+      if (k === 'g') { afterG = true; clearTimeout(timer); timer = setTimeout(() => { afterG = false }, 1500); return }
+      if (k === 'j' && next !== null) { e.preventDefault(); go(next) }
+      else if (k === 'k' && prev !== null) { e.preventDefault(); go(prev) }
+      else if (e.key === '?') { e.preventDefault(); setHelp((h) => !h) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('keydown', onKey); clearTimeout(timer) }
+  }, [next, prev, go, setTab])
 
   return (
     <div className="case">
@@ -47,6 +105,20 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
           <li aria-current="page">{record ? record.website.value : t('case.crumb_here')}</li>
         </ol>
       </nav>
+      <div className="casenav" role="group" aria-label={t('case.nav.label')}>
+        {at >= 0 && (
+          <>
+            <span>{t('case.nav.position', { n: (filter.offset + at + 1).toLocaleString('en-US'),
+              total: (total ?? rows.length).toLocaleString('en-US'), list: t(`queue.step.${filter.step}`) })}</span>
+            <button type="button" className="plain" disabled={prev === null} onClick={() => prev !== null && go(prev)}>
+              {t('case.nav.prev')} <kbd>K</kbd></button>
+            <button type="button" className="plain" disabled={next === null} onClick={() => next !== null && go(next)}>
+              {t('case.nav.next')} <kbd>J</kbd></button>
+          </>
+        )}
+        <button type="button" className="linkish" aria-expanded={help} onClick={() => setHelp((h) => !h)}>{t('case.keys.button')}</button>
+      </div>
+      {help && <Shortcuts canDecide={me.role !== 'auditor'} onClose={() => setHelp(false)} />}
       {!record && (rec.error?.status === 404
         ? <p className="err" role="alert">{t('case.not_found')}</p>
         : <Loading state={rec} />)}
@@ -54,6 +126,7 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
         <div className="cols">
           <div className="left">
             <h1 className="mono site">{record.website.value}</h1>
+            <p className="small"><a href={`/websites/${record.website.id}`}>{t('site.open_profile')}</a></p>
             <p className="what small">
               {t('case.meta', { ack: record.complaint.ncrp_ack_no })}
               {record.complaint.synthetic && <> · <b>{t('case.synthetic')}</b></>}
@@ -95,17 +168,60 @@ export default function CasePage({ id, me, onBack, onSessionEnded }: {
                 {me.role !== 'auditor' && (
                   <>
                     <Approval record={record} me={me} onDone={() => void rec.reload()} onSessionEnded={onSessionEnded} />
-                    <DecisionForm key={record.decisions.length} record={record} onDone={() => void rec.reload()}
-                      onSessionEnded={onSessionEnded} />
+                    <DecisionForm key={record.decisions.length} record={record} next={next} onNext={go}
+                      onDone={() => void rec.reload()} onSessionEnded={onSessionEnded} />
                   </>
                 )}
               </div>
             </section>
+            <ActPanel record={record} onGo={setTab} />
             <History record={record} />
           </aside>
         </div>
       )}
     </div>
+  )
+}
+
+function Shortcuts({ canDecide, onClose }: { canDecide: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const keys: [string, string][] = [
+    ['J', t('case.keys.next')], ['K', t('case.keys.prev')],
+    ['G R / P / V / D / C / E / O', t('case.keys.tabs')],
+    ...(canDecide ? [['1 – 7', t('case.keys.pick')], ['Ctrl + Enter', t('case.keys.save_next')]] as [string, string][] : []),
+    ['?', t('case.keys.help')],
+  ]
+  return (
+    <section className="box body pad keys" aria-labelledby="keys-title">
+      <h2 id="keys-title" className="part">{t('case.keys.title')}</h2>
+      <dl>{keys.map(([k, what]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}</dl>
+      <p className="small">{t('case.keys.note')}</p>
+      <button type="button" className="plain" onClick={onClose}>{t('case.keys.close')}</button>
+    </section>
+  )
+}
+
+/** What can be done once the decision is approved. Enforcement-type steps (the notice) appear only after a second
+ * person approved; until then the panel says why. Sealing evidence and watching the site are open at any time. */
+function ActPanel({ record, onGo }: { record: CaseRecord; onGo: (tab: Tab) => void }) {
+  const { t } = useTranslation()
+  const approved = record.approval.state === 'approved'
+  const why = record.approval.state === 'pending' ? 'pending' : record.approval.state === 'returned' ? 'returned'
+    : FINAL.includes(record.state) ? 'pending' : 'undecided'
+  return (
+    <section className="box panel" aria-labelledby="act-title">
+      <h2 id="act-title">{t('case.act.title')}</h2>
+      <div className="body">
+        {approved
+          ? <p className="small">{t('case.act.ready')}</p>
+          : <p className="small">{t(`case.act.why.${why}`)}</p>}
+        <div className="rowacts">
+          <button type="button" className="plain" onClick={() => onGo('evidence')}>{t('case.act.seal')}</button>
+          {approved && <button type="button" className="plain" onClick={() => onGo('evidence')}>{t('case.act.notice')}</button>}
+          <button type="button" className="plain" onClick={() => onGo('domain')}>{t('case.act.watch')}</button>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -153,7 +269,7 @@ type Kind = 'found' | 'not_found' | 'unknown' | 'not_applicable'
 const kindOf = (f: Flag): Kind => (!f.applicable ? 'not_applicable' : f.result === true ? 'found' : f.result === false ? 'not_found' : 'unknown')
 const KINDS: Kind[] = ['found', 'unknown', 'not_found', 'not_applicable']
 
-function Reasons({ site, score, me, onChanged, onSessionEnded }: {
+export function Reasons({ site, score, me, onChanged, onSessionEnded }: {
   site: number
   score: Score | null
   me: Me
@@ -209,7 +325,7 @@ function Ask({ ask, name, me, onAsked, onSessionEnded }: {
   )
 }
 
-function Visit({ site, me, onSessionEnded }: { site: number; me: Me; onSessionEnded: () => void }) {
+export function Visit({ site, me, onSessionEnded }: { site: number; me: Me; onSessionEnded: () => void }) {
   const { t } = useTranslation()
   const list = useLoad(useCallback(() => getCaptures(site), [site]), onSessionEnded)
   const [pick, setPick] = useState<number | null>(null)
@@ -279,24 +395,35 @@ function OneVisit({ id, onSessionEnded }: { id: number; onSessionEnded: () => vo
 
 // ---------------------------------------------------------------- domain (F10 lookups, F08 correlation)
 
-function Domain({ site, me, onSessionEnded }: { site: number; me: Me; onSessionEnded: () => void }) {
+/** `bare` leaves out the blacklist, watch and investigator boxes (the website profile shows them in their own places). */
+export function Domain({ site, me, onSessionEnded, bare = false }: { site: number; me: Me; onSessionEnded: () => void; bare?: boolean }) {
   const { t } = useTranslation()
   const intel = useLoad<Intel>(useCallback(() => getIntel(site), [site]), onSessionEnded)
   const corr = useLoad<Correlation>(useCallback(() => getCorrelation(site), [site]), onSessionEnded)
   return (
     <section>
-      <BlacklistBox site={site} onSessionEnded={onSessionEnded} />
-      <WatchBox site={site} me={me} onSessionEnded={onSessionEnded} />
-      <InvestigatorBox site={site} me={me} onSessionEnded={onSessionEnded} />
+      {!bare && (
+        <>
+          <BlacklistBox site={site} onSessionEnded={onSessionEnded} />
+          <WatchBox site={site} me={me} onSessionEnded={onSessionEnded} />
+          <InvestigatorBox site={site} me={me} onSessionEnded={onSessionEnded} />
+        </>
+      )}
       <Ask ask={() => askIntel(site)} name={t('case.domain.again')} me={me} onAsked={() => void intel.reload()} onSessionEnded={onSessionEnded} />
       {corr.data && corr.data.lookalikes.length > 0 && (
         <div className="box list">
           <table aria-label={t('case.domain.looks')}>
-            <thead><tr><th scope="col">{t('case.domain.looks')}</th><th scope="col">{t('case.domain.method')}</th><th scope="col">{t('case.domain.likeness')}</th></tr></thead>
+            <thead><tr><th scope="col">{t('case.domain.looks')}</th><th scope="col">{t('case.domain.method')}</th><th scope="col">{t('case.domain.likeness')}</th>
+              {corr.data.lookalikes.some((l) => SPELLING.includes(l.method)) && <th scope="col">{t('site.side_by_side')}</th>}</tr></thead>
             <tbody>{corr.data.lookalikes.map((l) => (
               <tr key={l.domain + l.method + l.direction}>
                 <td className="mono wrap">{l.domain}{l.brand && <span className="small"> ({l.brand})</span>}</td>
                 <td>{l.method.replace(/_/g, ' ')}</td><td>{l.score.toFixed(2)}</td>
+                {corr.data!.lookalikes.some((x) => SPELLING.includes(x.method)) && (
+                  <td>{SPELLING.includes(l.method)
+                    ? <SideBySide a={intel.data?.domain ?? corr.data!.domain?.registrable ?? corr.data!.indicator?.value ?? ''} b={l.domain} />
+                    : '–'}</td>
+                )}
               </tr>))}</tbody>
           </table>
         </div>
@@ -391,16 +518,29 @@ type Action = (typeof ACTIONS)[number]
 const NEEDS_AI: Action[] = ['accept', 'reject', 'modify']
 const TYPED: Action[] = ['modify', 'select_other_category']
 
-function DecisionForm({ record, onDone, onSessionEnded }: { record: CaseRecord; onDone: () => void; onSessionEnded: () => void }) {
+const MAX_FILES = 20 // the server takes at most 20 evidence files on one decision
+const MAX_FILE_BYTES = 20 * 1024 * 1024 // the server's evidence file limit (EVIDENCE_MAX_BYTES)
+
+function DecisionForm({ record, next, onNext, onDone, onSessionEnded }: {
+  record: CaseRecord
+  /** The next case in the officer's list, for "Save and open next". */
+  next: number | null
+  onNext: (id: number) => void
+  onDone: () => void
+  onSessionEnded: () => void
+}) {
   const { t } = useTranslation()
   const label = useLabel()
   const refusal = useRefusal()
+  const queryClient = useQueryClient()
   const [types, setTypes] = useState<WebsiteType[]>([])
   const [frauds, setFrauds] = useState<FraudTypes | null>(null)
-  const [action, setAction] = useState<Action | ''>('')
+  const [action, setAction] = useState<Action | 'record_evidence' | ''>('')
   const [type, setType] = useState('')
   const [fraud, setFraud] = useState('')
   const [remarks, setRemarks] = useState('')
+  const [files, setFiles] = useState<EvidenceFile[]>([])
+  const [uploading, setUploading] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -408,35 +548,86 @@ function DecisionForm({ record, onDone, onSessionEnded }: { record: CaseRecord; 
     void getFraudTypes().then((r) => r.kind === 'ok' && setFrauds(r.value))
   }, [])
   const offered = ACTIONS.filter((a) => record.proposal || !NEEDS_AI.includes(a))
-  const typed = action !== '' && TYPED.includes(action)
-  const send = async (e: FormEvent) => {
-    e.preventDefault()
-    if (busy) return
+  const offeredKey = offered.join(',')
+  const typed = action !== '' && action !== 'record_evidence' && TYPED.includes(action)
+
+  const save = async (andNext: boolean) => {
+    if (busy || uploading > 0) return
     if (!action) return setError(t('case.d.choose'))
     if (typed && !type) return setError(t('refused.website_type_required'))
     if (action === 'add_remark' && !remarks.trim()) return setError(t('refused.remarks_required'))
+    if (action === 'record_evidence' && files.length === 0) return setError(t('refused.evidence_required'))
     setBusy(true)
     setError(null)
     const r = await decide(record.id, {
       action, ...(typed ? { website_type: type, ...(fraud ? { fraud_type: fraud } : {}) } : {}),
       ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
+      ...(files.length ? { evidence: files.map((f) => f.sha256) } : {}),
     })
     setBusy(false)
     if (r.kind === 'signed_out') return onSessionEnded()
     if (r.kind !== 'ok') return setError(refusal(r))
+    void queryClient.invalidateQueries({ queryKey: ['queue'] }) // the case may have moved to another list
+    if (andNext && next !== null) return onNext(next)
     onDone()
   }
+  // The latest `save` for the key handler below, without adding and removing the handler on every key press.
+  const saveRef = useRef(save)
+  saveRef.current = save
+
+  // 1 to 7 pick an action (in the order of the design, whether or not each one is offered); Ctrl+Enter saves and opens
+  // the next case. Digits never fire while typing in a field; Ctrl+Enter also works from the remarks box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); void saveRef.current(true); return }
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return
+      const n = Number(e.key)
+      if (!Number.isInteger(n) || n < 1 || n > ACTIONS.length) return
+      const a = ACTIONS[n - 1]
+      if (!offeredKey.split(',').includes(a)) return
+      e.preventDefault()
+      setAction(a)
+      setError(null)
+      document.getElementById(`d-action-${a}`)?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [offeredKey])
+
+  const attach = async (e: ChangeEvent<HTMLInputElement>) => {
+    const picked = [...(e.target.files ?? [])]
+    e.target.value = ''
+    setError(null)
+    for (const file of picked) {
+      if (files.length + 1 > MAX_FILES) return setError(t('case.d.too_many', { n: MAX_FILES }))
+      if (file.size > MAX_FILE_BYTES) { setError(t('refused.file_too_large')); continue }
+      setUploading((n) => n + 1)
+      const r = await uploadEvidence(file)
+      setUploading((n) => n - 1)
+      if (r.kind === 'signed_out') return onSessionEnded()
+      if (r.kind !== 'ok') { setError(`${file.name}: ${refusal(r)}`); continue }
+      setFiles((old) => (old.some((f) => f.sha256 === r.value.sha256) ? old : [...old, r.value].slice(0, MAX_FILES)))
+    }
+  }
+
   return (
-    <form onSubmit={(e) => void send(e)} noValidate>
+    <form onSubmit={(e) => { e.preventDefault(); void save(false) }} noValidate>
       <fieldset>
         <legend>{t('case.d.title')}</legend>
         {!record.proposal && <p className="small">{t('case.d.no_ai')}</p>}
         {offered.map((a) => (
           <label key={a} className="radio">
-            <input type="radio" name="action" value={a} checked={action === a} onChange={() => { setAction(a); setError(null) }} />
-            {t(`case.action.${a}`)}
+            <input id={`d-action-${a}`} type="radio" name="action" value={a} checked={action === a} onChange={() => { setAction(a); setError(null) }} />
+            <kbd aria-hidden="true">{ACTIONS.indexOf(a) + 1}</kbd> {t(`case.action.${a}`)}
           </label>
         ))}
+        {files.length > 0 && (
+          <label className="radio">
+            <input id="d-action-record_evidence" type="radio" name="action" value="record_evidence" checked={action === 'record_evidence'}
+              onChange={() => { setAction('record_evidence'); setError(null) }} />
+            {t('case.d.evidence_only')}
+          </label>
+        )}
       </fieldset>
       {typed && (
         <>
@@ -460,8 +651,34 @@ function DecisionForm({ record, onDone, onSessionEnded }: { record: CaseRecord; 
       )}
       <label htmlFor="d-remarks">{t('case.d.remarks')}</label>
       <textarea id="d-remarks" className="field" rows={2} maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+      <div className="attach">
+        <label htmlFor="d-files">{t('case.d.attach')}</label>
+        <input id="d-files" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+          onChange={(e) => void attach(e)} />
+        <p className="small">{t('case.d.attach_note')}</p>
+        {uploading > 0 && <p className="small" role="status">{t('case.d.uploading')}</p>}
+        {files.length > 0 && (
+          <ul className="vals" aria-label={t('case.d.attached')}>
+            {files.map((f) => (
+              <li key={f.sha256}>
+                <span className="wrap">{f.name}</span>{' '}
+                <span className="small">{f.mime.replace(/^.*\//, '').toUpperCase()} · {f.size.toLocaleString('en-US')} B · {t('case.d.stored')}</span>
+                <Hash value={f.sha256} />
+                <button type="button" className="linkish" aria-label={t('case.d.remove', { name: f.name })}
+                  onClick={() => setFiles((old) => old.filter((x) => x.sha256 !== f.sha256))}>{t('case.d.remove_short')}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {error && <p className="err" role="alert">{error}</p>}
-      <div className="actions"><button type="submit" className="act" aria-disabled={busy}>{t('case.d.save')}</button></div>
+      <div className="actions">
+        <button type="submit" className="act" aria-disabled={busy || uploading > 0}>{t('case.d.save')}</button>
+        {next !== null && (
+          <button type="button" className="plain" aria-disabled={busy || uploading > 0} onClick={() => void save(true)}>
+            {t('case.d.save_next')} <kbd>Ctrl+Enter</kbd></button>
+        )}
+      </div>
     </form>
   )
 }
@@ -469,6 +686,7 @@ function DecisionForm({ record, onDone, onSessionEnded }: { record: CaseRecord; 
 function Approval({ record, me, onDone, onSessionEnded }: { record: CaseRecord; me: Me; onDone: () => void; onSessionEnded: () => void }) {
   const { t } = useTranslation()
   const refusal = useRefusal()
+  const queryClient = useQueryClient()
   const [remark, setRemark] = useState('')
   const [error, setError] = useState<string | null>(null)
   if (record.approval.state !== 'pending' || !FINAL.includes(record.state)) return null
@@ -484,6 +702,7 @@ function Approval({ record, me, onDone, onSessionEnded }: { record: CaseRecord; 
     const r = await approveRecord(record.id, decision, remark.trim() || undefined)
     if (r.kind === 'signed_out') return onSessionEnded()
     if (r.kind !== 'ok') return setError(refusal(r))
+    void queryClient.invalidateQueries({ queryKey: ['queue'] })
     onDone()
   }
   return (

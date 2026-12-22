@@ -24,7 +24,22 @@
     "verify": "Verify a bundle",
     "rules": "Rules",
     "notices": "Notices",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "skip": "Skip to the work area",
+    "group": {
+      "today": "Today",
+      "intake": "Intake",
+      "investigate": "Investigate",
+      "review": "Review",
+      "act": "Act",
+      "admin": "Administration"
+    },
+    "websites": "Websites",
+    "identifiers": "Identifiers",
+    "evidence": "Evidence",
+    "today": "Today",
+    "reports": "Reports",
+    "reference": "Reference lists"
   },
   "lab": {
     "title": "LAB MODE.",
@@ -356,7 +371,9 @@
       "to_decide": "To decide",
       "to_approve": "To approve",
       "done": "Approved",
-      "all": "All"
+      "all": "All",
+      "returned": "Returned",
+      "further": "Further examination"
     },
     "find": "Website or acknowledgement number",
     "level": "Risk level",
@@ -376,7 +393,9 @@
       "to_decide": "Nothing is waiting for a decision. Upload a file in Intake to add complaints.",
       "to_approve": "Nothing is waiting for approval.",
       "done": "No decision has been approved yet.",
-      "all": "No website has been found in complaints yet."
+      "all": "No website has been found in complaints yet.",
+      "returned": "No decision is waiting after being returned.",
+      "further": "No case is waiting for further examination."
     },
     "col_risk": "Risk",
     "col_site": "Website and complaint",
@@ -390,7 +409,12 @@
     "more": "Next page",
     "note": "\"Not scored yet\" and \"Not enough data\" do not mean safe. Website addresses are shown as text and never open.",
     "export": "Export this list:",
-    "export_limit": "At most 2,000 records at a time: narrow the list first."
+    "export_limit": "At most 2,000 records at a time: narrow the list first.",
+    "batch": "Daily file number",
+    "batch_on": "Showing only daily file {{id}}.",
+    "file": "file {{id}}",
+    "clear": "Clear filters",
+    "keys": "Keys: J and K move down and up the list; Enter opens the case."
   },
   "case": {
     "yes": "Yes",
@@ -458,13 +482,17 @@
       "confirmed": "Confirmed by {{by}}",
       "rejected": "Rejected by {{by}}",
       "confirmed_old": "Confirmed by {{by}} on an older score: check again",
-      "rejected_old": "Rejected by {{by}} on an older score: check again"
+      "rejected_old": "Rejected by {{by}} on an older score: check again",
+      "remark": "Remark: {{remark}}"
     },
     "mark": {
       "confirmed": "Confirm",
       "rejected": "Reject",
       "confirmed_one": "Confirm: {{what}}",
-      "rejected_one": "Reject: {{what}}"
+      "rejected_one": "Reject: {{what}}",
+      "remark": "Remark",
+      "remark_one": "Add a remark: {{what}}",
+      "remark_label": "Remark (sent with Confirm or Reject)"
     },
     "score_note": "Scored by fixed rules (rule set {{version}}, {{when}}), not by the AI model.",
     "old_config": "A newer rule set is active; this website will be scored again.",
@@ -529,7 +557,17 @@
       "fraud_none": "Not stated",
       "fraud_note": "Fraud types: PLACEHOLDER - NOT THE OFFICIAL SCHEMA.",
       "remarks": "Remarks",
-      "save": "Save decision"
+      "save": "Save decision",
+      "evidence_only": "Add the attached files only (the decision stays as it is)",
+      "too_many": "At most {{n}} files on one decision.",
+      "attach": "Supporting evidence (PNG, JPEG or PDF)",
+      "attach_note": "Each file is stored once, unchanged, and named in the decision by its SHA-256. At most 20 MB each.",
+      "uploading": "Storing the file…",
+      "attached": "Attached files",
+      "stored": "stored",
+      "remove": "Remove {{name}}",
+      "remove_short": "Remove",
+      "save_next": "Save and open next"
     },
     "a": {
       "waits": "A Reviewer who has not decided here must approve this.",
@@ -590,11 +628,79 @@
         "provisions": "Legal provisions"
       },
       "prov_note": "THADAM does not suggest legal provisions. Type what counsel has confirmed.",
-      "make": "Write the draft",
-      "cancel": "Cancel"
+      "make": "Next: check what goes in",
+      "cancel": "Cancel",
+      "waits_third": "Waiting for a Reviewer who did not write this notice and did not decide on or approve its cases.",
+      "third_rule": "You may approve only if you did not write this notice and did not decide on or approve its cases. The server checks this.",
+      "s": {
+        "title": "Steps for a draft notice",
+        "approved": "Decision approved by a second person",
+        "approved_yes": "Approved by {{by}}, {{when}}.",
+        "approved_no": "Not yet: an officer decides, then a different Reviewer approves.",
+        "sealed": "Evidence sealed",
+        "sealed_how": "A new evidence bundle of this website is sealed when the draft is written; its file hashes go into the draft.",
+        "details": "Details",
+        "details_how": "Who it goes to, the authorised officer, the order, and the legal provisions counsel confirmed.",
+        "check": "Check",
+        "check_how": "See everything that will go into the draft before it is written.",
+        "third": "Approval by a third person",
+        "third_how": "A Reviewer who did not write the notice and did not decide on or approve its cases.",
+        "files": "Files",
+        "files_how": "Word and PDF files, marked DRAFT on every page.",
+        "files_ready": "The Word and PDF files are ready below.",
+        "state": {
+          "done": "done",
+          "now": "now",
+          "later": "later",
+          "blocked": "not possible yet"
+        }
+      },
+      "c": {
+        "title": "Check what goes into the draft",
+        "template": "Template",
+        "placeholder": "PLACEHOLDER - NOT THE OFFICIAL SCHEMA",
+        "category": "Category",
+        "category_server": "From the approved decision",
+        "case": "Case",
+        "evidence": "Evidence",
+        "evidence_how": "A new sealed bundle of this website, sealed when the draft is written. Its file hashes are listed in the draft.",
+        "note": "Nothing is sent. The draft gets a reference number and waits for a third person's approval.",
+        "create": "Write the draft",
+        "back": "Back to the details"
+      }
     },
     "crumbs": "Breadcrumb",
-    "crumb_here": "Case"
+    "crumb_here": "Case",
+    "nav": {
+      "label": "Position in the list",
+      "position": "Case {{n}} of {{total}} in “{{list}}”",
+      "prev": "Previous",
+      "next": "Next"
+    },
+    "keys": {
+      "button": "Keyboard keys (?)",
+      "title": "Keyboard keys",
+      "next": "Next case in the list",
+      "prev": "Previous case in the list",
+      "tabs": "G, then a letter: Reasons, Payment, Visit, Domain, Complaint, Evidence, Record",
+      "pick": "Choose a decision (its number is shown next to it)",
+      "save_next": "Save the decision and open the next case",
+      "help": "Show or hide this list",
+      "note": "Single keys do nothing while you type in a box. Every key also has a button.",
+      "close": "Close"
+    },
+    "act": {
+      "title": "Act",
+      "ready": "The decision is approved by a second person. A draft notice can now be prepared.",
+      "why": {
+        "undecided": "A draft notice needs a decision by an officer, then approval by a different Reviewer.",
+        "pending": "Waiting for a different Reviewer to approve the decision. A draft notice comes after that.",
+        "returned": "The Reviewer returned the decision. Decide again first."
+      },
+      "seal": "Seal evidence",
+      "notice": "Notice steps",
+      "watch": "Watch this website"
+    }
   },
   "family": {
     "domain_infrastructure": "Domain and infrastructure",
@@ -674,7 +780,20 @@
     "provisions_required": "Type the legal provisions. THADAM never guesses them.",
     "checker_wrote_the_notice": "You wrote this notice, so a different Reviewer must approve it.",
     "checker_reviewed_a_record": "You decided on or approved this case, so a different Reviewer must approve the notice.",
-    "record_has_a_newer_decision": "The case has a newer decision than this notice. Return it and write a new one."
+    "record_has_a_newer_decision": "The case has a newer decision than this notice. Return it and write a new one.",
+    "reason_required": "Write why first.",
+    "role_required": "Choose whose it is.",
+    "identifier_not_in_complaint": "That identifier is not part of this complaint.",
+    "type_not_addable": "That kind cannot be added here.",
+    "value_not_recognised": "THADAM does not recognise this value as that kind. Check what you typed and the kind.",
+    "span_does_not_hold_value": "The marked words do not hold that value.",
+    "batch_still_processing": "This file is still being compared. Try again in a minute.",
+    "already_in_complaint": "This identifier is already in the list for this complaint.",
+    "evidence_required": "Attach at least one file first.",
+    "file_too_large": "The file is too large (at most 20 MB).",
+    "only_png_jpeg_or_pdf": "Only PNG, JPEG or PDF files can be attached.",
+    "empty_file": "The file is empty.",
+    "evidence_not_a_sha256": "A file named in the decision is not a stored file."
   },
   "blacklist": {
     "title": "Blacklist check",
@@ -998,7 +1117,8 @@
       "high": "High",
       "medium": "Medium",
       "low": "Low"
-    }
+    },
+    "parts": "Parts of Monitoring"
   },
   "verify": {
     "title": "Verify an evidence bundle",
@@ -1118,7 +1238,12 @@
       "files": "Files"
     },
     "record": "Case {{id}}",
-    "newer": "case changed since"
+    "newer": "case changed since",
+    "waiting_one": "{{count}} draft waits for approval by a third person.",
+    "waiting_other": "{{count}} drafts wait for approval by a third person.",
+    "none_state": "No notice in this state.",
+    "template": "Template {{code}}",
+    "note": "THADAM writes drafts only. It sends nothing to anybody."
   },
   "audit": {
     "title": "Audit log",
@@ -1146,6 +1271,719 @@
       "entity": "Item",
       "details": "Details"
     }
+  },
+  "ui": {
+    "risk": {
+      "detail": "{{pct}} · {{cov}} checked",
+      "name": "Risk: {{word}}, {{detail}}",
+      "name_only": "Risk: {{word}}"
+    },
+    "ai": {
+      "chip": "AI",
+      "prefix": "AI",
+      "label": "Suggestion: check before use",
+      "region": "AI suggestion"
+    },
+    "human": {
+      "region": "Officer's decision",
+      "by": "Decided by {{name}} ({{role}}), {{when}}"
+    },
+    "fact": {
+      "none": "None",
+      "unknown": "Unknown",
+      "source": "Source: {{source}}"
+    },
+    "hash": {
+      "copy": "Copy {{label}}",
+      "copied": "Copied.",
+      "not_copied": "Could not copy. Select the value instead."
+    },
+    "evidence": {
+      "size": "{{size}} bytes",
+      "download": "Download",
+      "logged": "Every download is recorded in the audit log."
+    },
+    "state": {
+      "loading": "Loading…",
+      "failed": "This part could not be loaded.",
+      "not_found": "This item does not exist.",
+      "signed_out": "Your session has ended. Sign in again.",
+      "refused": "THADAM refused to show this ({{code}}).",
+      "screen_failed": "This screen could not be shown. If THADAM was just updated, reload the page.",
+      "reload": "Reload page"
+    },
+    "table": {
+      "select_page": "Select all rows on this page",
+      "select_row": "Select row {{row}}",
+      "pages": "Pages",
+      "range": "{{first}}–{{last}} of {{total}}",
+      "range_open": "{{first}}–{{last}}",
+      "previous": "Previous",
+      "next": "Next"
+    }
+  },
+  "ci": {
+    "title": "Complaint",
+    "open": "Open complaint",
+    "crumbs": "You are here",
+    "synthetic": "SYNTHETIC",
+    "older": "An older copy: a newer file updated this complaint",
+    "cancel": "Cancel",
+    "save": "Save",
+    "head": "Row {{row}} of {{file}} · copy {{n}} of {{of}}",
+    "auditor": "As Auditor you see the facts and the identifiers. The complaint text, the suspect details and the AI reading are for Analysts and Reviewers.",
+    "b": {
+      "meta": "{{rows}} rows · uploaded {{when}} by {{by}}",
+      "tabs": "Parts of this file",
+      "tab": {
+        "progress": "Progress",
+        "complaints": "Complaints",
+        "rows": "Rows and set aside"
+      }
+    },
+    "p": {
+      "title": "Where each step is",
+      "live": "Updates every 5 seconds while something is waiting.",
+      "still": "Nothing is waiting. This page does not update by itself.",
+      "offline": "THADAM is Offline: websites are not visited and lookups wait. They show as not attempted, never as safe.",
+      "note": "A step with nothing done yet is waiting. An empty count never means the complaint or the website is safe.",
+      "step": {
+        "rows": "Rows saved",
+        "extracted": "Identifiers found",
+        "roles": "Whose each one is (AI)",
+        "compared": "Compared with earlier complaints",
+        "visits": "Websites visited",
+        "lookups": "Domain lookups",
+        "scored": "Risk scored",
+        "suggestions": "Website type suggested (AI)"
+      },
+      "state": {
+        "done": "Done",
+        "waiting": "Waiting",
+        "look": "Needs a look",
+        "stopped": "Stopped",
+        "none": "Nothing to do"
+      },
+      "rows": "{{done}} of {{total}} rows saved; {{aside}} set aside, {{err}} with errors.",
+      "extracted": "{{done}} of {{total}} complaints read; {{none}} had no identifier.",
+      "roles": "{{done}} of {{total}} labelled; the AI was unsure on {{unsure}}; {{notext}} had no text.",
+      "compared": "{{n}} different identifiers in this file.",
+      "visits": "{{done}} of {{total}} planned visits finished, {{wait}} waiting.",
+      "outcomes": "Results: {{list}}.",
+      "lookups": "{{done}} of {{total}} domains looked up; {{failed}} failed.",
+      "scored": "{{done}} of {{total}} websites scored.",
+      "suggestions": "{{done}} of {{total}} cases have a suggestion; the AI did not choose on {{abstained}}.",
+      "no_sites": "No website in this file.",
+      "no_domains": "No domain in this file.",
+      "no_records": "No case was opened from this file.",
+      "covered": "{{n}} domain(s) need no visit of their own: a visit to their web address covers them."
+    },
+    "c": {
+      "filters": "Show",
+      "caption": "Complaints in this file",
+      "find": "Find an acknowledgement number or identifier",
+      "find_go": "Find",
+      "row": "Row",
+      "ack": "Acknowledgement no.",
+      "found": "What was found",
+      "ai": "Whose (AI)",
+      "seen": "Seen before",
+      "kind": "New or updated",
+      "reviewed": "Checked by an officer",
+      "yes": "Yes",
+      "not_read": "Not read yet",
+      "nothing": "Nothing found",
+      "ai_waiting": "Waiting",
+      "ai_unsure": "AI unsure",
+      "ai_done": "Labelled",
+      "no_text": "No text",
+      "empty": "No complaint in this file yet.",
+      "empty_filter": "No complaint matches.",
+      "help": "Look at \"Nothing found\" and \"AI unsure\" first: there the officer's eye matters most. \"Seen before\" counts identifiers that other complaints also named.",
+      "show": {
+        "all": "All",
+        "nothing_found": "Nothing found",
+        "ai_unsure": "AI unsure",
+        "waiting": "Waiting",
+        "new": "New",
+        "updated": "Updated",
+        "reviewed": "Checked"
+      },
+      "k": {
+        "new": "New",
+        "updated": "Updated",
+        "unchanged": "Same as before"
+      }
+    },
+    "found": {
+      "websites_one": "{{count}} website",
+      "websites_other": "{{count}} websites",
+      "money_one": "{{count}} payment detail",
+      "money_other": "{{count}} payment details",
+      "contacts_one": "{{count}} contact",
+      "contacts_other": "{{count}} contacts",
+      "other_one": "{{count}} other",
+      "other_other": "{{count}} other"
+    },
+    "facts": {
+      "title": "Complaint details",
+      "category": "Category",
+      "when": "When",
+      "when_v": "Complaint {{complaint}} · incident {{incident}}",
+      "place": "Police station",
+      "amount": "Amount lost",
+      "mobile": "Complainant's mobile (masked)",
+      "status": "NCRP status",
+      "first": "First seen in THADAM",
+      "records": "Websites opened as cases"
+    },
+    "text": {
+      "title": "Complaint text",
+      "ask": "The text may contain other people's personal details. Opening it is recorded in the audit log.",
+      "show": "Show complaint text",
+      "legend": "Marked words are identifiers THADAM found. Select one to find it in the list."
+    },
+    "sus": {
+      "title": "Suspect and payment details",
+      "ask": "As the file gave them. Opening them is recorded in the audit log.",
+      "show": "Show suspect details",
+      "warning": "These details may be wrong or name people who did nothing. Do not copy them outside THADAM.",
+      "audit": "This opening was recorded in the audit log.",
+      "suspects": "Suspects named",
+      "platforms": "Platforms",
+      "payments": "Payments",
+      "crypto": "Crypto transfers",
+      "f": {
+        "suspect_name": "Name",
+        "suspect_mobile": "Mobile",
+        "suspect_email": "E-mail",
+        "suspect_website_url": "Website",
+        "suspect_social_handle": "Social media",
+        "suspect_bank_account": "Bank account",
+        "suspect_ifsc": "IFSC",
+        "suspect_upi_id": "UPI ID",
+        "suspect_wallet_id": "Wallet",
+        "transaction_id": "Transaction ID",
+        "transaction_date_raw": "Transaction date"
+      },
+      "k": {
+        "name": "Name",
+        "document_type": "Document",
+        "country_code": "Country",
+        "id_number": "ID number",
+        "platform": "Platform",
+        "identifier": "Identifier",
+        "date": "Date",
+        "mode": "Mode",
+        "bank": "Bank",
+        "wallet": "Wallet",
+        "account_last4": "Account ends",
+        "vpa_handle": "UPI handle",
+        "transaction_id": "Transaction ID",
+        "amount": "Amount",
+        "reference_no": "Reference",
+        "card_first_six": "Card starts",
+        "card_last_four": "Card ends",
+        "asset": "Asset",
+        "quantity": "Quantity",
+        "current_value_inr": "Value (₹)",
+        "network": "Network",
+        "victim_exchange": "Complainant's exchange",
+        "suspect_exchange": "Suspect's exchange",
+        "sender_wallet_last4": "Sender wallet ends",
+        "receiver_wallet": "Receiving wallet",
+        "transaction_hash": "Transaction hash",
+        "transfer_amount_inr": "Amount (₹)"
+      }
+    },
+    "ids": {
+      "title": "Identifiers found",
+      "none": "THADAM found no identifier in this complaint. Add one if you see it.",
+      "help": "How each was found and whose it is. A role marked AI is a suggestion until an officer confirms it.",
+      "whose": "Whose:",
+      "by_form": "its role was set by the form field it was typed in",
+      "how": "Found by:",
+      "seen_one": "Also in {{count}} other complaint",
+      "seen_other": "Also in {{count}} other complaints",
+      "first": "Not in any other complaint",
+      "show_in_text": "Show in text",
+      "g": {
+        "web": "Websites",
+        "money": "Money went to",
+        "contact": "Contacts",
+        "own": "The complainant's own"
+      }
+    },
+    "method": {
+      "text_rules": "Text, rules",
+      "text_model": "Text, local model",
+      "form": "Form field",
+      "officer": "Officer"
+    },
+    "mark": {
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "change_role": "Change whose",
+      "reason": "Why reject it (required)",
+      "role_label": "Whose it is",
+      "confirmed": "Confirmed by {{by}}, {{when}}.",
+      "rejected": "Rejected by {{by}}, {{when}}: {{reason}}",
+      "role": "{{by}} set it to \"{{role}}\", {{when}}.",
+      "added": "Added by {{by}}, {{when}}."
+    },
+    "add": {
+      "open": "Add a missed identifier",
+      "title": "Add a missed identifier",
+      "help": "THADAM checks the value with the same rules as the daily file. Websites you add are visited and scored like the others.",
+      "type": "Kind",
+      "value": "Value, as written",
+      "reason": "Note (optional)",
+      "save": "Add",
+      "done": "Added. THADAM is comparing it with earlier complaints; a website is then visited and scored."
+    },
+    "ai": {
+      "title": "AI reading of the complaint",
+      "ask": "Ask the AI to read this complaint",
+      "again": "Ask again",
+      "none": "The AI has not read this complaint.",
+      "waiting": "Asked. The AI reads one complaint at a time.",
+      "points": "Points it relied on (words from the complaint):",
+      "no_summary": "No summary.",
+      "summary_dropped": "No summary: the AI's summary named something that is not in the complaint, so THADAM left it out.",
+      "orders": "{{n}} sentence(s) in the complaint gave orders to an AI. They were removed before the AI read it.",
+      "meta": "Model {{model}} · {{when}} · {{version}}",
+      "advice": "A suggestion to help you read. It changes no score, role or decision.",
+      "kind": {
+        "contact": "Contact",
+        "website": "Website",
+        "payment": "Payment",
+        "loss": "Loss",
+        "other": "Other"
+      },
+      "why": {
+        "model_answer_unusable": "The AI's answer could not be used twice in a row.",
+        "nothing_to_read": "The complaint has too little text to read.",
+        "nothing_checkable_in_the_answer": "Nothing in the AI's answer could be checked against the complaint.",
+        "other": "The AI did not give a usable reading."
+      }
+    },
+    "pn": {
+      "label": "Complaints in the list",
+      "prev": "Previous",
+      "next": "Next",
+      "at": "{{n}} of {{of}}"
+    }
+  },
+  "site": {
+    "open_profile": "Open the website profile",
+    "side_by_side": "Side by side",
+    "compare_one": "{{a}} compared with {{b}}: {{count}} letter differs",
+    "compare_other": "{{a}} compared with {{b}}: {{count}} letters differ",
+    "list_title": "Websites",
+    "list_what": "One row per website, with all its addresses. Highest risk first. Open a website to see its whole story; decisions are made per complaint on its case page.",
+    "filters": "Filter websites",
+    "find": "Find a website or address",
+    "find_go": "Find",
+    "clear": "Clear filters",
+    "any": "Any",
+    "f": {
+      "level": "Risk level",
+      "status": "Status",
+      "blacklist": "Blacklist",
+      "visit": "Last visit",
+      "review": "Review",
+      "watching": "Watching",
+      "sort": "Order"
+    },
+    "sort": {
+      "risk": "Highest risk first",
+      "complaints": "Most complaints first",
+      "newest": "Newest first",
+      "name": "By name"
+    },
+    "review": {
+      "to_decide": "To decide",
+      "to_approve": "To approve",
+      "done": "Approved"
+    },
+    "r": {
+      "to_decide_one": "{{count}} to decide",
+      "to_decide_other": "{{count}} to decide",
+      "to_approve_one": "{{count}} to approve",
+      "to_approve_other": "{{count}} to approve",
+      "done_one": "{{count}} approved",
+      "done_other": "{{count}} approved"
+    },
+    "watch_yes": "Being watched",
+    "watch_no": "Not watched",
+    "visit_none": "Not visited yet",
+    "visit_waiting": "Visit waiting",
+    "visit_covered": "Covered by the visit to its web address",
+    "views": "Saved views",
+    "views_none": "None yet",
+    "view_save": "Save this view",
+    "view_name": "Name of the view",
+    "view_delete": "Delete the saved view {{name}}",
+    "count_one": "{{count}} website",
+    "count_other": "{{count}} websites",
+    "caption": "Websites named in complaints",
+    "empty": "No website has been named in a complaint yet.",
+    "empty_filter": "No website matches these filters.",
+    "list_note": "Saved views are kept in this browser only. Risk is from fixed rules: advice, not a finding. A blacklist match is a lead, not proof.",
+    "col": {
+      "risk": "Risk",
+      "site": "Website",
+      "complaints": "Complaints",
+      "ai": "Type (AI)",
+      "payment": "Payment risk",
+      "status": "Status",
+      "blacklist": "Blacklist",
+      "visit": "Last visit",
+      "review": "Review"
+    },
+    "addresses_one": "{{count}} address",
+    "addresses_other": "{{count}} addresses",
+    "parts": "Parts of this website",
+    "tab": {
+      "summary": "Summary",
+      "visits": "Visits",
+      "domain": "Domain",
+      "blacklist": "Blacklist",
+      "payment": "Payment",
+      "risk": "Risk",
+      "links": "Links",
+      "complaints": "Complaints",
+      "history": "History"
+    },
+    "watching": "Watched ({{tier}})",
+    "not_watching": "Not watched",
+    "tier": {
+      "hourly": "hourly",
+      "daily": "daily",
+      "weekly": "weekly"
+    },
+    "in_campaign": "Part of campaign {{code}}",
+    "address": "Address shown",
+    "addr_records_one": "{{count}} complaint",
+    "addr_records_other": "{{count}} complaints",
+    "address_help": "Score, visits and payment are per address; domain and blacklist are for the whole website.",
+    "nums": "{{flags}} red flags · {{checked}} of {{applicable}} criteria checked",
+    "pay_pct": "payment risk {{pct}}%",
+    "scored_at": "scored {{when}}",
+    "last_visit": "Last visit: {{what}}, {{when}}",
+    "score_note": "Scores come from the Wing's fixed rules. They are advice; an officer decides.",
+    "story": {
+      "title": "Story at a glance",
+      "not_scored": "Not scored yet.",
+      "no_flags": "No red flag was found in what could be checked. That is not the same as safe.",
+      "more_one": "and {{count}} more red flag (Risk tab)",
+      "more_other": "and {{count}} more red flags (Risk tab)",
+      "status": "Status: {{status}}",
+      "links_one": "Strongly linked to {{count}} other website: {{names}}",
+      "links_other": "Strongly linked to {{count}} other websites: {{names}}",
+      "note": "These lines are the red flags that were found, heaviest first, in the rules' own words. They are not written by AI. Each line opens its tab.",
+      "and_more": "and {{count}} more"
+    },
+    "ai": {
+      "title": "Suggested website type",
+      "meta": "Model {{model}} · {{when}} · {{version}}",
+      "estimate": "{{pct}}% by its own estimate",
+      "fraud": "Fraud type:",
+      "note": "Suggestion only. Officers decide on each case page.",
+      "none": "No AI suggestion for this website yet."
+    },
+    "dec": {
+      "title": "Officers' decisions",
+      "note": "Decisions are made per complaint on its case page, so the maker and the checker stay different people.",
+      "cases_one": "{{count}} case from {{complaints}} complaint(s):",
+      "cases_other": "{{count}} cases (complaint and address) from {{complaints}} complaint(s):",
+      "more_one": "{{count}} more open case on the Complaints tab",
+      "more_other": "{{count}} more open cases on the Complaints tab"
+    },
+    "shot": {
+      "none": "No screenshot: no successful visit of this address yet.",
+      "caption": "Screenshot of {{when}}",
+      "full": "Open full size"
+    },
+    "links": {
+      "strength": "Strength",
+      "type": "Link",
+      "other": "Other website",
+      "proof": "What they share",
+      "since": "Since",
+      "strong": "strong",
+      "weak": "weak",
+      "show_weak": "Show weak links",
+      "views": "How to show the links",
+      "table": "Table",
+      "picture": "Picture",
+      "caption": "Links of {{name}}",
+      "none": "No link to another website was found.",
+      "only_weak": "Only weak links were found. Tick Show weak links to see them.",
+      "hidden_one": "{{count}} weak link hidden.",
+      "hidden_other": "{{count}} weak links hidden.",
+      "note": "A strong link (same payment ID, same contact, a redirect) is a lead that both are run together. A weak link (same server, same registrar) is common and proves nothing on its own.",
+      "sum_one": "{{count}} linked website, {{strong}} by a strong link.",
+      "sum_other": "{{count}} linked websites, {{strong}} by a strong link.",
+      "more_one": "{{count}} more is in the table.",
+      "more_other": "{{count}} more are in the table."
+    },
+    "c": {
+      "ack": "Acknowledgement no.",
+      "address": "Address",
+      "step": "Review",
+      "state": "State",
+      "case": "Case",
+      "open": "Open case",
+      "caption": "Complaints that named this website",
+      "none": "No complaint has named this website."
+    },
+    "h": {
+      "none": "Nothing has happened to this website yet.",
+      "cut": "Only the newest 300 events are shown.",
+      "kind": {
+        "visit": "Visit",
+        "score": "Score",
+        "lookup": "Domain lookup",
+        "blacklist": "Blacklist check",
+        "decision": "Decision",
+        "approval": "Approval",
+        "change": "Change seen",
+        "bundle": "Evidence sealed",
+        "notice": "Draft notice"
+      }
+    }
+  },
+  "ids": {
+    "title": "Identifiers",
+    "what": "Every identifier THADAM found in complaints: web addresses, phone numbers, UPI IDs, accounts and more, with how many complaints named each. Repeated ones come first.",
+    "types": "Kinds of identifier",
+    "all": "All",
+    "find": "Find a value",
+    "repeated": "Only those in more than one complaint",
+    "sort": {
+      "complaints": "Most complaints first",
+      "newest": "Last seen first",
+      "value": "By value"
+    },
+    "count_one": "{{count}} identifier",
+    "count_other": "{{count}} identifiers",
+    "caption": "Identifiers found in complaints",
+    "empty": "No identifier has been found yet.",
+    "empty_filter": "No identifier matches.",
+    "note": "Counts are complaints, not people: one person may file twice, and two people may name the same number.",
+    "col": {
+      "value": "Value",
+      "type": "Kind",
+      "complaints": "Complaints",
+      "sightings": "Times found",
+      "status": "Status",
+      "last": "Last seen"
+    },
+    "s": {
+      "count_one": "found {{count}} time",
+      "count_other": "found {{count}} times",
+      "ack": "Complaint",
+      "where": "Where",
+      "in_text": "In the complaint text",
+      "how": "How it was found",
+      "role": "Whose",
+      "officer": "Officer's mark",
+      "at": "Found",
+      "caption": "Where this identifier was found",
+      "none": "This identifier was not found in any complaint.",
+      "note": "Whose it is was set by the AI or by the form field unless an officer marked it. Open the complaint to check it.",
+      "mark": {
+        "confirm": "Confirmed",
+        "reject": "Rejected",
+        "role": "Whose changed",
+        "add": "Added by an officer"
+      }
+    },
+    "written_as": "First written as:"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "what": "Every sealed evidence bundle, newest first, with the case it belongs to.",
+    "how": "Check a seal here, or download the ZIP or a DRAFT certificate. For a bundle file that came back from elsewhere:",
+    "verify_link": "Verify a bundle file",
+    "find": "Acknowledgement number or website",
+    "col": {
+      "bundle": "Bundle",
+      "case": "Case",
+      "by": "Sealed by",
+      "notice": "Draft notice",
+      "do": "Check and download"
+    },
+    "manifest": "Manifest SHA-256",
+    "case": "Case {{ack}}",
+    "no_notice": "None",
+    "check_one": "Check the seal of bundle {{id}}",
+    "zip_one": "Download bundle {{id}} as ZIP",
+    "cert_one": "Certificate draft (DOCX) for bundle {{id}}",
+    "cert": "Certificate draft (DOCX)",
+    "count_one": "{{count}} bundle",
+    "count_other": "{{count}} bundles",
+    "caption": "Sealed evidence bundles",
+    "empty": "No bundle has been sealed yet. Seal one from a case's Evidence and notice tab.",
+    "empty_auditor": "No bundle has been sealed yet.",
+    "empty_find": "No bundle matches this search.",
+    "note": "Every download and every check is written to the audit log. Website addresses are shown as text and never open."
+  },
+  "today": {
+    "title": "Today",
+    "what": "What needs a person now. Every number opens the list behind it, already filtered.",
+    "what_admin": "How the system is doing. Case counts are not shown to the Admin.",
+    "reading": "Reading the counts…",
+    "read_at": "Counts read at {{at}}",
+    "again": "Read again",
+    "needs_you": "Needs you",
+    "needs_person": "Waiting for a person",
+    "by_level": "To decide, by risk level",
+    "to_decide_one": "case to decide",
+    "to_decide_other": "cases to decide",
+    "to_approve_one": "decision waits for a Reviewer's approval",
+    "to_approve_other": "decisions wait for a Reviewer's approval",
+    "to_approve_you_one": "decision waits for approval by a Reviewer who did not make it",
+    "to_approve_you_other": "decisions wait for approval by a Reviewer who did not make them",
+    "returned_one": "case returned by a Reviewer",
+    "returned_other": "cases returned by a Reviewer",
+    "further_one": "case needs further examination",
+    "further_other": "cases need further examination",
+    "done_all": "{{done}} approved, {{all}} cases in all.",
+    "files": "Daily files",
+    "no_files": "No daily file yet.",
+    "batch": {
+      "received": "Received",
+      "mapping_required": "Needs column matching",
+      "queued": "Waiting",
+      "processing": "Working",
+      "completed": "Done",
+      "completed_with_errors": "Done, some rows not saved",
+      "failed": "Stopped"
+    },
+    "rows_one": "{{count}} row, {{ok}} saved",
+    "rows_other": "{{count}} rows, {{ok}} saved",
+    "rows_not_saved_one": "{{count}} row not saved",
+    "rows_not_saved_other": "{{count}} rows not saved",
+    "open_intake": "Open Intake",
+    "watching": "Watching",
+    "alerts_one": "alert not yet acknowledged",
+    "alerts_other": "alerts not yet acknowledged",
+    "watched_one": "website watched",
+    "watched_other": "websites watched",
+    "next_check": "Next check: {{at}}",
+    "notices": "Notices",
+    "notices_waiting_one": "draft waits for approval by a third person",
+    "notices_waiting_other": "drafts wait for approval by a third person",
+    "could_not": "Could not check (last 24 hours)",
+    "visits": "Visits that could not check the site: {{failed}}. Visits that worked: {{ok}}.",
+    "unknown_note": "A site that could not be checked is Unknown, not safe. Each reason opens the websites whose last visit ended that way.",
+    "ai": "Local AI",
+    "ai_none": "No complaint is waiting for the local model.",
+    "ai_waiting_one": "{{count}} complaint waits for the local model.",
+    "ai_waiting_other": "{{count}} complaints wait for the local model.",
+    "open_health": "Open System health",
+    "last_file": "Last file: {{state}}, {{at}}",
+    "admin_no_cases": "Case counts are not shown to the Admin (decision C19).",
+    "unknown_short": "A site that could not be checked is Unknown, not safe."
+  },
+  "reports": {
+    "title": "Reports",
+    "what": "Every file THADAM can give out, in one place. Each download is written to the audit log.",
+    "rec": {
+      "title": "Review records (PS section C, 24 fields)",
+      "what": "One row per case with the 24 fields in the PS order: CSV, or Excel with five sheets.",
+      "all": "All cases",
+      "to_decide": "Cases to decide",
+      "done": "Approved cases",
+      "filtered": "For a list with your own filters, use the CSV and Excel links under the list on"
+    },
+    "al": {
+      "title": "Monitoring alert history (PS (p))",
+      "what": "Every alert with its change, the value before and after, and who acknowledged it.",
+      "open": "Alerts not yet acknowledged",
+      "all": "All alerts"
+    },
+    "audit": {
+      "title": "Audit log",
+      "what": "Every recorded action with its link in the hash chain, as CSV.",
+      "filtered": "Filter it first on the Audit log screen"
+    },
+    "one": {
+      "title": "Files of one item",
+      "record": "The record of one case (CSV or Excel): the Record tab of the case.",
+      "payment": "Payment risk of one website (CSV): the Payment tab of its profile.",
+      "bundle": "Evidence bundle ZIP and DRAFT certificate of one case.",
+      "notice": "Draft notice files (Word and PDF), marked DRAFT."
+    },
+    "note": "THADAM sends nothing to anybody. A file leaves this computer only when an officer downloads it."
+  },
+  "reference": {
+    "title": "Reference lists",
+    "what": "The lists THADAM works from, read only. Lists from the problem statement are not changed here; lists marked PLACEHOLDER wait for the official version from the Wing.",
+    "contents": "On this page",
+    "s": {
+      "types": "Website types",
+      "fraud": "Fraud types",
+      "payment": "Payment modes",
+      "links": "Link types between websites",
+      "status": "Status order",
+      "visits": "Visit outcomes",
+      "changes": "Monitoring change types",
+      "brands": "Brands and allow list"
+    },
+    "from_ps": "Exact words and order from the problem statement, section",
+    "tamil_draft": "The Tamil words are drafts.",
+    "fraud_src": "From the owner's list of 13 Dec 2026, based on NCRP names.",
+    "links_src": "Strong links group websites into a campaign; weak links are shown but never group them (decision C40).",
+    "status_src": "When several apply, the highest is shown first. Previously reported stays above the allow list (decision C23e).",
+    "visits_src": "Success, the 10 failure types in PS order, then 4 system outcomes. A failed visit is Unknown, not safe.",
+    "levels_are": "The alert levels are",
+    "brands_src": "Brands and their genuine sites, used to find look-alikes. Lab brands are marked SYNTHETIC.",
+    "allow": "Allow list",
+    "none": "None loaded.",
+    "note": "Changing a list needs the Wing's official version first (backend item B12).",
+    "yes": "Yes",
+    "no": "No",
+    "col": {
+      "ps_words": "Words",
+      "tamil": "Tamil",
+      "code": "Code",
+      "in_use": "In use",
+      "category": "Category",
+      "name": "Name",
+      "meaning": "Meaning",
+      "strength": "Strength",
+      "level": "Alert level",
+      "brand": "Brand",
+      "sector": "Sector",
+      "genuine": "Genuine sites",
+      "domain": "Domain",
+      "source": "Source"
+    },
+    "strength": {
+      "strong": "Strong",
+      "weak": "Weak"
+    }
+  },
+  "search": {
+    "title": "Search results",
+    "label": "Search THADAM",
+    "placeholder": "Acknowledgement number, website, UPI ID, phone, notice…",
+    "go": "Search",
+    "too_short": "Type at least {{n}} characters.",
+    "for": "Results for “{{q}}”. The text is matched as written.",
+    "none": "Nothing found. A website or identifier is found only after a complaint named it.",
+    "g": {
+      "complaints": "Complaints",
+      "websites": "Websites",
+      "identifiers": "Identifiers",
+      "notices": "Draft notices",
+      "campaigns": "Campaigns"
+    },
+    "more": "Showing {{shown}} of {{total}}.",
+    "see_all": "See all"
   },
   "a11y": {
     "text_size": "Text size",

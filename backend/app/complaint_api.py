@@ -1,0 +1,163 @@
+"""Routes for the Complaint Intelligence layer and the batch views (frontend upgrade Stage 4, DECISIONS C56).
+
+All additive; no existing route changes.
+- GET /revisions/{id}/details           Analyst, Reviewer, Auditor: the complaint's own facts, revisions and records.
+- GET /revisions/{id}/suspect-details   Analyst, Reviewer: suspect and money fields as the file gave them. Audited before
+                                        anything is sent, like the complaint text (they are other people's personal data).
+- GET /revisions/{id}/identifiers       Analyst, Reviewer, Auditor: F06's list plus officer-added identifiers, the newest
+                                        officer mark and how many other complaints named each one.
+- POST /revisions/{id}/identifier-marks Analyst, Reviewer: confirm, reject (reason) or set the role of one identifier.
+- POST /revisions/{id}/identifiers      Analyst, Reviewer: add a missed identifier, or a corrected value for a wrong one.
+- GET /batches/{id}/complaints          Analyst, Reviewer: what was found in each complaint of a batch (counts, no text).
+- GET /batches/{id}/progress            Analyst, Reviewer: how far each step is; the screen polls it while work waits.
+- GET/POST /revisions/{id}/reading      Analyst, Reviewer: the local model's reading of the complaint (B11), asked for
+                                        with the POST. It quotes the complaint text, so it is audited and kept from
+                                        Auditors like the text itself.
+"""
+
+from typing import Literal
+
+import psycopg
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from app import complaint, correlate, reading
+from app.audit import record_event
+from app.auth_api import CurrentUser, require_role
+from app.config import Settings, get_settings
+from app.db import get_db
+
+router = APIRouter(prefix="/api/v1", tags=["complaints"])
+readers = require_role("analyst", "reviewer", "auditor")
+officers = require_role("analyst", "reviewer")
+SUSPECT_WARNING = ("These are the suspect and payment details as the complaint file gave them. They may be wrong or name "
+                   "people who did nothing. Do not copy them outside THADAM.")
+
+
+def _refused(exc: complaint.Refused):
+    return HTTPException(status_code=exc.status, detail=exc.code)
+
+
+@router.get("/revisions/{revision_id}/details")
+def revision_details(revision_id: int, response: Response, user: CurrentUser = Depends(readers),
+                     conn: psycopg.Connection = Depends(get_db)) -> dict:
+    got = complaint.details(conn, revision_id)
+    if got is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    response.headers["Cache-Control"] = "no-store"
+    return got
+
+
+@router.get("/revisions/{revision_id}/suspect-details")
+def revision_suspect_details(revision_id: int, response: Response, user: CurrentUser = Depends(officers),
+                             conn: psycopg.Connection = Depends(get_db)) -> dict:
+    if conn.execute("SELECT 1 FROM app.complaint_revision WHERE id = %s", (revision_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    record_event(conn, action="suspect.view", entity_type="complaint_revision", entity_id=revision_id,
+                 actor_id=user.id, payload={})
+    conn.commit()  # the view is on record before the details leave the server
+    response.headers["Cache-Control"] = "no-store"
+    return {**complaint.suspect_details(conn, revision_id), "warning": SUSPECT_WARNING}
+
+
+@router.get("/revisions/{revision_id}/identifiers")
+def revision_identifiers(revision_id: int, response: Response, user: CurrentUser = Depends(readers),
+                         conn: psycopg.Connection = Depends(get_db)) -> dict:
+    if conn.execute("SELECT 1 FROM app.complaint_revision WHERE id = %s", (revision_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    response.headers["Cache-Control"] = "no-store"
+    return {"revision_id": revision_id, "identifiers": complaint.identifiers(conn, revision_id)}
+
+
+class MarkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sighting_id: int = Field(ge=1)
+    action: Literal["confirm", "reject", "role"]
+    role: str | None = Field(default=None, max_length=40)
+    reason: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/revisions/{revision_id}/identifier-marks", status_code=201)
+def mark_identifier(revision_id: int, body: MarkIn, user: CurrentUser = Depends(officers),
+                    conn: psycopg.Connection = Depends(get_db)) -> dict:
+    try:
+        rid = complaint.mark(conn, user.id, revision_id, body.sighting_id, body.action, body.role, body.reason)
+    except complaint.Refused as exc:
+        conn.rollback()
+        raise _refused(exc) from None
+    conn.commit()
+    return {"review_id": rid}
+
+
+class AddIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=2048)
+    role: str = Field(min_length=1, max_length=40)
+    reason: str | None = Field(default=None, max_length=500)
+    span: tuple[int, int] | None = None
+    replaces: int | None = Field(default=None, ge=1)
+
+
+@router.post("/revisions/{revision_id}/identifiers", status_code=201)
+def add_identifier(revision_id: int, body: AddIn, user: CurrentUser = Depends(officers),
+                   conn: psycopg.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    try:
+        got = complaint.add_identifier(conn, settings, user.id, revision_id, body.type, body.value, body.role,
+                                       body.reason, body.span, body.replaces)
+    except complaint.Refused as exc:
+        conn.rollback()
+        raise _refused(exc) from None
+    conn.commit()
+    correlate.dispatch(settings, got["batch_id"])
+    return {**got, "next": "correlation_queued"}
+
+
+Show = Literal["all", "nothing_found", "ai_unsure", "waiting", "new", "updated", "reviewed"]
+
+
+@router.get("/batches/{batch_id}/complaints")
+def batch_complaints(batch_id: int, response: Response, show: Show = "all",
+                     find: str | None = Query(None, max_length=100), offset: int = Query(0, ge=0),
+                     limit: int = Query(50, ge=1, le=200), user: CurrentUser = Depends(officers),
+                     conn: psycopg.Connection = Depends(get_db)) -> dict:
+    if conn.execute("SELECT 1 FROM app.batch WHERE id = %s", (batch_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    response.headers["Cache-Control"] = "no-store"
+    return complaint.batch_complaints(conn, batch_id, show, find, offset, limit)
+
+
+@router.get("/batches/{batch_id}/progress")
+def batch_progress(batch_id: int, response: Response, user: CurrentUser = Depends(officers),
+                   conn: psycopg.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    got = complaint.batch_progress(conn, settings, batch_id)
+    if got is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    response.headers["Cache-Control"] = "no-store"
+    return got
+
+
+@router.get("/revisions/{revision_id}/reading")
+def get_reading(revision_id: int, response: Response, user: CurrentUser = Depends(officers),
+                conn: psycopg.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    if conn.execute("SELECT 1 FROM app.complaint_revision WHERE id = %s", (revision_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    got = reading.view(conn, settings, revision_id)
+    if got["reading"] is not None:
+        record_event(conn, action="reading.view", entity_type="complaint_revision", entity_id=revision_id,
+                     actor_id=user.id, payload={"reading_id": got["reading"]["id"]})
+        conn.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {**got, "prompt_version": reading.PROMPT_VERSION, "advice_only": True}
+
+
+@router.post("/revisions/{revision_id}/reading", status_code=202)
+def ask_reading(revision_id: int, user: CurrentUser = Depends(officers), conn: psycopg.Connection = Depends(get_db),
+                settings: Settings = Depends(get_settings)) -> dict:
+    if conn.execute("SELECT 1 FROM app.complaint_revision WHERE id = %s", (revision_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    new = reading.request(conn, revision_id, user.id)
+    conn.commit()
+    if new:
+        reading.dispatch(settings)
+    return {"requested": True, "already_waiting": not new}

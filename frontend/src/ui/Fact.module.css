@@ -1,0 +1,9 @@
+.list { margin: 0; padding: 0; }
+.fact { display: grid; grid-template-columns: minmax(9rem, 30%) minmax(0, 1fr); gap: var(--s-1) var(--s-4);
+  padding: var(--s-2) 0; border-bottom: 1px solid var(--color-line); }
+.fact:last-child { border-bottom: 0; }
+.label { color: var(--color-text-2); font-size: var(--text-sm); }
+.value { margin: 0; overflow-wrap: anywhere; font-size: var(--text-sm); }
+.reason { color: var(--color-text-2); }
+.source { display: block; margin-top: 2px; color: var(--color-text-2); font-size: var(--text-xs); }
+@media (max-width: 600px) { .fact { grid-template-columns: minmax(0, 1fr); gap: 0; } }

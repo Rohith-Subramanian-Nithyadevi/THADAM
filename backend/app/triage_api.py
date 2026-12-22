@@ -4,6 +4,9 @@ A record = one complaint x one website. `step` says who acts next, worked out fr
   to_decide   no decision yet, "needs further examination", or the Reviewer returned it
   to_approve  a final decision waits for a different Reviewer
   done        approved
+Two more lists for the queue tabs (frontend Stage 6, B14), both part of "to_decide":
+  returned    the Reviewer returned the latest decision
+  further     the latest decision is "needs further examination"
 Read only: Analyst, Reviewer and Auditor. Admin has no access to case data (C19). Websites without a score are listed
 last and say so; they are never shown as low risk.
 """
@@ -52,6 +55,11 @@ WITH d AS (SELECT DISTINCT ON (record_id) record_id, id, resulting_state, websit
 )"""
 
 
+STEPS = Literal["to_decide", "to_approve", "done", "all", "returned", "further"]
+# Which rows of `q` one list holds. The queue and its export use the same words.
+STEP_WHERE = ("(%(step)s = 'all' OR step = %(step)s OR (%(step)s = 'returned' AND returned) "
+              "OR (%(step)s = 'further' AND state = 'needs_examination'))")
+
 ORDER = {"risk": "level DESC NULLS LAST, red_flag_pct DESC NULLS LAST, id", "newest": "id DESC", "oldest": "id"}
 
 
@@ -61,7 +69,7 @@ def _like(text: str | None) -> str | None:
 
 
 @router.get("/records")
-def queue(response: Response, step: Literal["to_decide", "to_approve", "done", "all"] = "to_decide",
+def queue(response: Response, step: STEPS = "to_decide",
           level: Literal["critical", "high", "medium", "low", "not_scored"] | None = None,
           batch_id: int | None = None, find: str | None = Query(default=None, max_length=200),
           sort: Literal["risk", "newest", "oldest"] = "risk", offset: int = Query(default=0, ge=0, le=1_000_000),
@@ -72,19 +80,21 @@ def queue(response: Response, step: Literal["to_decide", "to_approve", "done", "
     rows = conn.execute(
         _work(args["find"] is not None, level is not None or sort == "risk") + f""",
         n AS (SELECT count(*) FILTER (WHERE step = 'to_decide') AS to_decide, count(*) FILTER (WHERE step = 'to_approve')
-                     AS to_approve, count(*) FILTER (WHERE step = 'done') AS done, count(*) AS every FROM q),
+                     AS to_approve, count(*) FILTER (WHERE step = 'done') AS done, count(*) AS every,
+                     count(*) FILTER (WHERE returned) AS returned,
+                     count(*) FILTER (WHERE state = 'needs_examination') AS further FROM q),
         page AS (SELECT *, row_number() OVER (ORDER BY {ORDER[sort]}) AS pos FROM q
-                  WHERE %(step)s = 'all' OR step = %(step)s ORDER BY {ORDER[sort]} LIMIT %(limit)s OFFSET %(offset)s)
+                  WHERE {STEP_WHERE} ORDER BY {ORDER[sort]} LIMIT %(limit)s OFFSET %(offset)s)
         SELECT p.id, c.ncrp_ack_no, i.id, i.type::text, i.value_norm, r.batch_id, r.created_at, p.step, p.returned,
                coalesce(p.state, app.record_state(p.id)::text), t.code, t.label_ps, t.label_ta, z.id, z.level::text,
                z.red_flag_pct, z.coverage_pct, z.triggered_count, z.evaluated_count, z.applicable_count,
-               app.primary_status(i.id)::text, n.to_decide, n.to_approve, n.done, n.every
+               app.primary_status(i.id)::text, n.to_decide, n.to_approve, n.done, n.every, n.returned, n.further
           FROM n LEFT JOIN page p ON true LEFT JOIN app.record r ON r.id = p.id
           LEFT JOIN app.complaint c ON c.id = r.complaint_id LEFT JOIN app.indicator i ON i.id = r.indicator_id
           LEFT JOIN gov.website_type t ON t.code = p.website_type_code
           LEFT JOIN LATERAL (SELECT x.* FROM app.score_run x WHERE x.indicator_id = i.id ORDER BY x.id DESC LIMIT 1) z ON true
          ORDER BY p.pos""", args).fetchall()
-    counts = dict(zip(("to_decide", "to_approve", "done", "all"), rows[0][21:]))
+    counts = dict(zip(("to_decide", "to_approve", "done", "all", "returned", "further"), rows[0][21:]))
     rows = [r for r in rows if r[0] is not None]  # no record matches: one row with the counts only
     response.headers["Cache-Control"] = "no-store"
     return {

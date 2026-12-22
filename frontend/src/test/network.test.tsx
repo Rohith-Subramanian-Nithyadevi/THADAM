@@ -11,7 +11,7 @@ const SWITCH = 'POST /api/v1/network-mode'
 
 beforeEach(async () => {
   localStorage.clear()
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/health')
   await i18n.changeLanguage('en')
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)

@@ -10,7 +10,7 @@ const fetchMock = vi.fn()
 
 beforeEach(async () => {
   localStorage.clear()
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', '/health') // Stage 7 (C59): System health moved from / to /health
   await i18n.changeLanguage('en')
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
@@ -130,8 +130,8 @@ describe('Shell', () => {
     expect(screen.getByText('THADAM')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['System health', 'Rules', 'Audit log', 'Users', 'Blacklists'])
-    expect(links[0].getAttribute('aria-current')).toBe('page')
+    expect(links.map((a) => a.textContent)).toEqual(['Today', 'Reports', 'System health', 'Rules', 'Reference lists', 'Audit log', 'Users', 'Blacklists'])
+    expect(links[2].getAttribute('aria-current')).toBe('page')
     expect(within(nav).getByText('Administration')).toBeTruthy()
   })
 

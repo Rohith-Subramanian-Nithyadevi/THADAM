@@ -1,5 +1,6 @@
 """FastAPI application: the API under /api/v1 and the built UI (one folder of static files)."""
 
+import mimetypes
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -7,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app import __version__
-from app import (netmode, network_api, auth_api, blobs_api, campaign_api, capture_api, monitor_api, investigator_api, audit_api, classify_api, enrich_api, evidence_api, indicators_api, intake_api, intel_api, notice_api, output_api, payreport_api, pii,
+from app import (netmode, network_api, complaint_api, websites_api, dashboard_api, auth_api, blobs_api, campaign_api, capture_api, monitor_api, investigator_api, audit_api, classify_api, enrich_api, evidence_api, indicators_api, intake_api, intel_api, notice_api, output_api, payreport_api, pii,
                  review_api, score_api, triage_api, users_api)
 from app.config import Settings, get_settings
 from app.health import overall_status, run_all
@@ -31,6 +32,27 @@ BLOB_CSP = "sandbox; default-src 'none'; img-src 'self'; style-src 'none'; frame
 # header without the browser first asking THADAM (CORS), and THADAM never says yes (DECISIONS D20).
 CHANGE_HEADER = ("X-Requested-With", "thadam")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def accepts_gzip(header: str | None) -> bool:
+    """True when the browser's Accept-Encoding allows gzip (q > 0). "gzip;q=0" says no; "*" counts unless gzip is named."""
+    named = wildcard = None
+    for part in (header or "").split(","):
+        token, _, params = part.strip().partition(";")
+        q = 1.0
+        for p in params.split(";"):
+            k, _, v = p.strip().partition("=")
+            if k.strip().lower() == "q":
+                try:
+                    q = float(v)
+                except ValueError:
+                    q = 0.0
+        token = token.strip().lower()
+        if token in ("gzip", "x-gzip"):
+            named = q > 0
+        elif token == "*":
+            wildcard = q > 0
+    return named if named is not None else bool(wildcard)
 
 
 def create_app(static_dir: str | None) -> FastAPI:
@@ -72,6 +94,9 @@ def create_app(static_dir: str | None) -> FastAPI:
     app.include_router(investigator_api.router)
     app.include_router(audit_api.router)
     app.include_router(network_api.router)
+    app.include_router(complaint_api.router)
+    app.include_router(websites_api.router)
+    app.include_router(dashboard_api.router)
 
     @app.get("/api/v1/health")
     def health(response: Response, settings: Settings = Depends(get_settings)) -> dict:
@@ -91,7 +116,7 @@ def create_app(static_dir: str | None) -> FastAPI:
     root = Path(static_dir).resolve() if static_dir else None
 
     @app.get("/{path:path}", include_in_schema=False)
-    def ui(path: str):
+    def ui(path: str, request: Request):
         if path == "api" or path.startswith("api/"):
             raise HTTPException(status_code=404)
         if root is None or not (root / "index.html").is_file():
@@ -99,8 +124,17 @@ def create_app(static_dir: str | None) -> FastAPI:
         if path:
             candidate = (root / path).resolve()
             if candidate.is_relative_to(root) and candidate.is_file():
-                cache = "public, max-age=31536000, immutable" if candidate.parent.name == "assets" else "no-cache"
-                return FileResponse(candidate, headers={"Cache-Control": cache})
+                if candidate.parent.name != "assets":
+                    return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
+                # Frontend Stage 8: the build writes a gzip copy next to each script and style file in assets/
+                # (Dockerfile, frontend-build). It is sent only for assets/, only when the browser asks for gzip.
+                # API answers are never compressed (no secrets next to attacker-chosen text in one compressed body).
+                headers = {"Cache-Control": "public, max-age=31536000, immutable", "Vary": "Accept-Encoding"}
+                packed = candidate.with_name(candidate.name + ".gz")
+                if accepts_gzip(request.headers.get("accept-encoding")) and packed.is_file():
+                    kind = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
+                    return FileResponse(packed, media_type=kind, headers={**headers, "Content-Encoding": "gzip"})
+                return FileResponse(candidate, headers=headers)
         # Any other path is a screen inside the UI; the UI decides what to show.
         return FileResponse(root / "index.html", headers={"Cache-Control": "no-store"})
 

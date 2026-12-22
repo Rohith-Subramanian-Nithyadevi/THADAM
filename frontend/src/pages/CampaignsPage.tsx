@@ -169,7 +169,8 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
 export default function CampaignsPage({ me, onSessionEnded }: { me: Me; onSessionEnded: () => void }) {
   const { t } = useTranslation()
   const state = useLoad(useCallback(() => listCampaigns(), []), onSessionEnded)
-  const [open, setOpen] = useState<number | null>(null)
+  // A website profile links here with ?id= (Stage 5), so the campaign opens at once.
+  const [open, setOpen] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get('id')) || null)
   const all = state.data?.campaigns ?? []
   const shown = all.find((c) => c.id === open)
 

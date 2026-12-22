@@ -12,7 +12,7 @@ from app.audit import record_event
 from app.auth_api import CurrentUser, get_settings, require_role
 from app.config import Settings
 from app.db import get_db
-from app.triage_api import ORDER, _like, _work
+from app.triage_api import ORDER, STEP_WHERE, STEPS, _like, _work
 
 router = APIRouter(prefix="/api/v1", tags=["output record"])
 readers = require_role("analyst", "reviewer", "auditor")
@@ -31,7 +31,7 @@ def read_output(record_id: int, response: Response, user: CurrentUser = Depends(
 
 
 @router.get("/output-records.{kind}")
-def export(kind: Literal["csv", "xlsx"], step: Literal["to_decide", "to_approve", "done", "all"] = "all",
+def export(kind: Literal["csv", "xlsx"], step: STEPS = "all",
            level: Literal["critical", "high", "medium", "low", "not_scored"] | None = None, batch_id: int | None = None,
            record_id: int | None = None, find: str | None = Query(default=None, max_length=200),
            user: CurrentUser = Depends(readers), settings: Settings = Depends(get_settings),
@@ -39,7 +39,7 @@ def export(kind: Literal["csv", "xlsx"], step: Literal["to_decide", "to_approve"
     """The same list as the triage queue shows, with the same filters."""
     args = {"batch": batch_id, "find": _like(find), "level": level, "step": step, "rid": record_id, "n": output.MAX_RECORDS + 1}
     ids = [r[0] for r in conn.execute(
-        _work(args["find"] is not None, True) + f" SELECT id FROM q WHERE (%(step)s = 'all' OR step = %(step)s) "
+        _work(args["find"] is not None, True) + f" SELECT id FROM q WHERE {STEP_WHERE} "
         f"AND (%(rid)s::bigint IS NULL OR id = %(rid)s) ORDER BY {ORDER['risk']} LIMIT %(n)s", args).fetchall()]
     if not ids:
         raise HTTPException(status_code=404, detail="no_records")

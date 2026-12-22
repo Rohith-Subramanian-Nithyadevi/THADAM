@@ -1,0 +1,41 @@
+/* Stage 5: Websites list, website profile, Identifiers (C48-C50 look: slate, white cards, navy; no risk colours here). */
+.page { min-width: 0; }
+.crumbs { font-size: var(--text-sm); margin-bottom: var(--s-2, 8px); }
+.filters { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px) var(--s-3, 12px); align-items: flex-end; margin: var(--s-3, 12px) 0; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 11rem; max-width: 16rem; }
+.field label { font-size: var(--text-sm); font-weight: 600; }
+.field :global(.field) { width: 100%; }
+.buttons { display: flex; gap: var(--s-2, 8px); align-items: center; min-height: 44px; }
+.views { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); align-items: center; margin-bottom: var(--s-3, 12px); }
+.view { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 0 4px 0 12px; background: var(--surface); min-height: 36px; }
+.view a[aria-current='true'] { font-weight: 700; }
+.x { border: 0; background: transparent; font-size: 18px; min-width: 32px; min-height: 32px; border-radius: 999px; color: var(--ink-2); }
+.x:hover { background: var(--sand-2); }
+.inline { display: inline-flex; gap: var(--s-2, 8px); align-items: center; flex-wrap: wrap; }
+.inline :global(.field) { width: 14rem; }
+.head { margin-bottom: var(--s-3, 12px); }
+.head h1 { font-size: var(--text-xl); margin: 0 0 4px; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); align-items: center; margin: 0 0 var(--s-2, 8px); }
+.picker { display: flex; flex-wrap: wrap; gap: 4px var(--s-2, 8px); align-items: center; margin: var(--s-2, 8px) 0; }
+.picker :global(.field) { width: auto; max-width: 100%; flex: 0 1 34rem; }
+.nums { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px) var(--s-4, 16px); align-items: center; }
+.grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-4, 16px); align-items: start; }
+@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.story { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.story :global(.linkish) { text-align: start; }
+.shot { margin: 0 0 var(--s-3, 12px); padding: var(--s-3, 12px); }
+.shot img { display: block; width: 100%; max-height: 380px; object-fit: contain; object-position: top; border: 1px solid var(--line); background: var(--sand-1); }
+.shot figcaption { display: flex; flex-wrap: wrap; gap: 4px var(--s-3, 12px); align-items: center; margin-top: var(--s-2, 8px); }
+.aiList { margin: 0 0 var(--s-2, 8px); padding-left: 1.4em; }
+.linkBar { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px) var(--s-4, 16px); align-items: center; justify-content: space-between; margin-bottom: var(--s-2, 8px); }
+.check { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+.hist { list-style: none; margin: 0; padding: 0 var(--s-3, 12px) var(--s-3, 12px); }
+.hist li { display: flex; flex-wrap: wrap; gap: 4px var(--s-3, 12px); align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.hist li:last-child { border-bottom: 0; }
+.when { color: var(--ink-2); font-size: var(--text-sm); min-width: 11rem; font-variant-numeric: tabular-nums; }
+.typeChips { margin-bottom: var(--s-2, 8px); }
+/* Phone: links that stand on their own get a full touch target (C49/C50, 44 px). */
+@media (max-width: 760px) {
+  .facts a, .shot figcaption a, .cases a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+.cases li { overflow-wrap: anywhere; }

@@ -792,6 +792,12 @@ A trigger refuses INSERT unless every linked record's latest review state is con
 
 **app.alert**: `id`, `change_event_id FK UNIQUE`, `severity text CHECK IN ('low','medium','high')`, `dedup_key text`, `state alert_state`, `acknowledged_by`, `acknowledged_at`. `UNIQUE (dedup_key) WHERE state = 'open'` → no duplicate open alerts.
 
+### 4.11a Schema `app` — officer review of extraction and the AI reading (migration 0027, C56)
+
+**app.sighting_review** (insert-only): `id`, `complaint_revision_id FK`, `sighting_id FK`, `action text CHECK IN ('confirm','reject','role','add')`, `role indicator_role` (set exactly for role and add), `reason text 1-500` (required for reject), `created_by FK app_user`, `created_at`. A trigger checks that the sighting belongs to the named revision, and that `add` is only on a sighting an officer added (extractor `analyst`). The newest row per sighting is the officer's current mark.
+
+**app.reading_request**: `id`, `complaint_revision_id FK`, `requested_by`, `requested_at` (insert-only). **app.complaint_reading** (insert-only): `id`, `complaint_revision_id FK`, `request_id FK`, `llm_call_id FK`, `prompt_version`, `model_name`, `abstained`, `why_abstained` (set exactly when abstained), `summary_enc`, `points_enc` (Fernet, like the complaint text), `fraud_type_top3 jsonb`, `checks jsonb`, `is_synthetic`, `created_at`. `app.llm_call.purpose` also allows `complaint_reading`.
+
 ### 4.12 Schema `cfg` — other configuration
 
 `cfg.persona` (`id`, `name`, `user_agent`, `viewport jsonb`, `locale`, `timezone`, `referrer`, `is_mobile`), `cfg.brand` (`id`, `name`, `legit_domains text[]`, `sector`), `cfg.allow_list_entry` (`id`, `kind`, `value_norm`, `brand_id`, `source`, `added_by`, `active`), `cfg.network_switch` (`name PK`, `enabled boolean`, `changed_by`, `changed_at`) — the switches in ARCHITECTURE §6.

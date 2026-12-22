@@ -1,20 +1,42 @@
-import { useCallback, useEffect, useState } from 'react'
+// THADAM's app: who is signed in, which screen the address names, and the frame around it.
+// Frontend upgrade, Stage 3 (DECISIONS C55): addresses come from one route table (src/app/routes.ts) through THADAM's
+// own small router; server data for new screens goes through TanStack Query. The screens built before the upgrade
+// are mounted here unchanged, at the same addresses, until each one is replaced in a later stage.
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { fetchHealth, getMe, logout, type HealthResult, type Me, type NetworkMode } from './api'
-import Shell, { type Page } from './components/Shell'
-import HealthPage from './pages/HealthPage'
+import { makeQueryClient } from './api/query'
+import Shell from './app/Shell'
+import { navigate, useLocation } from './app/router'
+import { canOpen, href, matchRoute, routeDef, type RouteName } from './app/routes'
 import SignIn, { type Notice } from './pages/SignIn'
-import UsersPage from './pages/UsersPage'
-import BlacklistsPage from './pages/BlacklistsPage'
-import CampaignsPage from './pages/CampaignsPage'
-import MonitoringPage from './pages/MonitoringPage'
-import VerifyPage from './pages/VerifyPage'
-import RulesPage from './pages/RulesPage'
-import NoticesPage from './pages/NoticesPage'
-import AuditPage from './pages/AuditPage'
-import IntakePage from './pages/IntakePage'
-import QueuePage, { START } from './pages/QueuePage'
-import CasePage from './pages/CasePage'
-import type { QueueFilter } from './cases'
+import { ScreenBoundary } from './app/ScreenBoundary'
+import { LoadingState } from './ui/States'
+
+// Each screen is its own file, fetched the first time it is opened (Stage 8; the first load was one 794 kB file).
+const HealthPage = lazy(() => import('./pages/HealthPage'))
+const UsersPage = lazy(() => import('./pages/UsersPage'))
+const BlacklistsPage = lazy(() => import('./pages/BlacklistsPage'))
+const CampaignsPage = lazy(() => import('./pages/CampaignsPage'))
+const MonitoringPage = lazy(() => import('./pages/MonitoringPage'))
+const VerifyPage = lazy(() => import('./pages/VerifyPage'))
+const RulesPage = lazy(() => import('./pages/RulesPage'))
+const NoticesPage = lazy(() => import('./pages/NoticesPage'))
+const AuditPage = lazy(() => import('./pages/AuditPage'))
+const IntakePage = lazy(() => import('./pages/IntakePage'))
+const BatchPage = lazy(() => import('./pages/BatchPage'))
+const ComplaintPage = lazy(() => import('./pages/ComplaintPage'))
+const WebsitesPage = lazy(() => import('./pages/WebsitesPage'))
+const WebsitePage = lazy(() => import('./pages/WebsitePage'))
+const QueuePage = lazy(() => import('./pages/QueuePage'))
+const CasePage = lazy(() => import('./pages/CasePage'))
+const EvidencePage = lazy(() => import('./pages/EvidencePage'))
+const TodayPage = lazy(() => import('./pages/TodayPage'))
+const ReportsPage = lazy(() => import('./pages/ReportsPage'))
+const ReferencePage = lazy(() => import('./pages/ReferencePage'))
+const SearchPage = lazy(() => import('./pages/SearchPage'))
+const IdentifiersPage = lazy(() => import('./pages/IdentifiersPage'))
+const IdentifierPage = lazy(() => import('./pages/IdentifiersPage').then((m) => ({ default: m.IdentifierPage })))
 
 interface HealthState {
   loading: boolean
@@ -23,34 +45,21 @@ interface HealthState {
 
 type Auth = { kind: 'checking' } | { kind: 'out'; notice: Notice } | { kind: 'in'; me: Me }
 
-const PATHS: Record<Exclude<Page, 'case'>, string> = { health: '/', users: '/users', intake: '/intake', queue: '/queue', blacklists: '/blacklists', campaigns: '/campaigns', monitoring: '/monitoring', verify: '/verify', rules: '/rules', notices: '/notices', audit: '/audit' }
-
-// /case/12 is the case view of record 12.
-function caseFromPath(): number | null {
-  const m = /^\/case\/(\d{1,15})\/*$/.exec(window.location.pathname)
-  return m ? Number(m[1]) : null
-}
-
-function pageFromPath(): Page {
-  const path = window.location.pathname.replace(/\/+$/, '')
-  if (caseFromPath() !== null) return 'case'
-  const found = (Object.keys(PATHS) as (keyof typeof PATHS)[]).find((p) => PATHS[p] === path)
-  return found ?? 'health'
-}
-
-// Screens an account may open (no menu item, and no screen, for what the role may not use).
-function allowed(me: Me, page: Page): boolean {
-  return page === 'health' || (page === 'audit' && (me.role === 'auditor' || me.role === 'admin')) || (page === 'notices' && me.role !== 'admin') || (page === 'rules' && me.role !== 'analyst') || ((page === 'users' || page === 'blacklists') && me.role === 'admin') ||
-    (page === 'intake' && (me.role === 'analyst' || me.role === 'reviewer')) ||
-    ((page === 'queue' || page === 'case' || page === 'campaigns' || page === 'monitoring' || page === 'verify') && me.role !== 'admin')
-}
-
 export default function App() {
   const [health, setHealth] = useState<HealthState>({ loading: true, result: null })
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
-  const [page, setPage] = useState<Page>(pageFromPath)
-  const [caseId, setCaseId] = useState<number | null>(caseFromPath)
-  const [filter, setFilter] = useState<QueueFilter>(START)
+  const { pathname, search } = useLocation()
+  // The last queue list the officer looked at (its tab and filters), so a case can step through it and Back returns to it.
+  const [lastQueue, setLastQueue] = useState('')
+
+  const sessionEnded = useCallback(() => setAuth({ kind: 'out', notice: 'session_ended' }), [])
+  // One store of server answers per app; a signed-out answer from any new screen ends the session once.
+  const [queryClient] = useState(() => makeQueryClient(sessionEnded))
+
+  // Nothing one officer saw stays in memory for the next person at this computer.
+  useEffect(() => {
+    if (auth.kind === 'out') queryClient.clear()
+  }, [auth.kind, queryClient])
 
   // Checks only on open and when the officer presses Check again (no automatic polling).
   // While checking, the old answer is hidden so it is never mistaken for the current state.
@@ -72,29 +81,6 @@ export default function App() {
     )
   }, [check])
 
-  useEffect(() => {
-    const onPop = () => {
-      setPage(pageFromPath())
-      setCaseId(caseFromPath())
-    }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
-
-  const navigate = useCallback((to: Page) => {
-    if (to === 'case') return // a case is opened with its number, see openCase
-    if (window.location.pathname !== PATHS[to]) window.history.pushState(null, '', PATHS[to])
-    setPage(to)
-  }, [])
-
-  const openCase = useCallback((id: number) => {
-    window.history.pushState(null, '', `/case/${id}`)
-    setCaseId(id)
-    setPage('case')
-  }, [])
-
-  const sessionEnded = useCallback(() => setAuth({ kind: 'out', notice: 'session_ended' }), [])
-
   const signOut = useCallback(async () => {
     await logout()
     setAuth({ kind: 'out', notice: null })
@@ -102,39 +88,66 @@ export default function App() {
 
   const networkMode = health.result?.kind === 'answer' ? health.result.body.network_mode : null
   const me = auth.kind === 'in' ? auth.me : null
-  const shown: Page = me && allowed(me, page) ? page : 'health'
 
-  // A screen this role may not open (for example /users typed by an Analyst) is replaced by System health.
+  // An address THADAM does not have shows Today (Stage 7; System health before). A screen this role may not open (for
+  // example /users typed by an Analyst) shows Today too, and the address is corrected. The server refuses the data
+  // either way.
+  const hit = matchRoute(pathname)
+  const asked: RouteName = hit?.route.name ?? 'today'
+  const shown: RouteName = me && canOpen(me.role, asked) ? asked : 'today'
   useEffect(() => {
-    if (me && shown !== page && shown !== 'case') {
-      window.history.replaceState(null, '', PATHS[shown])
-      setPage(shown)
-    }
-  }, [me, shown, page])
+    if (me && shown !== asked) navigate(routeDef(shown).path, { replace: true })
+  }, [me, shown, asked])
+
+  const caseId = shown === 'case' && hit ? Number(hit.params.id) : null
+  const paramId = hit && shown === asked && hit.params.id ? Number(hit.params.id) : null
+  const openCase = useCallback((id: number) => navigate(href('case', { id })), [])
+  const queueQuery = search.toString()
+  useEffect(() => {
+    if (shown === 'queue') setLastQueue(queueQuery)
+  }, [shown, queueQuery])
 
   return (
-    <Shell networkMode={networkMode} me={me} page={shown} onNavigate={navigate} onSignOut={() => void signOut()}>
-      {auth.kind === 'checking' && null}
-      {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => setAuth({ kind: 'in', me: signedIn })} />}
-      {me && shown === 'health' && (
-        <HealthPage me={me} loading={health.loading} result={health.result} onCheck={() => void check()}
-          onSwitched={switched} onSessionEnded={sessionEnded} />
-      )}
-      {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
-      {me && shown === 'blacklists' && <BlacklistsPage onSessionEnded={sessionEnded} />}
-      {me && shown === 'campaigns' && <CampaignsPage me={me} onSessionEnded={sessionEnded} />}
-      {me && shown === 'notices' && <NoticesPage onOpenCase={openCase} onSessionEnded={sessionEnded} />}
-      {me && shown === 'audit' && <AuditPage onSessionEnded={sessionEnded} />}
-      {me && shown === 'rules' && <RulesPage me={me} onSessionEnded={sessionEnded} />}
-      {me && shown === 'verify' && <VerifyPage onSessionEnded={sessionEnded} />}
-      {me && shown === 'monitoring' && <MonitoringPage me={me} onSessionEnded={sessionEnded} />}
-      {me && shown === 'intake' && <IntakePage onSessionEnded={sessionEnded} />}
-      {me && shown === 'queue' && (
-        <QueuePage filter={filter} onFilter={setFilter} onOpen={openCase} onSessionEnded={sessionEnded} />
-      )}
-      {me && shown === 'case' && caseId !== null && (
-        <CasePage key={caseId} id={caseId} me={me} onBack={() => navigate('queue')} onSessionEnded={sessionEnded} />
-      )}
-    </Shell>
+    <QueryClientProvider client={queryClient}>
+      <Shell networkMode={networkMode} me={me} current={shown} onSignOut={() => void signOut()}>
+        {auth.kind === 'checking' && null}
+        {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => setAuth({ kind: 'in', me: signedIn })} />}
+        {me && (
+          <ScreenBoundary key={shown}>
+            <Suspense fallback={<LoadingState lines={4} />}>
+              {me && shown === 'health' && (
+                <HealthPage me={me} loading={health.loading} result={health.result} onCheck={() => void check()}
+                  onSwitched={switched} onSessionEnded={sessionEnded} />
+              )}
+              {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
+              {me && shown === 'blacklists' && <BlacklistsPage onSessionEnded={sessionEnded} />}
+              {me && shown === 'campaigns' && <CampaignsPage me={me} onSessionEnded={sessionEnded} />}
+              {me && shown === 'notices' && <NoticesPage onOpenCase={openCase} onSessionEnded={sessionEnded} />}
+              {me && shown === 'audit' && <AuditPage onSessionEnded={sessionEnded} />}
+              {me && shown === 'rules' && <RulesPage me={me} onSessionEnded={sessionEnded} />}
+              {me && shown === 'verify' && <VerifyPage onSessionEnded={sessionEnded} />}
+              {me && shown === 'monitoring' && <MonitoringPage me={me} onSessionEnded={sessionEnded} />}
+              {me && shown === 'intake' && <IntakePage onSessionEnded={sessionEnded} />}
+              {me && shown === 'intake_batch' && paramId !== null && <BatchPage key={paramId} id={paramId} onSessionEnded={sessionEnded} />}
+              {me && shown === 'complaint' && paramId !== null && <ComplaintPage key={paramId} id={paramId} me={me} />}
+              {me && shown === 'websites' && <WebsitesPage />}
+              {me && shown === 'website' && paramId !== null && <WebsitePage key={paramId} id={paramId} me={me} onSessionEnded={sessionEnded} />}
+              {me && shown === 'identifiers' && <IdentifiersPage />}
+              {me && shown === 'identifier' && paramId !== null && <IdentifierPage key={paramId} id={paramId} />}
+              {me && shown === 'queue' && <QueuePage />}
+              {me && shown === 'case' && caseId !== null && (
+                <CasePage key={caseId} id={caseId} me={me} queueSearch={lastQueue}
+                  onBack={() => navigate(href('queue') + (lastQueue ? `?${lastQueue}` : ''))} onSessionEnded={sessionEnded} />
+              )}
+              {me && shown === 'evidence' && <EvidencePage me={me} />}
+              {me && shown === 'today' && <TodayPage me={me} />}
+              {me && shown === 'search' && <SearchPage />}
+              {me && shown === 'reports' && <ReportsPage me={me} />}
+              {me && shown === 'reference' && <ReferencePage />}
+            </Suspense>
+          </ScreenBoundary>
+        )}
+      </Shell>
+    </QueryClientProvider>
   )
 }

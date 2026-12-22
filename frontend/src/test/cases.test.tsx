@@ -140,7 +140,7 @@ describe('Triage queue', () => {
     cleanup()
     fetchMock.mockReset()
     open({}, ME_ADMIN)
-    expect(await screen.findByRole('heading', { level: 1, name: 'System health' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
     expect(calls('GET', QUEUE.slice(4))).toEqual([])
   })
 
@@ -207,6 +207,26 @@ describe('Case view: score and reasons', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Domain' }))
     const alerts = await screen.findAllByRole('alert') // the lookups and the blacklist check
     expect(alerts.map((x) => x.textContent?.includes('This part could not be loaded.'))).toEqual([true, true])
+  })
+})
+
+describe('Case view: look-alikes side by side (Stage 5)', () => {
+  it('lines up spelling look-alikes letter by letter; a brand lure gets no side by side', async () => {
+    await openCase({
+      'GET /api/v1/indicators/101/correlation': [{
+        status: { primary: 'previously_reported', secondary: [], facts: [] }, reports: { complaints: 2, batches: 2, first: AT, last: AT },
+        indicator: { id: 101, type: 'url', value: 'https://quickprofit-trade.test/join' }, domain: { registrable: 'quickprofit-trade.test' },
+        lookalikes: [
+          { domain: 'quickprofit-trades.test', method: 'edit_distance', score: 0.95, brand: null, direction: 'new' },
+          { domain: 'labbank-official.test', method: 'brand_lure', score: 0.39, brand: 'SYNTHETIC LabBank', direction: 'new' },
+        ],
+      }, 200],
+    })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Domain' }))
+    const table = await screen.findByRole('table', { name: 'Looks like' })
+    const rows = within(table).getAllByRole('row')
+    expect(within(rows[1]).getByRole('img').getAttribute('aria-label')).toBe('quickprofit-trade.test compared with quickprofit-trades.test: 1 letter differs')
+    expect(within(rows[2]).queryByRole('img')).toBeNull()
   })
 })
 
@@ -323,15 +343,17 @@ describe('Case view: complaint, evidence and notice', () => {
     await user.click(await screen.findByRole('button', { name: 'Use this' }))
     expect((screen.getByLabelText('Legal provisions') as HTMLTextAreaElement).value).toBe('')
     await user.type(screen.getByLabelText('Authorised officer'), 'SYNTHETIC Officer')
-    await user.click(screen.getByRole('button', { name: 'Write the draft' }))
+    await user.click(screen.getByRole('button', { name: 'Next: check what goes in' }))
     expect(screen.getByRole('alert').textContent).toBe("Write the officer's rank.")
     await user.type(screen.getByLabelText('Rank'), 'SYNTHETIC Rank')
     await user.type(screen.getByLabelText('Authorisation order number'), 'SYN/1')
     await user.type(screen.getByLabelText('Authorisation order date'), '2026-12-01')
-    await user.click(screen.getByRole('button', { name: 'Write the draft' }))
+    await user.click(screen.getByRole('button', { name: 'Next: check what goes in' }))
     expect(screen.getByRole('alert').textContent).toContain('THADAM never guesses them')
     expect(calls('POST', '/api/v1/notices')).toEqual([])
     await user.type(screen.getByLabelText('Legal provisions'), 'SYNTHETIC provision')
+    await user.click(screen.getByRole('button', { name: 'Next: check what goes in' }))
+    expect(calls('POST', '/api/v1/notices')).toEqual([]) // Stage 6: step 4 shows what goes in before anything is written
     await user.click(screen.getByRole('button', { name: 'Write the draft' }))
     await waitFor(() => expect(bodyOf('POST', '/api/v1/notices')).toEqual({
       record_ids: [1], addressee_name: 'Lab Registrar One', addressee_email: 'abuse@lab-registrar-one.test',

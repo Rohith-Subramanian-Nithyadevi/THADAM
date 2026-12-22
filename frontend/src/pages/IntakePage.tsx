@@ -1,11 +1,14 @@
 // F05 Intake screens, built from wireframe 02 (approved by the owner on 12 Dec 2026).
-// The file list, column matching and one file's rows live on one page (/intake); there is no router package.
+// The file list and column matching live on /intake; since Stage 4 (C56) a file opens on its own page /intake/{id}
+// (BatchPage) and one file's rows are its "Rows and set aside" tab.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   getBatch, listBatches, listRows, ncrpFields, readNarrative, saveMapping, uploadBatch, ROWS_PER_PAGE,
   type Batch, type BatchRow, type Limits, type Narrative, type NcrpField, type Upload,
 } from '../api'
+import { Link, navigate } from '../app/router'
+import { href } from '../app/routes'
 
 export const POLL_MS = 5000
 const OPEN_STATES = ['queued', 'processing']
@@ -13,7 +16,7 @@ const ACK = 'Acknowledgement_No'
 const MIB = 1024 * 1024
 
 type Msg = { tone: 'ok' | 'error'; key: string; params?: Record<string, string> } | null
-type View = { kind: 'list' } | { kind: 'mapping'; id: number; file: File | null } | { kind: 'batch'; id: number }
+type View = { kind: 'list' } | { kind: 'mapping'; id: number; file: File | null }
 
 const num = (n: number) => n.toLocaleString('en-US')
 const when = (iso: string) =>
@@ -132,9 +135,6 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
       />
     )
   }
-  if (view.kind === 'batch') {
-    return <BatchView id={view.id} onSessionEnded={onSessionEnded} onBack={() => setView({ kind: 'list' })} />
-  }
 
   return (
     <div className="intake">
@@ -191,7 +191,7 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
                         ? <button type="button" className="linkish"
                             onClick={() => setView({ kind: 'mapping', id: b.id, file: null })}>{t('intake.match')}</button>
                         : <button type="button" className="linkish"
-                            onClick={() => setView({ kind: 'batch', id: b.id })}>{t('intake.open')}</button>}
+                            onClick={() => navigate(href('intake_batch', { id: b.id }))}>{t('intake.open')}</button>}
                     </td>
                   </tr>
                 )
@@ -358,7 +358,11 @@ type Tab = 'all' | 'quarantined' | 'error'
 const RED_ORDER = ['COMPLAINANT_MOBILE', 'COMPLAINANT_EMAIL', 'COMPLAINANT_NAME']
 const TOKEN = /(\[COMPLAINANT_(?:NAME|MOBILE|EMAIL)\])/
 
-function BatchView({ id, onBack, onSessionEnded }: { id: number; onBack: () => void; onSessionEnded: () => void }) {
+/** The rows of one file. Since Stage 4 it is the "Rows and set aside" tab of the file's page (BatchPage), which
+ *  shows the file's name and the way back itself (`embedded`). */
+export function BatchView({ id, onBack, onSessionEnded, embedded = false }: {
+  id: number; onBack: () => void; onSessionEnded: () => void; embedded?: boolean
+}) {
   const { t } = useTranslation()
   const reason = useReason()
   const [batch, setBatch] = useState<Batch | null>(null)
@@ -427,13 +431,15 @@ function BatchView({ id, onBack, onSessionEnded }: { id: number; onBack: () => v
 
   return (
     <div className="intake">
-      <div className="back">
-        <button type="button" className="linkish" onClick={onBack}>{t('intake.b.back')}</button>
-      </div>
+      {!embedded && (
+        <div className="back">
+          <button type="button" className="linkish" onClick={onBack}>{t('intake.b.back')}</button>
+        </div>
+      )}
       {failed && !batch && <p className="err" role="alert">{t('intake.b.err_load')}</p>}
       {batch && (
         <>
-          <h1 className="mono" style={{ fontSize: 19 }}>{batch.file_name}</h1>
+          {!embedded && <h1 className="mono" style={{ fontSize: 19 }}>{batch.file_name}</h1>}
           <p className="what small">{t('intake.b.meta', { when: when(batch.uploaded_at), by: batch.uploaded_by, sha })}</p>
           {batch.state === 'failed' && batch.last_error && (
             <p className="err" role="alert">{t('intake.b.stopped', { error: batch.last_error })}</p>
@@ -484,6 +490,9 @@ function BatchView({ id, onBack, onSessionEnded }: { id: number; onBack: () => v
                               ref={(el) => { if (el) links.current.set(r.complaint_revision_id as number, el) }}>
                               {t('intake.b.show')}
                             </button>
+                          )}
+                          {r.complaint_revision_id !== null && (
+                            <> · <Link to={href('complaint', { id: r.complaint_revision_id }) + `?batch=${id}`}>{t('ci.open')}</Link></>
                           )}
                         </td>
                       </tr>

@@ -11,7 +11,10 @@ COPY frontend/ ./
 RUN npm run typecheck && npm test
 
 FROM frontend-test AS frontend-build
-RUN npm run build
+# Frontend Stage 8: a gzip copy next to each script and style file (fonts are already compressed). -n: no name or time
+# inside, so the same build gives the same bytes. The api sends the copy only to browsers that ask for gzip.
+RUN npm run build \
+ && find dist/assets -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' \) -exec gzip -k -9 -n {} +
 
 FROM python:3.12.16-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \

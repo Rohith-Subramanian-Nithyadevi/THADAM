@@ -200,3 +200,23 @@ def test_export_cells_from_pages_can_never_become_formulas():
              "state": "open", "acknowledged_by": None, "acknowledged_at": None, "note": "@SUM(A1)"}
     rows = list(csv.reader(io.StringIO(monitor.to_csv([alert]).decode("utf-8-sig"))))
     assert all(not c.startswith(("=", "+", "-", "@")) for c in rows[1])
+
+
+def test_today_counts_open_alerts_by_level_and_watched_sites(watched, client, settings):
+    """Stage 7 (B4): Today's alert numbers are the Monitoring lists' numbers."""
+    assert client.post(f"{API}/monitor/targets/{watched}/check").status_code == 202
+    visit(settings, "other.desk@labupi")
+    monitor.tick(settings, later())
+    d = client.get(f"{API}/dashboard").json()["monitoring"]
+    open_ = client.get(f"{API}/alerts", params={"state": "open"}).json()["alerts"]
+    assert d["open_alerts"] == len(open_) >= 2
+    assert d["by_level"] == {k: sum(a["severity"] == k for a in open_) for k in ("high", "medium", "low")}
+    targets = client.get(f"{API}/monitor/targets").json()["targets"]
+    assert d["watched"] == 1 and d["next_check_at"] is not None
+    assert datetime.fromisoformat(d["next_check_at"]) == datetime.fromisoformat(targets[0]["next_due_at"])
+    first = open_[0]["id"]
+    assert client.post(f"{API}/alerts/{first}/acknowledge", json={}).status_code == 204
+    assert client.get(f"{API}/dashboard").json()["monitoring"]["open_alerts"] == len(open_) - 1
+    # A watch that was stopped is no longer counted as watched.
+    assert client.patch(f"{API}/monitor/targets/{watched}", json={"active": False}).status_code == 204
+    assert client.get(f"{API}/dashboard").json()["monitoring"]["watched"] == 0

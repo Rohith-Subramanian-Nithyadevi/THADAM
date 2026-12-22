@@ -24,7 +24,8 @@ celery_app.conf.update(
     timezone="UTC",
     # F07: model calls go to their own queue, served by the llm-worker one at a time (owner decision 12 Dec).
     # F14: notices are written by the doc-worker, the only container with LibreOffice.
-    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.classify_tick": {"queue": "llm"}, "thadam.investigate_tick": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
+    task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.classify_tick": {"queue": "llm"}, "thadam.investigate_tick": {"queue": "llm"},
+                 "thadam.reading_tick": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
                  "thadam.payment_tick": {"queue": "docs"}, "thadam.content_tick": {"queue": "docs"}},
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
@@ -43,6 +44,9 @@ celery_app.conf.update(
         # F20: AI suggestions for records that need one (llm-worker). A tick nobody took in time is dropped.
         "classify-tick": {"task": "thadam.classify_tick", "schedule": 30.0, "args": [settings.postgres_db],
                           "options": {"expires": 25}},
+        # Stage 4 (C56): a complaint reading an officer asked for; the button also sends the task at once.
+        "reading-tick": {"task": "thadam.reading_tick", "schedule": 60.0, "args": [settings.postgres_db],
+                         "options": {"expires": 55}},
         "investigate-tick": {"task": "thadam.investigate_tick", "schedule": 30.0, "args": [settings.postgres_db]},
         "monitor-tick": {"task": "thadam.monitor_tick", "schedule": 30.0, "args": [settings.postgres_db]},
         "campaign-tick": {"task": "thadam.campaign_tick", "schedule": 60.0, "args": [settings.postgres_db]},
@@ -208,6 +212,16 @@ def classify_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return classifyflow.tick(settings)
+
+
+@celery_app.task(name="thadam.reading_tick")
+def reading_tick(db_name: str) -> dict | str:
+    """Stage 4 B11 (llm-worker only): read the complaints officers asked about."""
+    from app import reading
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return reading.tick(settings)
 
 
 @celery_app.task(name="thadam.campaign_tick")

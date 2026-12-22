@@ -101,11 +101,44 @@ const NOTICE_BADGE: Record<string, string> = {
   approved: 'st-ok', awaiting_approval: 'st-pending', preparing: 'st-pending', returned: 'lv-medium', failed: 'st-down',
 }
 
+type StepState = 'done' | 'now' | 'later' | 'blocked'
+
+/** The six steps of a draft notice (Stage 2 design W9). Each says in words where the case stands; nothing here can
+ * skip a step, because the server checks every one of them again. */
+function NoticeSteps({ record, latest, writing }: { record: CaseRecord; latest: NoticeRow | null; writing: 'details' | 'check' | null }) {
+  const { t } = useTranslation()
+  const approved = record.approval.state === 'approved'
+  const files = latest !== null && ['awaiting_approval', 'approved', 'returned'].includes(latest.state)
+  const steps: { key: string; state: StepState; detail: string }[] = [
+    { key: 'approved', state: approved ? 'done' : 'blocked',
+      detail: approved ? t('case.o.s.approved_yes', { by: record.approval.by ?? '', when: when(record.approval.at) }) : t('case.o.s.approved_no') },
+    { key: 'sealed', state: latest ? 'done' : approved ? 'later' : 'blocked', detail: t('case.o.s.sealed_how') },
+    { key: 'details', state: latest ? 'done' : writing === 'details' ? 'now' : approved ? 'later' : 'blocked', detail: t('case.o.s.details_how') },
+    { key: 'check', state: latest ? 'done' : writing === 'check' ? 'now' : approved ? 'later' : 'blocked', detail: t('case.o.s.check_how') },
+    { key: 'third', state: latest?.state === 'approved' ? 'done' : latest?.state === 'awaiting_approval' ? 'now'
+      : latest?.state === 'returned' ? 'blocked' : 'later', detail: t('case.o.s.third_how') },
+    { key: 'files', state: files ? 'done' : latest?.state === 'preparing' ? 'now' : 'later',
+      detail: files ? t('case.o.s.files_ready') : t('case.o.s.files_how') },
+  ]
+  return (
+    <ol className="steps" aria-label={t('case.o.s.title')}>
+      {steps.map((x, i) => (
+        <li key={x.key} className={`step-${x.state}`}>
+          <b>{i + 1}. {t(`case.o.s.${x.key}`)}</b>{' '}
+          <span className="small">({t(`case.o.s.state.${x.state}`)})</span>
+          <div className="small">{x.detail}</div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 function Notices({ record, me, onSessionEnded }: Props) {
   const { t } = useTranslation()
   const refusal = useRefusal()
   const list = useLoad(useCallback(() => getNotices(record.id), [record.id]), onSessionEnded)
   const [form, setForm] = useState<Prepared | null>(null)
+  const [stage, setStage] = useState<'details' | 'check'>('details')
   const [error, setError] = useState<string | null>(null)
   const [remark, setRemark] = useState('')
   const start = async () => {
@@ -113,6 +146,7 @@ function Notices({ record, me, onSessionEnded }: Props) {
     const r = await prepareNotice(record.id)
     if (r.kind === 'signed_out') return onSessionEnded()
     if (r.kind !== 'ok') return setError(refusal(r))
+    setStage('details')
     setForm(r.value)
   }
   const answer = async (n: NoticeRow, decision: 'approved' | 'returned') => {
@@ -124,18 +158,20 @@ function Notices({ record, me, onSessionEnded }: Props) {
     setRemark('')
     void list.reload()
   }
+  const latest = list.data?.notices[0] ?? null
   return (
     <section aria-labelledby="notices-title">
       <h2 id="notices-title" className="part">{t('case.o.title')}</h2>
       <p className="small">{t('case.o.what')}</p>
+      {list.data && <NoticeSteps record={record} latest={latest} writing={form ? stage : null} />}
       {me.role !== 'auditor' && !form && (
         <p className="rowacts"><button type="button" className="plain" onClick={() => void start()}>{t('case.o.start')}</button>
           <button type="button" className="linkish" onClick={() => void list.reload()}>{t('case.refresh')}</button></p>
       )}
       {error && <p className="err" role="alert">{error}</p>}
       {form && (
-        <NoticeForm record={record} prepared={form} onSessionEnded={onSessionEnded} onCancel={() => setForm(null)}
-          onDone={() => { setForm(null); void list.reload() }} />
+        <NoticeForm record={record} prepared={form} stage={stage} onStage={setStage} onSessionEnded={onSessionEnded}
+          onCancel={() => setForm(null)} onDone={() => { setForm(null); void list.reload() }} />
       )}
       <Loading state={list}>
         {list.data?.notices.length === 0 && !form && <p className="box body pad">{t('case.o.none')}</p>}
@@ -150,8 +186,10 @@ function Notices({ record, me, onSessionEnded }: Props) {
                 <a href={`/api/v1/notices/${n.id}/pdf`} download>{t('case.o.pdf')}</a>
               </div>
             )}
+            {n.state === 'awaiting_approval' && me.role !== 'reviewer' && <p className="small">{t('case.o.waits_third')}</p>}
             {me.role === 'reviewer' && n.state === 'awaiting_approval' && (
               <div>
+                <p className="small">{t('case.o.third_rule')}</p>
                 <label htmlFor={`n-remark-${n.id}`}>{t('case.a.remark')}</label>
                 <input id={`n-remark-${n.id}`} className="field" maxLength={2000} value={remark} onChange={(e) => setRemark(e.target.value)} />
                 <div className="actions">
@@ -168,10 +206,13 @@ function Notices({ record, me, onSessionEnded }: Props) {
 }
 
 const FIELDS = ['addressee_name', 'addressee_email', 'officer_name', 'officer_rank', 'authorisation_order_no'] as const
+type Fields = Record<(typeof FIELDS)[number], string>
 
-function NoticeForm({ record, prepared, onDone, onCancel, onSessionEnded }: {
+function NoticeForm({ record, prepared, stage, onStage, onDone, onCancel, onSessionEnded }: {
   record: CaseRecord
   prepared: Prepared
+  stage: 'details' | 'check'
+  onStage: (s: 'details' | 'check') => void
   onDone: () => void
   onCancel: () => void
   onSessionEnded: () => void
@@ -179,18 +220,23 @@ function NoticeForm({ record, prepared, onDone, onCancel, onSessionEnded }: {
   const { t } = useTranslation()
   const label = useLabel()
   const refusal = useRefusal()
-  const [v, setV] = useState({ addressee_name: '', addressee_email: '', officer_name: '', officer_rank: '', authorisation_order_no: '' })
+  const [v, setV] = useState<Fields>({ addressee_name: '', addressee_email: '', officer_name: '', officer_rank: '', authorisation_order_no: '' })
   const [date, setDate] = useState('')
   const [provisions, setProvisions] = useState(prepared.configured_provisions ?? '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const send = async (e: FormEvent) => {
+  // Step 3: the details are checked here first, then step 4 shows what will go into the draft before it is written.
+  const check = (e: FormEvent) => {
     e.preventDefault()
-    if (busy) return
     const blank = FIELDS.find((f) => !v[f].trim())
     if (blank) return setError(t(`refused.${blank}_required`))
     if (!date) return setError(t('refused.authorisation_order_date_required'))
     if (!provisions.trim()) return setError(t('refused.provisions_required'))
+    setError(null)
+    onStage('check')
+  }
+  const send = async () => {
+    if (busy) return
     setBusy(true)
     setError(null)
     const r = await draftNotice({ record_ids: [record.id], ...v, authorisation_order_date: date, provisions })
@@ -199,8 +245,35 @@ function NoticeForm({ record, prepared, onDone, onCancel, onSessionEnded }: {
     if (r.kind !== 'ok') return setError(refusal(r))
     onDone()
   }
+  if (stage === 'check') {
+    const rows: [string, string][] = [
+      [t('case.o.c.template'), `${prepared.template.code}${prepared.template.version ? ` v${prepared.template.version}` : ''} · ${t('case.o.c.placeholder')}`],
+      [t('case.o.c.category'), prepared.category ? label.pick(prepared.category.label_ps, prepared.category.label_ta) : t('case.o.c.category_server')],
+      [t('case.o.c.case'), `${record.complaint.ncrp_ack_no} · ${record.website.value}`],
+      [t('case.o.f.addressee_name'), v.addressee_name.trim()],
+      [t('case.o.f.addressee_email'), v.addressee_email.trim()],
+      [t('case.o.f.officer_name'), `${v.officer_name.trim()}, ${v.officer_rank.trim()}`],
+      [t('case.o.f.authorisation_order_no'), `${v.authorisation_order_no.trim()} · ${date}`],
+      [t('case.o.f.provisions'), provisions.trim()],
+      [t('case.o.c.evidence'), t('case.o.c.evidence_how')],
+    ]
+    return (
+      <section className="box body pad nform" aria-labelledby="ncheck-title">
+        <h3 id="ncheck-title">{t('case.o.c.title')}</h3>
+        <p className="warn2">{t('case.o.placeholder')}</p>
+        <dl className="facts">{rows.map(([k, x]) => <div key={k}><dt>{k}</dt><dd className="wrap">{x}</dd></div>)}</dl>
+        <p className="small">{t('case.o.c.note')}</p>
+        {error && <p className="err" role="alert">{error}</p>}
+        <div className="actions">
+          <button type="button" className="act" aria-disabled={busy} onClick={() => void send()}>{t('case.o.c.create')}</button>
+          <button type="button" className="plain" onClick={() => onStage('details')}>{t('case.o.c.back')}</button>
+          <button type="button" className="plain" onClick={onCancel}>{t('case.o.cancel')}</button>
+        </div>
+      </section>
+    )
+  }
   return (
-    <form className="box body pad nform" onSubmit={(e) => void send(e)} noValidate>
+    <form className="box body pad nform" onSubmit={check} noValidate>
       <p className="warn2">{t('case.o.placeholder')}</p>
       <p className="small">{t('case.o.subject', { subject: label.pick(prepared.template.subject_en, prepared.template.subject_ta) })}</p>
       {prepared.suggested_addressees.map((a) => (
@@ -226,7 +299,7 @@ function NoticeForm({ record, prepared, onDone, onCancel, onSessionEnded }: {
       <p className="small">{t('case.o.prov_note')}</p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="actions">
-        <button type="submit" className="act" aria-disabled={busy}>{t('case.o.make')}</button>
+        <button type="submit" className="act">{t('case.o.make')}</button>
         <button type="button" className="plain" onClick={onCancel}>{t('case.o.cancel')}</button>
       </div>
     </form>

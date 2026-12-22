@@ -1,20 +1,7 @@
 /* THADAM look (DECISIONS C48, replaces D13): cool slate canvas, white surfaces with a 1px line and a low shadow,
    deep navy for primary actions and the current place. One sans family for English and Tamil.
    Text/background pairs checked at 4.5:1 or more. Red/amber/green only for risk and status, always with words. */
-:root {
-  --navy: #14284b; --navy-ink: #1d4f91; --navy-tint: #e8eef7; --navy-line: #b9c8de; --on-navy: #ffffff; --on-navy-2: #d5dce8;
-  --page: #f3f5f8; --surface: #ffffff;
-  --sand-1: #f6f8fb; --sand-2: #eceff4; --line: #dce2ea; --line-strong: #7d8a9c; --field-line: #7d8a9c;
-  --ink: #101b2d; --ink-2: #4a5568;
-  --ok-ink: #1d5a33; --ok-bg: #e5f3ea; --ok-line: #8cc19e;
-  --bad-ink: #9b2219; --bad-bg: #fcebe8; --bad-line: #e0a39c;
-  --unk-ink: #46505e; --unk-bg: #eef1f5; --unk-line: #b8c1cd;
-  --lab-ink: #5a3b00; --lab-bg: #fdf4da; --lab-bar: #b07400; --lab-line: #ecd08a;
-  --shadow: 0 1px 2px rgba(16, 27, 45, .05), 0 2px 6px rgba(16, 27, 45, .04);
-  --r-ctl: 6px; --r-box: 10px;
-  --gutter: 24px; --tap: 40px;
-  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
-}
+/* Colour, spacing and shape values now live in tokens.css (frontend upgrade, Stage 3). */
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
 body {
@@ -189,7 +176,7 @@ button.plain:hover { background: var(--sand-1); border-color: var(--navy-ink); }
 .map select.field { width: 290px; padding: 3px 8px; }
 .map label { margin: 0; font-weight: 400; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .map .bad { color: var(--bad-ink); font-size: 12.5px; }
-.counts { display: flex; gap: 22px; padding: 10px 16px; margin: 10px 0 12px; }
+.counts { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 10px 16px; margin: 10px 0 12px; } /* wraps at 360 px in Tamil (Stage 8) */
 .counts div { font-size: 13px; color: var(--ink-2); }
 .counts b { display: block; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
@@ -211,7 +198,7 @@ button.plain:hover { background: var(--sand-1); border-color: var(--navy-ink); }
 
 /* F15 Triage queue and Case view (wireframes 03 and 04). Red/amber/green only for risk and status, always with words. */
 .lv-low { color: var(--ok-ink); background: var(--ok-bg); border-color: var(--ok-line); }
-.lv-medium { color: var(--lab-ink); background: var(--lab-bg); border-color: #d9b45c; }
+.lv-medium { color: var(--mid-ink); background: var(--mid-bg); border-color: var(--mid-line); } /* C55 d: no longer the LAB amber */
 .lv-high { color: var(--bad-ink); background: var(--bad-bg); border-color: var(--bad-line); }
 .lv-critical { color: #ffffff; background: var(--bad-ink); border-color: var(--bad-ink); }
 .wrap { overflow-wrap: anywhere; }
@@ -219,7 +206,9 @@ button.plain:hover { background: var(--sand-1); border-color: var(--navy-ink); }
 .pad { padding: 8px 12px; margin: 8px 0; }
 a { color: var(--navy-ink); text-underline-offset: 3px; }
 a:hover { color: var(--navy); }
-.queue .filters { display: grid; grid-template-columns: minmax(0, 1fr) 170px 225px auto; gap: 14px; align-items: end; margin-bottom: 10px; }
+.queue .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 10px; }
+.queue .filters > div { flex: 1 1 10rem; min-width: 0; }
+.queue .filters > div:first-child { flex: 3 1 16rem; }
 .queue .filters label { margin-top: 0; }
 .queue td, .queue th, .case td, .case th { padding: var(--s-4); font-size: 15px; }
 .queue .badge, .case .badge { white-space: normal; }
@@ -294,12 +283,6 @@ td.wrap { overflow-wrap: anywhere; }
 /* C50 Components after the UX4G patterns (button, input, tabs, chips, context alert, badge, breadcrumb, text size),
    read on ux4g.gov.in on 17 Dec. Own CSS written from the measured sizes; no UX4G file, class or colour is copied.
    THADAM keeps its navy (C48): UX4G's violet is not used. */
-:root {
-  --r-box: 12px; --r-field: 8px;
-  --btn-line: #6b86b0;                      /* outlined button edge, 3.71:1 on white */
-  --shadow: 0 1px 2px rgba(16, 27, 45, .06), 0 1px 2px rgba(16, 27, 45, .04);      /* UX4G level 1: cards at rest */
-  --shadow-2: 0 4px 8px rgba(16, 27, 45, .08), 0 1px 2px rgba(16, 27, 45, .06);    /* level 2: raised, hover */
-}
 
 /* Buttons: primary (solid), outlined, tonal, text. 40 px, 6 px corners, label 15 px semibold. */
 button.act, button.out, button.plain, button.mini {
@@ -432,9 +415,14 @@ img, svg { max-width: 100%; }
   .tsize { padding: 1px; } .tsize button { min-height: 44px; min-width: 44px; }
   button.act, button.plain, .field { min-height: 44px; }
   nav a { min-height: 44px; }
-  td a, td button.linkish { display: inline-flex; align-items: center; min-height: 44px; }
+  td a, td button.linkish { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
   select, input[type='text'], input[type='search'], input[type='number'], input:not([type]), input[type='file'] { min-height: 44px; }
   label.radio { min-height: 44px; align-items: center; margin: 0; }
+  /* Stage 8 (360 px check): download links and short link-buttons ("திற") reach 44 x 44 too. */
+  a[download] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  button.linkish { min-width: 44px; }
+  /* Links that are a list item's own line (website History, search hits): 44 px tall rows. */
+  main li > a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

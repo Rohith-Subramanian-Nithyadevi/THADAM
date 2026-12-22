@@ -1,0 +1,9 @@
+.hash { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-2); position: relative; max-width: 100%; }
+.label { color: var(--color-text-2); font-size: var(--text-xs); }
+.value { font-family: var(--font-mono); font-size: 13px; background: var(--color-surface-2); border: 1px solid var(--color-line);
+  border-radius: 4px; padding: 0 4px; }
+.copy { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--color-line);
+  border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-primary-ink); cursor: pointer; }
+.copy:hover { background: var(--color-primary-tint); }
+.done { color: var(--color-text-2); font-size: var(--text-xs); }
+@media (pointer: coarse), (max-width: 600px) { .copy { width: 44px; height: 44px; } }

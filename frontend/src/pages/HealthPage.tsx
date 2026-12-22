@@ -73,7 +73,8 @@ export default function HealthPage({ me, loading, result, onCheck, onSwitched, o
         <>
           <NetworkSwitch me={me} mode={answer.network_mode} setting={answer.network_setting} onSwitched={onSwitched}
             onSessionEnded={onSessionEnded} />
-          <div className="box">
+          {/* "list": the table scrolls inside its own box on a phone, not the page (Stage 8, 360 px). */}
+          <div className="box list">
             <table>
               <thead>
                 <tr>

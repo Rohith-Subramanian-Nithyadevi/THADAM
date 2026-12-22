@@ -1,0 +1,23 @@
+.scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--color-line); border-radius: var(--radius-field); background: var(--color-surface); }
+.scroll[aria-busy='true'] { opacity: .65; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.caption { text-align: left; padding: var(--s-3) var(--s-4); font-weight: 600; caption-side: top; }
+.table th, .table td { padding: var(--row-pad-y) var(--s-3); border-top: 1px solid var(--color-line); text-align: left; vertical-align: top; }
+.table thead th { background: var(--color-surface-2); color: var(--color-text-2); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.rowHead { font-weight: 600; color: var(--color-text); }
+.table tbody tr:hover { background: var(--color-surface-2); }
+.selected, .table tbody tr.selected:hover { background: var(--color-primary-tint); }
+.end { text-align: right !important; font-variant-numeric: tabular-nums; }
+.check { width: 44px; text-align: center !important; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary); }
+.sortBtn { display: inline-flex; align-items: center; gap: var(--s-1); padding: 0; border: 0; background: none; font: inherit; color: inherit;
+  cursor: pointer; min-height: 28px; }
+.sortBtn:hover { color: var(--color-primary); }
+th[aria-sort='ascending'] .sortBtn, th[aria-sort='descending'] .sortBtn { color: var(--color-primary); }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin-top: var(--s-3);
+  color: var(--color-text-2); font-size: var(--text-sm); }
+.pagerBtns { display: inline-flex; gap: var(--s-2); }
+
+@media (max-width: 600px) { .secondary { display: none; } }
+@media (pointer: coarse), (max-width: 600px) { .check input { width: 24px; height: 24px; } }

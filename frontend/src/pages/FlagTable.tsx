@@ -19,11 +19,16 @@ export default function FlagTable({ flags, name, empty, me, onChanged, onSession
   const refusal = useRefusal()
   const [open, setOpen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // One remark box open at a time; its words go with the next Confirm or Reject on that reason.
+  const [writing, setWriting] = useState<string | null>(null)
+  const [remark, setRemark] = useState('')
   const mark = async (f: Flag, state: 'confirmed' | 'rejected') => {
     setError(null)
-    const r = await confirmFlag(f.id, state)
+    const words = writing === f.rule_code ? remark.trim() : ''
+    const r = await confirmFlag(f.id, state, words || undefined)
     if (r.kind === 'signed_out') return onSessionEnded()
     if (r.kind !== 'ok') return setError(refusal(r))
+    if (words) { setWriting(null); setRemark('') }
     onChanged()
   }
   return (
@@ -56,6 +61,7 @@ export default function FlagTable({ flags, name, empty, me, onChanged, onSession
                         {f.human
                           ? t(`case.human.${f.human.state}${f.human.current ? '' : '_old'}`, { by: f.human.by })
                           : t('case.human.pending')}
+                        {f.human?.remark && <div className="wrap">{t('case.human.remark', { remark: f.human.remark })}</div>}
                       </div>
                     )}
                     {me.role !== 'auditor' && f.applicable && f.result !== null && (
@@ -65,6 +71,15 @@ export default function FlagTable({ flags, name, empty, me, onChanged, onSession
                             aria-label={t(`case.mark.${s}_one`, { what: label.pick(f.title_en, f.title_ta) })}
                             onClick={() => void mark(f, s)}>{t(`case.mark.${s}`)}</button>
                         ))}
+                        <button type="button" className="linkish" aria-expanded={writing === f.rule_code}
+                          aria-label={t('case.mark.remark_one', { what: label.pick(f.title_en, f.title_ta) })}
+                          onClick={() => { setWriting(writing === f.rule_code ? null : f.rule_code); setRemark('') }}>{t('case.mark.remark')}</button>
+                        {writing === f.rule_code && (
+                          <div>
+                            <label htmlFor={`fr-${f.id}`} className="small">{t('case.mark.remark_label')}</label>
+                            <input id={`fr-${f.id}`} className="field" maxLength={2000} value={remark} onChange={(e) => setRemark(e.target.value)} />
+                          </div>
+                        )}
                       </div>
                     )}
                   </td>

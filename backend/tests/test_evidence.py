@@ -382,6 +382,33 @@ def test_roles(visited, client, settings, clock, db, role, make_code, read_code)
     assert client.post(f"{API}/evidence-bundles/{bid}/verify").status_code == read_code
     assert client.post(f"{API}/evidence-bundles/verify-file", content=b"x").status_code == read_code
     assert client.get(f"{API}/evidence-bundles/{bid}/certificate.docx").status_code == read_code
+    assert client.get(f"{API}/evidence-bundles").status_code == read_code
+
+
+def test_every_bundle_in_one_list_newest_first(visited, client, db):
+    """Stage 6 (B13): all sealed bundles across cases, with the case they belong to; search and pages."""
+    rid = record_id(db)
+    other = q(db, "SELECT id FROM app.record WHERE id <> %s ORDER BY id LIMIT 1", rid)[0][0]
+    first, second, third = make(client, rid), make(client, other), make(client, rid)
+    r = client.get(f"{API}/evidence-bundles")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    got = r.json()
+    assert got["total"] == 3 and [b["id"] for b in got["bundles"]] == \
+        [third["bundle"]["id"], second["bundle"]["id"], first["bundle"]["id"]]
+    top = got["bundles"][0]
+    ack, site = q(db, "SELECT c.ncrp_ack_no, i.value_norm FROM app.record r JOIN app.complaint c ON c.id = r.complaint_id "
+                      "JOIN app.indicator i ON i.id = r.indicator_id WHERE r.id = %s", rid)[0]
+    assert top == {"id": third["bundle"]["id"], "record_id": rid, "ncrp_ack_no": ack, "website": site,
+                   "manifest_sha256": third["bundle"]["manifest_sha256"], "has_wacz": third["bundle"]["has_wacz"],
+                   "created_by": third["bundle"]["created_by"], "created_at": top["created_at"], "synthetic": True,
+                   "notice": None}
+    assert [b["id"] for b in client.get(f"{API}/evidence-bundles", params={"find": "quickprofit-trade"}).json()["bundles"]] \
+        == [third["bundle"]["id"], first["bundle"]["id"]]
+    assert client.get(f"{API}/evidence-bundles", params={"find": "%"}).json()["total"] == 0     # taken as written
+    page = client.get(f"{API}/evidence-bundles", params={"limit": 2, "offset": 2}).json()
+    assert page["total"] == 3 and [b["id"] for b in page["bundles"]] == [first["bundle"]["id"]]
+    for bad in ({"limit": 0}, {"limit": 201}, {"offset": -1}, {"find": "x" * 201}):
+        assert client.get(f"{API}/evidence-bundles", params=bad).status_code == 422
 
 
 def test_unknown_ids_and_empty_uploads(visited, client):

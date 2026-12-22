@@ -1,0 +1,48 @@
+/* Shell additions for the frontend upgrade (Stage 3): menu groups, skip link, focus target. */
+
+/* Skip link: first thing a keyboard reaches; hidden until it has focus. */
+.skip { position: absolute; left: var(--s-3); top: -100px; z-index: 10; padding: var(--s-2) var(--s-4); background: var(--color-primary);
+  color: var(--color-on-primary); border-radius: var(--radius-control); font-weight: 600; text-decoration: none; }
+.skip:focus { top: var(--s-3); }
+@media (pointer: coarse), (max-width: 600px) { .skip { display: inline-flex; align-items: center; min-height: 44px; } }
+
+/* The work area takes focus after a menu choice; it is not a control, so no focus ring on it. */
+main:focus { outline: none; }
+
+/* Group headings in capitals with spacing (C55 a); the words stay readable for Tamil (no capitals in Tamil). */
+nav .sect { text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+:lang(ta) nav .sect { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+/* On a phone the menu is a single sideways row: groups dissolve into it (their headings are hidden there). */
+@media (max-width: 900px) {
+  nav .nav-group { display: contents; }
+}
+
+/* ---------------------------------------------------------------- Stage 6: review workspace, notice steps */
+kbd { font: 600 12px/1 var(--mono, ui-monospace, monospace); color: var(--ink); background: var(--surface, #fff);
+  border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; }
+.case .casenav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: 0 0 var(--s-3); font-size: 14px; }
+.case .casenav button[disabled] { opacity: .55; cursor: not-allowed; }
+.case .keys dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-2) var(--s-5); margin: 0 0 var(--s-3); }
+.case .keys dl > div { display: contents; }
+.case .keys dd { margin: 0; }
+.case label.radio kbd { margin-right: var(--s-1); }
+.case .attach { margin-top: var(--s-4); }
+.case .attach ul { margin: var(--s-2) 0 0; }
+.case .attach li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-1) 0; }
+.case .actions kbd { margin-left: var(--s-2); }
+ol.steps { list-style: none; padding: 0; margin: var(--s-3) 0 var(--s-4); display: grid; gap: var(--s-2); }
+ol.steps li { border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r-ctl); padding: var(--s-2) var(--s-4); background: var(--surface, #fff); }
+ol.steps li.step-done { border-left-color: var(--ok-ink); }
+ol.steps li.step-now { border-left-color: var(--navy); }
+ol.steps li.step-blocked { border-left-color: var(--line-strong); border-left-style: dashed; }
+@media (max-width: 600px) {
+  .case .casenav button { min-height: 44px; }
+}
+
+/* Stage 7: the global search bar, a full-width strip under the header on the same gutter (B8). */
+.gsearch { flex: none; display: flex; gap: var(--s-2, 8px); align-items: center; background: var(--surface);
+  border-bottom: 1px solid var(--line); padding: 6px var(--gutter); }
+.gsearch .field { flex: 1 1 auto; max-width: 36rem; min-height: 40px; margin: 0; }
+.gsearch .act { min-height: 40px; }
+@media (max-width: 600px) { .gsearch .field, .gsearch .act { min-height: 44px; } }

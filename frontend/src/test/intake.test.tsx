@@ -61,10 +61,10 @@ describe('Intake: who sees it', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Intake' })).toBeTruthy()
   })
 
-  it.each([['Admin', ME_ADMIN], ['Auditor', ME_AUDITOR]])('%s has no Intake and /intake shows System health', async (_, me) => {
+  it.each([['Admin', ME_ADMIN], ['Auditor', ME_AUDITOR]])('%s has no Intake and /intake shows Today', async (_, me) => {
     serve(fetchMock, { 'GET /api/v1/auth/me': [me, 200], 'GET /api/v1/health': [HEALTHY, 200] })
     render(<App />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'System health' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
     expect(within(nav).queryByRole('link', { name: 'Intake' })).toBeNull()
     expect(calls('GET', '/api/v1/batches')).toEqual([])
@@ -275,6 +275,9 @@ describe('Intake: one file', () => {
       ...extra,
     })
     await userEvent.click(within(rowOf(table, done.file_name)).getByRole('button', { name: 'Open' }))
+    // Stage 4 (C56): a file opens on its own page; its rows are the third tab.
+    expect(window.location.pathname).toBe(`/intake/${done.id}`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Rows and set aside' }))
     return await screen.findByRole('table', { name: 'Rows' })
   }
 
@@ -319,14 +322,15 @@ describe('Intake: one file', () => {
       [`GET /api/v1/batches/${failed.id}/rows?offset=0&limit=100`]: [{ rows: [] }, 200],
     })
     await userEvent.click(within(rowOf(table, failed.file_name)).getByRole('button', { name: 'Open' }))
-    expect((await screen.findByRole('alert')).textContent).toBe(
+    await userEvent.click(await screen.findByRole('button', { name: 'Rows and set aside' }))
+    expect((await screen.findByText(/^This file stopped/)).textContent).toBe(
       'This file stopped: Stopped after 3 attempts: OperationalError: server closed the connection')
     expect(screen.queryByRole('button', { name: /Restart/ })).toBeNull()
   })
 
-  it('Back to Intake returns to the list', async () => {
+  it('the breadcrumb returns to the list', async () => {
     await openFile()
-    await userEvent.click(screen.getByRole('button', { name: 'Back to Intake' }))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('link', { name: 'Intake' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Intake' })).toBeTruthy()
   })
 })
@@ -341,6 +345,7 @@ describe('Intake in Tamil', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('புகார் கோப்புகள்')
     expect(within(table).getAllByText('முடிந்தது').length).toBeGreaterThan(0)
     await userEvent.click(within(rowOf(table, BATCHES[2].file_name)).getByRole('button', { name: 'திற' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'வரிசைகள், ஒதுக்கியவை' }))
     expect(await screen.findByText('Suspect_UPI_ID நெடுவரிசையில் உள்ள கலம் விரிதாள் சூத்திரம் போலத் தொடங்குகிறது')).toBeTruthy()
     expect(screen.getByText('Acknowledgement_No இல்லை')).toBeTruthy()
   })

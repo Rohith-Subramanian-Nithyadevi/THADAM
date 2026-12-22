@@ -25,7 +25,8 @@ describe('translations', () => {
   })
 
   it('Tamil strings are really Tamil (except names kept in English)', () => {
-    const keepEnglish = new Set(['app.name', 'lang.en', '_meta.status'])
+    // 'AI' is the short mark the Tamil screens already use inside sentences; range_open is numbers only.
+    const keepEnglish = new Set(['app.name', 'lang.en', '_meta.status', 'ui.ai.chip', 'ui.ai.prefix', 'ui.table.range_open'])
     for (const [k, v] of Object.entries(t)) {
       if (keepEnglish.has(k)) continue
       expect(String(v), k).toMatch(/[஀-௿]/)

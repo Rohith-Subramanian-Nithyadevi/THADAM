@@ -24,7 +24,12 @@ it('shows the change with its level in words, before and after, and the export l
   expect(within(table).getByText('High')).toBeTruthy()
   expect(within(table).getByText('upi_vpa:festival.deals1@labupi')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Download Excel' }).getAttribute('href')).toBe('/api/v1/alerts.xlsx?state=open')
-  expect(screen.getByRole('button', { name: 'Check festival-deals-shop.test now' })).toBeTruthy()
+  // Stage 7 (C59): the website opens its profile in THADAM; the watched sites are on their own tab.
+  expect(within(table).getByRole('link', { name: 'festival-deals-shop.test' }).getAttribute('href')).toBe('/websites/9')
+  fireEvent.click(screen.getByRole('button', { name: /^Watched websites/ }))
+  expect(window.location.search).toBe('?tab=watched')
+  expect(await screen.findByRole('button', { name: 'Check festival-deals-shop.test now' })).toBeTruthy()
+  window.history.replaceState(null, '', '/')
 })
 
 it('an auditor reads but cannot acknowledge or check', async () => {
@@ -32,7 +37,10 @@ it('an auditor reads but cannot acknowledge or check', async () => {
   render(<MonitoringPage me={me('auditor')} onSessionEnded={() => undefined} />)
   await screen.findByRole('table', { name: 'Alerts' })
   expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Watched websites/ }))
+  await screen.findByText('festival-deals-shop.test')
   expect(screen.queryByRole('button', { name: /Check .* now/ })).toBeNull()
+  window.history.replaceState(null, '', '/')
 })
 
 it('the case view offers to start watching a website that is not watched', async () => {

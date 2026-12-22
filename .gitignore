@@ -17,3 +17,6 @@ lab-output/
 *.safetensors
 # Owner's capture of the NCRP portal: holds a real person's details, never commit
 /input_ncrp/
+
+# Local authenticator setup page built from demo-accounts.txt (never commit)
+demo-totp-qr.html

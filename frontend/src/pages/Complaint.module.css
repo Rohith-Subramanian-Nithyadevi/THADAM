@@ -1,0 +1,63 @@
+/* Stage 4 screens: one daily file (BatchPage) and the Complaint Intelligence layer (ComplaintPage). C48-C50 look:
+   white cards, 1px lines, navy only for the current place and primary actions; group colours of highlights are
+   light fills with a coloured underline, never red/amber/green (those are kept for risk and status). */
+.page { display: flex; flex-direction: column; gap: var(--s-4); }
+.crumbs { font-size: var(--text-sm); color: var(--color-text-2); margin-bottom: var(--s-2); overflow-wrap: anywhere; }
+.crumbs a { color: var(--color-primary); }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--s-3); }
+.pn { display: flex; align-items: center; gap: var(--s-3); }
+.pn a, .off { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-2); }
+.off { color: var(--color-text-2); }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+.col { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.col > :global(.box) { margin: 0; }
+@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* progress */
+.steps { list-style: none; margin: var(--s-3) 0; padding: 0; counter-reset: step; }
+.step { display: grid; grid-template-columns: minmax(10rem, 14rem) auto minmax(0, 1fr); gap: var(--s-2) var(--s-3);
+  align-items: baseline; padding: var(--s-3) 0; border-bottom: 1px solid var(--color-line); counter-increment: step; }
+.step:last-child { border-bottom: 0; }
+.stepName { font-weight: 600; }
+.stepName::before { content: counter(step) ". "; color: var(--color-text-2); font-weight: 400; }
+.stepText { font-size: var(--text-sm); color: var(--color-text); }
+@media (max-width: 700px) { .step { grid-template-columns: minmax(0, 1fr) auto; } .stepText { grid-column: 1 / -1; } }
+
+.find { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.find input { min-width: 16rem; flex: 1 1 16rem; max-width: 28rem; }
+
+/* complaint text */
+.text { white-space: pre-wrap; line-height: 1.7; max-height: 28rem; overflow: auto; }
+.mark { background: var(--color-surface-2); color: inherit; padding: 0 1px; border-bottom: 2px solid var(--color-line-strong);
+  cursor: pointer; scroll-margin: 4rem; }
+.g_web { border-bottom-color: var(--color-primary); background: var(--color-primary-tint); }
+.g_money { border-bottom-style: double; border-bottom-width: 3px; border-bottom-color: var(--color-text); background: var(--color-surface-3); }
+.g_contact { border-bottom-color: var(--color-text-2); }
+.g_own { border-bottom-style: dashed; }
+.mark[data-on] { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.sub h3 { font-size: var(--text-sm); margin: var(--s-3) 0 var(--s-1); }
+
+/* identifiers */
+.group h3 { font-size: var(--text-md); margin: var(--s-4) 0 var(--s-2); }
+.ids { list-style: none; margin: 0; padding: 0; }
+.id { padding: var(--s-3); border: 1px solid var(--color-line); border-radius: var(--radius-control); margin-bottom: var(--s-2);
+  background: var(--color-surface); }
+.id:focus { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.id[data-on] { border-color: var(--color-primary); }
+.id[data-rejected] .value { text-decoration: line-through; color: var(--color-text-2); }
+.idTop { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2); }
+.value { overflow-wrap: anywhere; font-weight: 600; }
+.idMeta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); margin-top: var(--s-1); }
+.officer { margin: var(--s-2) 0 0; padding-left: var(--s-2); border-left: 3px solid var(--human-edge, var(--color-primary));
+  font-size: var(--text-sm); }
+.acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
+.inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-2); }
+.inline input { flex: 1 1 14rem; min-width: 0; }
+.add { display: grid; gap: var(--s-1); margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--color-line); }
+.add h3 { margin: 0; font-size: var(--text-md); }
+.add label { margin-top: var(--s-2); }
+.addBar { margin-top: var(--s-4); display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+.points { margin: var(--s-1) 0 var(--s-2); padding-left: 1.2rem; }
+.points li { margin-bottom: var(--s-1); }
+.inline :global(.field), .find :global(.field) { width: auto; }
+.inline select:global(.field) { flex: 1 1 14rem; min-width: 0; }

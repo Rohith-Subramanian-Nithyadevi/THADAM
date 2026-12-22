@@ -19,7 +19,7 @@ def queue(client, **params):
 
 def test_before_scoring_every_website_waits_and_is_shown_as_not_scored(queued, client):  # noqa: F811
     got = queue(client)
-    assert got["counts"] == {"to_decide": 6, "to_approve": 0, "done": 0, "all": 6}
+    assert got["counts"] == {"to_decide": 6, "to_approve": 0, "done": 0, "all": 6, "returned": 0, "further": 0}
     assert all(r["score"] is None and r["step"] == "to_decide" and r["state"] == "under_review" for r in got["records"])
     assert queue(client, level="not_scored")["counts"]["all"] == 6
     assert queue(client, level="low")["records"] == []       # no score is never "low"
@@ -64,7 +64,7 @@ def test_steps_follow_decisions_and_approvals(visited, client, clock, db, settin
     decide(client, rid, "select_other_category", website_type="fake_investment_trading")
     got = queue(client, step="to_approve")
     assert [r["id"] for r in got["records"]] == [rid] and got["counts"] == \
-        {"to_decide": 5, "to_approve": 1, "done": 0, "all": 6}
+        {"to_decide": 5, "to_approve": 1, "done": 0, "all": 6, "returned": 0, "further": 0}
     assert got["records"][0]["website_type"]["label_ps"] and got["records"][0]["state"] == "modified"
     decide(client, rid, "add_remark", remarks="SYNTHETIC remark")           # a remark changes nothing
     assert queue(client, step="to_approve")["counts"]["to_approve"] == 1
@@ -75,6 +75,28 @@ def test_steps_follow_decisions_and_approvals(visited, client, clock, db, settin
     assert approve(client, rid).status_code == 201
     assert [r["id"] for r in queue(client, step="done")["records"]] == [rid]
     assert len(queue(client, step="all")["records"]) == 6
+
+
+def test_returned_and_further_examination_lists(visited, client, clock, db, settings):  # noqa: F811
+    """Stage 6 (B14): two views of "to decide" that the queue tabs need. Nothing else about the steps changes."""
+    rid = record_id(db)
+    other = next(r["id"] for r in queue(client)["records"] if r["id"] != rid)
+    decide(client, other, "requires_further_examination", remarks="SYNTHETIC look at the payment page")
+    decide(client, rid, "select_other_category", website_type="fake_investment_trading")
+    as_role(client, settings, clock, "reviewer")
+    assert approve(client, rid, "returned", remark="SYNTHETIC look again").status_code == 201
+    got = queue(client, step="returned")
+    assert [r["id"] for r in got["records"]] == [rid] and got["records"][0]["returned"] is True
+    assert got["counts"] == {"to_decide": 6, "to_approve": 0, "done": 0, "all": 6, "returned": 1, "further": 1}
+    further = queue(client, step="further")["records"]
+    assert [r["id"] for r in further] == [other] and further[0]["state"] == "needs_examination"
+    assert {r["id"] for r in queue(client)["records"]} >= {rid, other}       # both are still "to decide"
+    decide(client, other, "mark_benign_false_positive", remarks="SYNTHETIC checked")
+    assert queue(client, step="further")["records"] == []                    # a later decision ends the examination
+    one = client.get(f"{API}/output-records.csv", params={"step": "returned"})   # the export takes the same lists
+    assert one.status_code == 200, one.text
+    assert len([x for x in one.text.splitlines() if x.strip()]) == 2             # the header and the returned record
+    assert client.get(f"{API}/output-records.csv", params={"step": "further"}).json()["detail"] == "no_records"
 
 
 def test_find_batch_and_pages(visited, client, db):  # noqa: F811

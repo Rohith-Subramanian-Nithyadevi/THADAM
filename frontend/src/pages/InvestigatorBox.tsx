@@ -6,7 +6,10 @@ import { askInvestigator, listInvestigations, resultText } from '../investigator
 import { when } from '../components/CaseBits'
 import { useLoad, useRefusal } from '../components/load'
 
-export default function InvestigatorBox({ site, me, onSessionEnded }: { site: number; me: Me; onSessionEnded: () => void }) {
+// `level`: the heading level that fits where the box sits (Stage 8: on the website profile's Domain tab it follows the
+// page's h1 directly, so it is an h2 there; inside the Case view's Domain part it stays an h3).
+export default function InvestigatorBox({ site, me, onSessionEnded, level = 3 }: { site: number; me: Me; onSessionEnded: () => void; level?: 2 | 3 }) {
+  const Heading = level === 2 ? 'h2' : 'h3'
   const { t } = useTranslation()
   const state = useLoad(useCallback(() => listInvestigations(site), [site]), onSessionEnded)
   const refusal = useRefusal()
@@ -24,7 +27,7 @@ export default function InvestigatorBox({ site, me, onSessionEnded }: { site: nu
   }
   return (
     <div className="box">
-      <h3>{t('inv.title')}</h3>
+      <Heading>{t('inv.title')}</Heading>
       <p className="small">{t('inv.what')}</p>
       {officer && !open && <p><button type="button" className="plain" onClick={() => void ask()}>{t('inv.ask')}</button></p>}
       {error && <p className="err" role="alert">{error}</p>}

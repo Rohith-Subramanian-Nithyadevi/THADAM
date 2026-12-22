@@ -196,6 +196,14 @@ def test_content_holds_urls_evidence_hashes_and_placeholders(ready, client, db):
     assert bundle["manifest"]["record"]["approval"] == "approved"
 
 
+def test_the_bundle_list_names_the_notice_it_was_sealed_for(ready, client):
+    """Stage 6 (B13): a bundle sealed while writing a draft notice shows that notice in the evidence list."""
+    v = draft(client, ready).json()
+    rows = client.get(f"{API}/evidence-bundles").json()["bundles"]
+    mine = next(b for b in rows if b["id"] == v["content"]["evidence"][0]["bundle_id"])
+    assert mine["notice"] == {"id": v["id"], "ref_no": v["ref_no"]} and mine["record_id"] == ready
+
+
 def test_only_flags_a_person_confirmed_are_findings(ready, client, db):
     fid, title = q(db, "SELECT f.id, r.title_en FROM app.flag_result f JOIN app.score_run s ON s.id = f.score_run_id "
                        "JOIN cfg.rule r ON r.config_id = s.config_id AND r.rule_code = f.rule_code "
@@ -490,3 +498,16 @@ def test_lists_and_unknown_ids(written, ready, client):
 
 def test_order_date_is_a_date():
     assert notice.create.__name__ == "create" and isinstance(date.today(), date)
+
+
+def test_today_counts_a_written_draft_until_a_third_person_decides(written, client, clock, people):
+    """Stage 7 (B4): "N waiting for approval" on Today uses the same rule as the notice view."""
+    def waiting():
+        r = client.get(f"{API}/dashboard")
+        assert r.status_code == 200, r.text
+        return r.json()["notices"]["waiting_approval"]
+    states = [n["state"] for n in client.get(f"{API}/notices").json()["notices"]]
+    assert waiting() == states.count("awaiting_approval") == 1
+    as_user(client, people["r2"], clock)
+    assert approve(client, written)[0] == 201
+    assert waiting() == 0

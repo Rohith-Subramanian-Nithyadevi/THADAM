@@ -1,0 +1,77 @@
+/* THADAM design tokens (DECISIONS C48, C50, C55).
+   Layer 1, base values: the colours, spacing and shapes the owner approved (C48/C50), unchanged. legacy.css and the
+   screens built before the frontend upgrade use these names directly.
+   Layer 2, role tokens: what new components use. A theme (for example a dark one later) swaps layer 2 only.
+   Every text/background pair used together is checked at 4.5:1 or more (tools/contrast check, see STAGE3 report). */
+:root {
+  /* ---- layer 1: base values (C48, with the C50 changes to corners and shadow) ---- */
+  --navy: #14284b; --navy-ink: #1d4f91; --navy-tint: #e8eef7; --navy-line: #b9c8de; --on-navy: #ffffff; --on-navy-2: #d5dce8;
+  --page: #f3f5f8; --surface: #ffffff;
+  --sand-1: #f6f8fb; --sand-2: #eceff4; --line: #dce2ea; --line-strong: #7d8a9c; --field-line: #7d8a9c;
+  --ink: #101b2d; --ink-2: #4a5568;
+  --ok-ink: #1d5a33; --ok-bg: #e5f3ea; --ok-line: #8cc19e;
+  --bad-ink: #9b2219; --bad-bg: #fcebe8; --bad-line: #e0a39c;
+  --unk-ink: #46505e; --unk-bg: #eef1f5; --unk-line: #b8c1cd;
+  --lab-ink: #5a3b00; --lab-bg: #fdf4da; --lab-bar: #b07400; --lab-line: #ecd08a;
+  --btn-line: #6b86b0;                                                             /* outlined button edge, 3.71:1 on white */
+  --shadow: 0 1px 2px rgba(16, 27, 45, .06), 0 1px 2px rgba(16, 27, 45, .04);     /* level 1: cards at rest */
+  --shadow-2: 0 4px 8px rgba(16, 27, 45, .08), 0 1px 2px rgba(16, 27, 45, .06);   /* level 2: raised, hover */
+  --r-ctl: 6px; --r-field: 8px; --r-box: 12px;
+  --gutter: 24px; --tap: 40px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
+  /* New in the upgrade: an orange pair for Medium risk, so Medium is no longer the LAB MODE amber (C55 d). */
+  --mid-ink: #8a3c00; --mid-bg: #fdebdc; --mid-line: #e4a77c;
+
+  /* ---- layer 2: role tokens (new components use only these) ---- */
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--sand-1);
+  --color-surface-3: var(--sand-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--ink);
+  --color-text-2: var(--ink-2);
+  --color-primary: var(--navy);
+  --color-primary-ink: var(--navy-ink);
+  --color-primary-tint: var(--navy-tint);
+  --color-primary-line: var(--navy-line);
+  --color-on-primary: var(--on-navy);
+  --color-focus: var(--navy-ink);
+
+  /* Status families (always shown with words) */
+  --st-ok-ink: var(--ok-ink); --st-ok-bg: var(--ok-bg); --st-ok-line: var(--ok-line);
+  --st-bad-ink: var(--bad-ink); --st-bad-bg: var(--bad-bg); --st-bad-line: var(--bad-line);
+  --st-unk-ink: var(--unk-ink); --st-unk-bg: var(--unk-bg); --st-unk-line: var(--unk-line);
+  --st-wait-ink: var(--navy-ink); --st-wait-bg: #e6ecf5; --st-wait-line: #9fb2d0;
+  --st-warn-ink: var(--lab-ink); --st-warn-bg: var(--lab-bg); --st-warn-line: var(--lab-line); --st-warn-mark: var(--lab-bar);
+
+  /* Risk levels (meter + word + colour; never colour alone) */
+  --risk-critical-ink: #ffffff; --risk-critical-bg: var(--bad-ink); --risk-critical-line: var(--bad-ink);
+  --risk-high-ink: var(--bad-ink); --risk-high-bg: var(--bad-bg); --risk-high-line: var(--bad-line);
+  --risk-medium-ink: var(--mid-ink); --risk-medium-bg: var(--mid-bg); --risk-medium-line: var(--mid-line);
+  --risk-low-ink: var(--ok-ink); --risk-low-bg: var(--ok-bg); --risk-low-line: var(--ok-line);
+  --risk-none-ink: var(--unk-ink); --risk-none-bg: var(--unk-bg); --risk-none-line: var(--unk-line);
+  --risk-cell-on-critical: var(--bad-ink); --risk-cell-on-high: var(--bad-ink); --risk-cell-on-medium: var(--mid-ink);
+  --risk-cell-on-low: var(--ok-ink); --risk-cell-off: var(--line);
+
+  /* AI suggestion vs officer's decision (C55 d): AI never uses navy, red or green */
+  --ai-bg: #f1f3f6; --ai-edge: var(--line-strong); --ai-ink: var(--ink-2); --ai-label-bg: var(--surface);
+  --human-edge: var(--navy); --human-bg: var(--surface);
+
+  /* Shape, depth, type */
+  --radius-control: var(--r-ctl); --radius-field: var(--r-field); --radius-surface: var(--r-box); --radius-pill: 999px;
+  --elevation-1: var(--shadow); --elevation-2: var(--shadow-2);
+  --font-sans: 'Noto Sans', 'Noto Sans Tamil', system-ui, sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+  --text-xs: 12.5px; --text-sm: 14px; --text-md: 16px; --text-lg: 18px; --text-xl: 20px; --text-2xl: 24px;
+  --control-h: 40px;
+  --row-pad-y: var(--s-3);                                                         /* table density: comfortable */
+}
+
+/* Compact table density, chosen per officer (saved on this computer). */
+:root[data-density='compact'] { --row-pad-y: var(--s-2); }
+
+/* Touch screens and phones: 44 px targets (C48 e). */
+@media (pointer: coarse), (max-width: 600px) {
+  :root { --control-h: 44px; }
+}

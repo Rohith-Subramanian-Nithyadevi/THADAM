@@ -1,0 +1,13 @@
+.msg { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); border: 1px solid; border-radius: var(--radius-field);
+  line-height: 1.5; margin: var(--s-3) 0 0; }
+.mark { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; color: #fff; }
+.body { min-width: 0; overflow-wrap: anywhere; }
+.error { color: var(--st-bad-ink); background: var(--st-bad-bg); border-color: var(--st-bad-line); }
+.error .mark { background: var(--st-bad-ink); }
+.warning { color: var(--st-warn-ink); background: var(--st-warn-bg); border-color: var(--st-warn-line); }
+.warning .mark { background: var(--st-warn-mark); }
+.success { color: var(--st-ok-ink); background: var(--st-ok-bg); border-color: var(--st-ok-line); }
+.success .mark { background: var(--st-ok-ink); }
+.info { color: var(--color-text); background: var(--color-primary-tint); border-color: var(--color-primary-line); }
+.info .mark { background: var(--color-primary-ink); }
+:global(:lang(ta)) .msg { line-height: 1.7; }

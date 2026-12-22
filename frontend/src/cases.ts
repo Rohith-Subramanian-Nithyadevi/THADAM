@@ -36,14 +36,27 @@ export interface QueueRow {
   status: string
 }
 
+/** The queue tabs (Stage 6). "returned" and "further" are parts of "to_decide" that the server lists on their own. */
+export type QueueStep = Step | 'all' | 'returned' | 'further'
+export const QUEUE_STEPS: readonly QueueStep[] = ['to_decide', 'to_approve', 'returned', 'further', 'done', 'all']
+
 export interface Queue {
-  counts: Record<Step | 'all', number>
+  /** "returned" and "further" come from servers updated in Stage 6; an older answer leaves them out. */
+  counts: Record<Step | 'all', number> & Partial<Record<'returned' | 'further', number>>
   records: QueueRow[]
   offset: number
   limit: number
 }
 
-export interface QueueFilter { step: Step | 'all'; level: Level | 'not_scored' | ''; find: string; sort: 'risk' | 'newest' | 'oldest'; offset: number }
+export interface QueueFilter {
+  step: QueueStep
+  level: Level | 'not_scored' | ''
+  find: string
+  sort: 'risk' | 'newest' | 'oldest'
+  offset: number
+  /** The daily file (batch) number; empty for every file. */
+  batch?: string
+}
 export const QUEUE_PAGE = 50
 
 const isQueue = (x: unknown): x is Queue =>
@@ -53,6 +66,7 @@ export async function getQueue(f: QueueFilter): Promise<Call<Queue>> {
   const q = new URLSearchParams({ step: f.step, sort: f.sort, offset: String(f.offset), limit: String(QUEUE_PAGE) })
   if (f.level) q.set('level', f.level)
   if (f.find.trim()) q.set('find', f.find.trim())
+  if (f.batch && /^\d+$/.test(f.batch)) q.set('batch_id', f.batch)
   return toCall(await request('GET', `/api/v1/records?${q}`), 200, isQueue)
 }
 
@@ -111,6 +125,8 @@ export interface Correlation {
   status: { primary: string; secondary: string[]; facts: { status: string; source: string; reason: string | null; since: string }[] }
   reports: { complaints: number; batches: number; first: string | null; last: string | null }
   lookalikes: { domain: string; method: string; score: number; brand: string | null; direction: string }[]
+  indicator?: { id: number; type: string; value: string }
+  domain?: { registrable: string } | null
 }
 
 export interface CaptureRow { job_id: number; capture_id: number | null; state: string; outcome: string | null; finished_at: string | null; requested_at: string }
@@ -206,12 +222,26 @@ export interface Suggestion {
 export interface IndicatorRow { indicator_id: number; type: string; value: string; source_field: string; role: string; role_source: string }
 
 export interface Bundle { id: number; manifest_sha256: string; created_by: string; created_at: string; has_wacz: boolean }
+/** Stage 6 (B13): one row of the list of every sealed bundle. */
+export interface BundleRow extends Bundle {
+  record_id: number
+  ncrp_ack_no: string
+  website: string
+  synthetic: boolean
+  notice: { id: number; ref_no: string } | null
+}
+export interface BundleList { total: number; offset: number; limit: number; bundles: BundleRow[] }
+export const BUNDLES_PAGE = 50
+/** A file an officer attached to a decision: stored once, named by its SHA-256. */
+export interface EvidenceFile { sha256: string; mime: string; size: number; name: string }
 export interface PsItem { no: number; name: string; status: 'available' | 'not available'; value: unknown; files: string[]; reason?: string }
 export interface Checked { valid: boolean; files_checked: number; problems: { file: string; problem: string }[] }
 
 export interface NoticeRow { id: number; ref_no: string; created_at: string; created_by: string; state: string }
 export interface Prepared {
-  template: { code: string; subject_en: string; subject_ta: string }
+  template: { code: string; version?: number; subject_en: string; subject_ta: string }
+  /** The category the two officers decided (the server sends it; older answers may not). */
+  category?: { code: string; label_ps: string; label_ta: string }
   suggested_addressees: { role: string; name: string; email: string }[]
   configured_provisions: string | null
   label: string
@@ -252,10 +282,11 @@ export const getRiskProfile = (site: number) =>
 export const getOutput = (record: number) =>
   get(`/api/v1/records/${record}/output`, has<OutputRecord>('fields', 'action'))
 /** The address of the PS section C export of the list as it is filtered now. */
-export function exportUrl(kind: 'csv' | 'xlsx', f: Pick<QueueFilter, 'step' | 'level' | 'find'>): string {
+export function exportUrl(kind: 'csv' | 'xlsx', f: Pick<QueueFilter, 'step' | 'level' | 'find' | 'batch'>): string {
   const q = new URLSearchParams({ step: f.step })
   if (f.level) q.set('level', f.level)
   if (f.find.trim()) q.set('find', f.find.trim())
+  if (f.batch && /^\d+$/.test(f.batch)) q.set('batch_id', f.batch)
   return `/api/v1/output-records.${kind}?${q}`
 }
 export const getSuggestion = (record: number) =>
@@ -285,6 +316,39 @@ export async function loadList(code: string, file: File): Promise<Call<{ entries
     return { kind: 'unreachable' }
   }
 }
+/** Stage 6: every sealed bundle, newest first (B13). */
+export async function getAllBundles(f: { find?: string; offset?: number }): Promise<Call<BundleList>> {
+  const q = new URLSearchParams({ offset: String(f.offset ?? 0), limit: String(BUNDLES_PAGE) })
+  if (f.find?.trim()) q.set('find', f.find.trim())
+  const ok = (x: unknown): x is BundleList => has<BundleList>('total', 'bundles')(x) && Array.isArray((x as BundleList).bundles) &&
+    (x as BundleList).bundles.every((b) => obj(b) && typeof b.id === 'number' && typeof b.record_id === 'number' && typeof b.manifest_sha256 === 'string')
+  return toCall(await request('GET', `/api/v1/evidence-bundles?${q}`), 200, ok)
+}
+
+/** F12: a PNG, JPEG or PDF an officer attaches to a decision. The server reads the type from the bytes and keeps the
+ * file once; the decision then names it by its SHA-256. */
+export async function uploadEvidence(file: File): Promise<Call<EvidenceFile>> {
+  try {
+    const r = await fetch('/api/v1/evidence-files', {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json', 'Content-Type': 'application/octet-stream', 'X-Requested-With': 'thadam',
+        'X-File-Name': encodeURIComponent(file.name.slice(0, 200) || 'evidence'),
+      },
+      body: file,
+    })
+    const body: unknown = await r.json().catch(() => null)
+    const ok = (x: unknown): x is EvidenceFile => obj(x) && typeof x.sha256 === 'string' && /^[0-9a-f]{64}$/.test(x.sha256) &&
+      typeof x.mime === 'string' && typeof x.size === 'number'
+    const call = toCall({ status: r.status, body }, 201, ok)
+    return call.kind === 'ok' ? { kind: 'ok', value: { ...call.value, name: file.name } } : call
+  } catch {
+    return { kind: 'unreachable' }
+  }
+}
+
 /** F25: a bundle ZIP from anywhere is checked on the server and thrown away, never stored. */
 export async function verifyFile(file: File): Promise<Call<Checked & { bundle_id: number | null; manifest_sha256: string | null }>> {
   try {
@@ -318,8 +382,8 @@ export const decide = (rec: number, body: Record<string, unknown>) =>
   post(`/api/v1/records/${rec}/decisions`, body, has<{ state: ReviewState }>('decision_id', 'state'))
 export const approveRecord = (rec: number, decision: 'approved' | 'returned', remark?: string) =>
   post(`/api/v1/records/${rec}/approval`, { decision, ...(remark ? { remark } : {}) }, has<object>('approval_id'))
-export const confirmFlag = (flag: number, state: 'confirmed' | 'rejected') =>
-  post(`/api/v1/flags/${flag}/confirmation`, { state }, has<object>('confirmation_id'))
+export const confirmFlag = (flag: number, state: 'confirmed' | 'rejected', remark?: string) =>
+  post(`/api/v1/flags/${flag}/confirmation`, { state, ...(remark ? { remark } : {}) }, has<object>('confirmation_id'))
 export const makeBundle = (rec: number) =>
   post(`/api/v1/records/${rec}/evidence-bundles`, undefined, has<{ bundle: Bundle; manifest: { ps_items: PsItem[] } }>('bundle'))
 export const verifyBundle = (id: number) =>

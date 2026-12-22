@@ -1,0 +1,5 @@
+.pair { display: inline-flex; flex-direction: column; gap: 2px; font-family: var(--mono, ui-monospace, monospace); font-size: var(--text-sm, 13px); line-height: 1.3; }
+.line { display: inline-flex; white-space: pre; }
+.line > span { display: inline-block; min-width: 1ch; text-align: center; }
+.same { color: var(--ink-2, #4a5565); }
+.diff { color: var(--ink, #0f1b2d); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }

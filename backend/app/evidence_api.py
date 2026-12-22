@@ -7,7 +7,7 @@ evidence (C19). Making, downloading and verifying are each written to the audit 
 import tempfile
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app import evidence
 from app.audit import record_event
@@ -56,6 +56,33 @@ def list_bundles(record_id: int, response: Response, user: CurrentUser = Depends
                        (record_id,)).fetchall()
     response.headers["Cache-Control"] = "no-store"
     return {"bundles": [_summary(evidence.row(conn, i)) for (i,) in ids]}
+
+
+@router.get("/evidence-bundles")
+def all_bundles(response: Response, find: str | None = Query(default=None, max_length=200),
+                offset: int = Query(default=0, ge=0, le=1_000_000), limit: int = Query(default=50, ge=1, le=200),
+                user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
+    """Frontend Stage 6 (B13): every sealed bundle, newest first, with the case it belongs to and the draft notice it
+    was sealed for. Read only. `find` matches the acknowledgement number or the website address, as written."""
+    from app.triage_api import _like
+
+    args = {"find": _like(find), "offset": offset, "limit": limit}
+    where = ("WHERE %(find)s::text IS NULL OR c.ncrp_ack_no ILIKE %(find)s OR i.value_norm ILIKE %(find)s")
+    joins = ("FROM app.evidence_bundle b JOIN app.record r ON r.id = b.record_id "
+             "JOIN app.complaint c ON c.id = r.complaint_id JOIN app.indicator i ON i.id = r.indicator_id ")
+    total = conn.execute(f"SELECT count(*) {joins} {where}", args).fetchone()[0]
+    rows = conn.execute(
+        "SELECT b.id, b.record_id, c.ncrp_ack_no, i.value_norm, encode(b.manifest_sha256, 'hex'), "
+        "b.wacz_sha256 IS NOT NULL, u.username, b.created_at, c.is_synthetic, n.id, n.ref_no "
+        f"{joins} JOIN app.app_user u ON u.id = b.created_by "
+        "LEFT JOIN LATERAL (SELECT x.id, x.ref_no FROM app.notice_item ni JOIN app.notice x ON x.id = ni.notice_id "
+        "                   WHERE ni.bundle_id = b.id ORDER BY x.id LIMIT 1) n ON true "
+        f"{where} ORDER BY b.id DESC LIMIT %(limit)s OFFSET %(offset)s", args).fetchall()
+    response.headers["Cache-Control"] = "no-store"
+    return {"total": total, "offset": offset, "limit": limit, "bundles": [
+        {"id": r[0], "record_id": r[1], "ncrp_ack_no": r[2], "website": r[3], "manifest_sha256": r[4], "has_wacz": r[5],
+         "created_by": r[6], "created_at": r[7], "synthetic": r[8],
+         "notice": None if r[9] is None else {"id": r[9], "ref_no": r[10]}} for r in rows]}
 
 
 def _read(conn, settings: Settings, bundle_id: int) -> dict:

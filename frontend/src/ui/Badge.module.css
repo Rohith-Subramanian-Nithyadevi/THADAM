@@ -1,0 +1,14 @@
+.badge { display: inline-block; max-width: 100%; padding: 1px 10px; font-size: 13px; font-weight: 600; line-height: 1.45;
+  border: 1px solid; overflow-wrap: break-word; /* a short word never splits; only a word longer than the line breaks */ vertical-align: baseline; }
+:global(:lang(ta)) .badge { line-height: 1.5; }
+
+.plain, .review { border-radius: var(--radius-pill); }
+.status { border-radius: 3px; }
+.outcome { border-radius: var(--radius-control); background: var(--color-surface) !important; }
+
+.ok { color: var(--st-ok-ink); background: var(--st-ok-bg); border-color: var(--st-ok-line); }
+.bad { color: var(--st-bad-ink); background: var(--st-bad-bg); border-color: var(--st-bad-line); }
+.unknown { color: var(--st-unk-ink); background: var(--st-unk-bg); border-color: var(--st-unk-line); }
+.wait { color: var(--st-wait-ink); background: var(--st-wait-bg); border-color: var(--st-wait-line); }
+.warn { color: var(--st-warn-ink); background: var(--st-warn-bg); border-color: var(--st-warn-line); }
+.neutral { color: var(--color-text); background: var(--color-surface-3); border-color: var(--color-line); }
