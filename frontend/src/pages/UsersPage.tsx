@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   createUser, listUsers, resetTotp, updateUser, ROLES, type Call, type Me, type Role, type UserPatch, type UserRow,
 } from '../api'
+import { PageHead } from '../ui/Info'
 
 interface Props {
   me: Me
@@ -65,9 +66,7 @@ export default function UsersPage({ me, onSessionEnded }: Props) {
 
   return (
     <>
-      <h1>{t('users.title')}</h1>
-      <p className="what">{t('users.what')}</p>
-      <p className="next">{t('users.next')}</p>
+      <PageHead title={t('users.title')} info={[t('users.what'), t('users.next')]} />
 
       {flash && <p className="err" role="alert">{t(flash.key)}</p>}
       {users === null && !loadFailed && <p>{t('users.loading')}</p>}

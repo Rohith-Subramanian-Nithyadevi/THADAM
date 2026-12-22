@@ -24,7 +24,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from app import pii, portal
+from app import labdata, netmode, pii, portal
 from app.audit import record_event
 from app.config import Settings
 from app.db import connect
@@ -275,7 +275,12 @@ def _reject(conn: psycopg.Connection, user_id, sha: bytes, size: int, code: str,
 
 def receive(conn: psycopg.Connection, settings: Settings, user_id, file_name: str, data: bytes) -> Received:
     sha = hashlib.sha256(data).digest()
-    existing = conn.execute("SELECT id, state FROM app.batch WHERE file_sha256 = %s", (sha,)).fetchone()
+    in_lab = netmode.effective(conn, settings).network_mode == "lab"
+    netmode.show_all(conn)  # the same file may be here already as lab data
+    existing = conn.execute("SELECT id, state, is_lab FROM app.batch WHERE file_sha256 = %s", (sha,)).fetchone()
+    if existing and existing[2] and not in_lab:
+        labdata.mark(conn, [existing[0]], False, user_id)  # an officer uploaded it, so it is shown from now on (C61)
+        conn.commit()
     if existing and existing[1] != "mapping_required":
         return Received(existing[0], 200, True)
     try:

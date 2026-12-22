@@ -21,6 +21,7 @@ import { Message } from '../ui/Message'
 import { ErrorState, LoadingState, QueryView } from '../ui/States'
 import { BatchView, POLL_MS } from './IntakePage'
 import s from './Complaint.module.css'
+import { WithInfo } from '../ui/Info'
 
 const TABS = ['progress', 'complaints', 'rows'] as const
 type Tab = (typeof TABS)[number]
@@ -35,7 +36,7 @@ export default function BatchPage({ id, onSessionEnded }: { id: number; onSessio
   return (
     <div className="intake">
       <div role="navigation" aria-label={t('ci.crumbs')} className={s.crumbs}>
-        <Link to={href('intake')}>{t('nav.intake')}</Link>
+        <Link to={href('complaints')}>{t('nav.intake')}</Link>
         <span aria-hidden="true"> › </span>
         <span aria-current="page" className="mono">{batch.data?.file_name ?? `#${id}`}</span>
       </div>
@@ -123,7 +124,7 @@ function ProgressTab({ id }: { id: number }) {
   })
   return (
     <section className="box panel" aria-labelledby="prog-title">
-      <h2 id="prog-title">{t('ci.p.title')}</h2>
+      <WithInfo about={t('ci.p.title')} info={t('ci.p.note')}><h2 id="prog-title">{t('ci.p.title')}</h2></WithInfo>
       <div className="body">
         <QueryView query={q} lines={8}>
           {(p) => (
@@ -139,7 +140,6 @@ function ProgressTab({ id }: { id: number }) {
                   </li>
                 ))}
               </ol>
-              <p className="small">{t('ci.p.note')}</p>
             </>
           )}
         </QueryView>

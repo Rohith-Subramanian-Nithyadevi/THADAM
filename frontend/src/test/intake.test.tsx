@@ -55,18 +55,18 @@ describe('Intake: who sees it', () => {
   it('Analyst and Reviewer have Intake in the menu', async () => {
     await openIntake()
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(nav).getByRole('link', { name: 'Intake' }).getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByRole('link', { name: 'Complaints' }).getAttribute('aria-current')).toBe('page')
     cleanup()
     await openIntake({}, ME_REVIEWER)
-    expect(screen.getByRole('heading', { level: 1, name: 'Intake' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Upload a file' })).toBeTruthy()
   })
 
-  it.each([['Admin', ME_ADMIN], ['Auditor', ME_AUDITOR]])('%s has no Intake and /intake shows Today', async (_, me) => {
+  it.each([['Admin', ME_ADMIN], ['Auditor', ME_AUDITOR]])('%s cannot upload: /intake shows the Dashboard', async (_, me) => {
     serve(fetchMock, { 'GET /api/v1/auth/me': [me, 200], 'GET /api/v1/health': [HEALTHY, 200] })
     render(<App />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(nav).queryByRole('link', { name: 'Intake' })).toBeNull()
+    expect(!!within(nav).queryByRole('link', { name: 'Complaints' })).toBe(me === ME_AUDITOR)   // the Auditor reads the list
     expect(calls('GET', '/api/v1/batches')).toEqual([])
   })
 })
@@ -216,7 +216,7 @@ describe('Intake: column matching', () => {
     expect(JSON.parse(init.body)).toEqual({ name: 'District layout A', columns: {
       'Ack Number': 'Acknowledgement_No', 'Victim Phone': 'Complainant_Mobile', Details: 'Crime_Additional_Information',
       'Extra Column': null } })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Intake' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Upload a file' })).toBeTruthy()
     const sent = calls('POST', '/api/v1/batches')
     expect(sent).toHaveLength(2)
     expect(sent[1][1].body).toBe(file)
@@ -277,7 +277,7 @@ describe('Intake: one file', () => {
     await userEvent.click(within(rowOf(table, done.file_name)).getByRole('button', { name: 'Open' }))
     // Stage 4 (C56): a file opens on its own page; its rows are the third tab.
     expect(window.location.pathname).toBe(`/intake/${done.id}`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Rows and set aside' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Rows and corrections' }))
     return await screen.findByRole('table', { name: 'Rows' })
   }
 
@@ -322,7 +322,7 @@ describe('Intake: one file', () => {
       [`GET /api/v1/batches/${failed.id}/rows?offset=0&limit=100`]: [{ rows: [] }, 200],
     })
     await userEvent.click(within(rowOf(table, failed.file_name)).getByRole('button', { name: 'Open' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Rows and set aside' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Rows and corrections' }))
     expect((await screen.findByText(/^This file stopped/)).textContent).toBe(
       'This file stopped: Stopped after 3 attempts: OperationalError: server closed the connection')
     expect(screen.queryByRole('button', { name: /Restart/ })).toBeNull()
@@ -330,8 +330,8 @@ describe('Intake: one file', () => {
 
   it('the breadcrumb returns to the list', async () => {
     await openFile()
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('link', { name: 'Intake' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Intake' })).toBeTruthy()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('link', { name: 'Complaints' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Complaints' })).toBeTruthy()
   })
 })
 
@@ -342,10 +342,10 @@ describe('Intake in Tamil', () => {
       ['GET /api/v1/batches/7/rows?offset=0&limit=100']: [{ rows: ROWS }, 200],
     })
     await userEvent.click(screen.getByRole('button', { name: 'தமிழ்' }))
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('புகார் கோப்புகள்')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('கோப்பைப் பதிவேற்று')
     expect(within(table).getAllByText('முடிந்தது').length).toBeGreaterThan(0)
     await userEvent.click(within(rowOf(table, BATCHES[2].file_name)).getByRole('button', { name: 'திற' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'வரிசைகள், ஒதுக்கியவை' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'வரிசைகளும் திருத்தங்களும்' }))
     expect(await screen.findByText('Suspect_UPI_ID நெடுவரிசையில் உள்ள கலம் விரிதாள் சூத்திரம் போலத் தொடங்குகிறது')).toBeTruthy()
     expect(screen.getByText('Acknowledgement_No இல்லை')).toBeTruthy()
   })

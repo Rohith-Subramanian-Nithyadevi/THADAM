@@ -19,8 +19,17 @@ const CASES = {
   batches: [{ id: 7, file_name: 'SYNTHETIC_ncrp_2026-12-22.csv', state: 'completed_with_errors', rows: 40, ok: 38,
     quarantined: 1, errors: 1, uploaded_at: AT, completed_at: AT, synthetic: true }],
 }
+const C = { record_id: 41, revision_id: 9, ack_no: 'SYNTHETIC-1', category: 'Online Financial Fraud', sub_category: 'Investment', amount: '210000.00',
+  complaint_at: '2026-12-21T12:00:00+00:00', incident_at: '2026-12-21T06:00:00+00:00', district: 'Salem', website: 'trade.test', level: 'high', returned: true }
+const ANALYST = { ...CASES, desk: { complaints: 2, shared: { type: 'bank_account', others: 4 },
+  next: [C, { ...C, record_id: 42, ack_no: 'SYNTHETIC-2', amount: null, sub_category: 'Job fraud', website: 'jobs.test', level: null, returned: false }] } }
+const REVIEWER = { ...CASES, desk: { can_approve: 1, own_waiting: 1, rule_drafts: 2, growing: [{ id: 3, code: 'CMP-2026-0003', added: 2, websites: 6 }],
+  approvals: [{ record_id: 51, website: 'loan.test', decided_by: 'SYNTHETIC Analyst One', state: 'benign_false_positive', type_ps: null, type_ta: null, decided_at: AT, level: 'high' }] } }
+const AUDITOR = { ...CASES, desk: { chain: { at: AT, valid: true, checked: 1762 }, week: { decisions: 6, approvals: 4, text_opened: 9, refused: 2, failed_sign_ins: 0 },
+  most_opened: { name: 'SYNTHETIC Analyst One', count: 7 }, bundles: [{ id: 1, record_id: 51, created_at: AT, website: 'loan.test' }] } }
 const SYSTEM = { view: 'system', read_at: AT, ai: { waiting: 0 }, visits: VISITS,
-  batches: { by_state: { completed: 3, failed: 1 }, last: { state: 'completed', uploaded_at: AT } } }
+  batches: { by_state: { completed: 3, failed: 1 }, last: { state: 'completed', uploaded_at: AT } },
+  desk: { accounts: { locked: 1, not_set_up: 2 }, mode_since: null } }
 
 beforeEach(async () => {
   localStorage.clear()
@@ -39,81 +48,102 @@ const open = (me: unknown, path: string, routes: Record<string, Reply> = {}) => 
 const link = (name: string | RegExp) => screen.getByRole('link', { name })
 const at = (name: string | RegExp) => link(name).getAttribute('href')
 
-describe('Today', () => {
-  it('is the home page; every count opens its list, already filtered', async () => {
-    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [CASES, 200] })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
-    await screen.findByText('cases to decide')
-    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Today' }).getAttribute('aria-current')).toBe('page')
-    expect(at(/5\s+cases to decide/)).toBe('/queue?step=to_decide')
-    // Levels with nothing to decide are left out; Not scored stays (it is not low risk).
-    const levels = screen.getByRole('list', { name: 'To decide, by risk level' })
-    expect(within(levels).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['High3', '/queue?step=to_decide&level=high'], ['Medium1', '/queue?step=to_decide&level=medium'],
-      ['Not scored yet1', '/queue?step=to_decide&level=not_scored']])
-    expect(at(/2\s+decisions wait for a Reviewer's approval/)).toBe('/queue?step=to_approve')
-    expect(at(/1\s+case returned by a Reviewer/)).toBe('/queue?step=returned')
-    expect(at(/0\s+cases need further examination/)).toBe('/queue?step=further')
-    expect(screen.getByText('4 approved, 12 cases in all.')).toBeTruthy()
-    expect(at('SYNTHETIC_ncrp_2026-12-22.csv')).toBe('/intake/7')
-    expect(screen.getByText(/Done, some rows not saved · 40 rows, 38 saved · 2 rows not saved/)).toBeTruthy()
-    expect(at(/3\s+alerts not yet acknowledged/)).toBe('/monitoring')
-    expect(screen.getByText('(1 High, 2 Medium)')).toBeTruthy()
-    expect(at(/4\s+websites watched/)).toBe('/monitoring?tab=watched')
-    expect(at(/1\s+draft waits for approval by a third person/)).toBe('/notices?state=awaiting_approval')
-    // Failed visits: counted, each reason opens the websites whose last visit ended that way, and Unknown is not safe.
-    expect(screen.getByText('Visits that could not check the site: 3. Visits that worked: 7.')).toBeTruthy()
-    expect(at('Page unavailable: 2')).toBe('/websites?visit=page_unavailable')
-    expect(screen.getByText(/is Unknown, not safe/)).toBeTruthy()
-    expect(screen.getByText('2 complaints wait for the local model.')).toBeTruthy()
-    expect(at('Open System health')).toBe('/health')
-    expect(screen.getByRole('status').textContent).toMatch(/^Counts read at /)
+describe('Dashboard', () => {
+  it('an Analyst starts with the most urgent complaint; every number opens its list', async () => {
+    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [ANALYST, 200] })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '₹ 2,10,000 lost on trade.test' })).toBeTruthy()
+    expect(screen.getByText('2 complaints are waiting for your decision.')).toBeTruthy()
+    expect(screen.getByText('The Bank account in it is also in 4 other complaints.')).toBeTruthy()
+    expect(screen.getByText('Filed within a day of the loss.')).toBeTruthy()
+    expect(at('Open and decide')).toBe('/case/41')
+    expect(at(/^5\s+Websites to decide/)).toBe('/queue?step=to_decide')
+    expect(at(/^1\s+Sent back by a Reviewer/)).toBe('/queue?step=returned')
+    expect(at(/^0\s+Need more checking/)).toBe('/queue?step=further')
+    expect(at(/^2\s+Rows to correct/)).toBe('/intake/7?tab=rows')
+    // The next complaint: a missing amount and a missing score are said in words, never as 0 or low.
+    const next = within(screen.getByRole('list', { name: 'Next complaints' })).getByRole('link')
+    expect(next.getAttribute('href')).toBe('/case/42')
+    expect(next.textContent).toMatch(/Job fraud.*Loss not given.*jobs\.test.*Not scored yet/)
+    expect(screen.getByText('Done, some rows not saved. 38 of 40 complaints accepted')).toBeTruthy()
+    expect(screen.getByText('3 changes to look at. 4 websites are watched.')).toBeTruthy()
   })
 
-  it('reads the counts again on request', async () => {
+  it('says it in words when nothing is waiting', async () => {
+    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [{ ...ANALYST, batches: [], desk: { complaints: 0, next: [], shared: null } }, 200] })
+    expect(await screen.findByText('No complaint is waiting for a decision.')).toBeTruthy()
+    expect(screen.getByText('No file uploaded yet.')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Open and decide' })).toBeNull()
+  })
+
+  it('a Reviewer starts with the longest wait and is told about decisions they cannot approve', async () => {
     let calls = 0
-    open(ME_REVIEWER, '/', { 'GET /api/v1/dashboard': () => { calls += 1; return new Response(JSON.stringify(CASES), { status: 200 }) } })
-    await screen.findByText('decisions wait for approval by a Reviewer who did not make them')
-    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Read again' }))
+    open(ME_REVIEWER, '/', { 'GET /api/v1/dashboard': () => { calls += 1; return new Response(JSON.stringify(REVIEWER), { status: 200 }) } })
+    expect(await screen.findByRole('heading', { name: 'loan.test, decided by SYNTHETIC Analyst One' })).toBeTruthy()
+    expect(at('Check and approve')).toBe('/case/51')
+    expect(at(/^1\s+Decisions to approve/)).toBe('/queue?step=to_approve')
+    expect(at(/^1\s+Notices waiting for approval/)).toBe('/notices?state=awaiting_approval')
+    expect(at(/^2\s+Rule changes to check/)).toBe('/rules')
+    expect(at(/^3\s+High risk, not decided yet/)).toBe('/queue?step=to_decide&level=high')
+    expect(screen.getByText('1 decision you took part in needs another Reviewer.')).toBeTruthy()
+    expect(at('CMP-2026-0003')).toBe('/campaigns?id=3')
+    expect(screen.getByText('2 websites added this week, 6 in all')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     await waitFor(() => expect(calls).toBe(2))
   })
 
-  it('an Auditor sees the same cards, not addressed to them, and no Intake links', async () => {
-    open(ME_AUDITOR, '/', { 'GET /api/v1/dashboard': [CASES, 200] })
-    expect(await screen.findByRole('heading', { name: 'Waiting for a person' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'SYNTHETIC_ncrp_2026-12-22.csv' })).toBeNull()
-    expect(screen.getByText('SYNTHETIC_ncrp_2026-12-22.csv')).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Open Intake' })).toBeNull()
+  it('a Reviewer with nothing to approve is sent to the waiting notices; large numbers have commas', async () => {
+    const quiet = { ...REVIEWER, review: { ...CASES.review, to_decide_by_level: { ...CASES.review.to_decide_by_level, critical: 0, high: 123456 } },
+      desk: { ...REVIEWER.desk, can_approve: 0, own_waiting: 0, approvals: [] } }
+    open(ME_REVIEWER, '/', { 'GET /api/v1/dashboard': [quiet, 200] })
+    expect(await screen.findByRole('heading', { name: '1 notice is waiting for your approval' })).toBeTruthy()
+    expect(at('Check the notices')).toBe('/notices?state=awaiting_approval')
+    expect(at(/^1,23,456\s+High risk/)).toBe('/queue?step=to_decide&level=high')
   })
 
-  it('the Admin sees system counts only: no case counts, no file names, no search', async () => {
+  it('an Auditor sees whether the log is unbroken and can check it now', async () => {
+    open(ME_AUDITOR, '/', { 'GET /api/v1/dashboard': [AUDITOR, 200], 'POST /api/v1/audit/verify': [{ detail: 'x' }, 500] })
+    expect(await screen.findByRole('heading', { name: 'The activity log is unbroken' })).toBeTruthy()
+    expect(screen.getByText(/^1,762 entries checked/)).toBeTruthy()
+    expect(screen.getByText('No failed sign-ins.')).toBeTruthy()
+    expect(screen.getByText('SYNTHETIC Analyst One opened complaint text most often: 7 times.')).toBeTruthy()
+    expect(at('Check an evidence file')).toBe('/verify')
+    await userEvent.click(screen.getByRole('button', { name: 'Check the log now' }))
+    expect(await screen.findByText('The check could not be run. Try again.')).toBeTruthy()
+  })
+
+  it('says a broken or never checked log plainly', async () => {
+    open(ME_AUDITOR, '/', { 'GET /api/v1/dashboard': [{ ...AUDITOR, desk: { ...AUDITOR.desk, chain: { at: AT, valid: false, checked: 9 } } }, 200] })
+    expect(await screen.findByRole('heading', { name: 'The activity log is broken' })).toBeTruthy()
+    cleanup()
+    open(ME_AUDITOR, '/', { 'GET /api/v1/dashboard': [{ ...AUDITOR, desk: { ...AUDITOR.desk, chain: null } }, 200] })
+    expect(await screen.findByRole('heading', { name: 'The activity log has not been checked yet' })).toBeTruthy()
+  })
+
+  it('the Admin sees the system only: no case numbers, no file names, no search', async () => {
     open(ME_ADMIN, '/', { 'GET /api/v1/dashboard': [SYSTEM, 200] })
-    expect(await screen.findByText('Done: 3')).toBeTruthy()
-    expect(screen.getByText('Stopped: 1')).toBeTruthy()
-    expect(screen.getByText(/Case counts are not shown to the Admin \(decision C19\)/)).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: /Needs you|Waiting for a person/ })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Everything needed is working' })).toBeTruthy()
+    expect(screen.getByText('Not needed for the main work: Local AI model: Not working')).toBeTruthy()
+    expect(at(/^1\s+Accounts locked/)).toBe('/users')
+    expect(at(/^2\s+Accounts not set up yet/)).toBe('/users')
+    expect(screen.getByText('Files that stopped').parentElement!.textContent).toMatch(/^1/)
+    expect(screen.getByText(/^Now: Offline\./)).toBeTruthy()
     expect(screen.queryByRole('search')).toBeNull()
-    // The visit reasons are shown but do not open the website list, which the Admin may not see.
-    expect(screen.getByText('Page unavailable: 2')).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Page unavailable: 2' })).toBeNull()
-    expect(screen.getByText('A site that could not be checked is Unknown, not safe.')).toBeTruthy()
-    expect(screen.getByText('No complaint is waiting for the local model.')).toBeTruthy()
+    expect(screen.getAllByRole('link').some((a) => /queue|case|intake|websites/.test(a.getAttribute('href') ?? ''))).toBe(false)
   })
 
-  it('says so when the counts cannot be read, and never shows zeros instead', async () => {
+  it('says so when the facts cannot be read, and never shows zeros instead', async () => {
     open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [{ detail: 'x' }, 500] })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
-    await waitFor(() => expect(screen.queryByText('cases to decide')).toBeNull())
     expect(await screen.findByRole('button', { name: /try again/i })).toBeTruthy()
+    expect(screen.queryByText('Websites to decide')).toBeNull()
   })
 
   it('shows in Tamil', async () => {
     localStorage.setItem('thadam.language', 'ta')
     await i18n.changeLanguage('ta')
-    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [CASES, 200] })
-    expect(await screen.findByRole('heading', { level: 1, name: 'இன்று' })).toBeTruthy()
-    expect(await screen.findByText('வழக்குகளில் முடிவு தேவை')).toBeTruthy()
+    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [ANALYST, 200] })
+    expect(await screen.findByRole('heading', { level: 1, name: 'முகப்பு' })).toBeTruthy()
+    expect(await screen.findByText('2 புகார்கள் உங்கள் முடிவுக்காகக் காத்திருக்கின்றன.')).toBeTruthy()
   })
 })
 
@@ -129,7 +159,7 @@ describe('search', () => {
   }
 
   it('the box puts the text in the address; the results are grouped and link inside THADAM', async () => {
-    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [CASES, 200], 'GET /api/v1/search?q=quick': [HITS, 200] })
+    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [ANALYST, 200], 'GET /api/v1/search?q=quick': [HITS, 200] })
     const box = await screen.findByRole('searchbox', { name: 'Search THADAM' })
     await userEvent.type(box, 'q{Enter}')
     expect(window.location.pathname).toBe('/')                   // one letter is too short: nothing happens
@@ -171,7 +201,7 @@ describe('Reports', () => {
   it('the Admin gets only the audit log; an Auditor gets everything', async () => {
     open(ME_ADMIN, '/reports')
     await screen.findByRole('heading', { level: 1, name: 'Reports' })
-    expect(link('Audit log: CSV').getAttribute('href')).toBe('/api/v1/audit/events.csv')
+    expect(link('Activity log: CSV').getAttribute('href')).toBe('/api/v1/audit/events.csv')
     expect(links().some((h) => h.includes('output-records') || h.includes('alerts'))).toBe(false)
     cleanup()
     open(ME_AUDITOR, '/reports')
@@ -207,9 +237,9 @@ describe('Reference lists', () => {
     expect(screen.queryByRole('button', { name: /save|edit|add|delete/i })).toBeNull()
   })
 
-  it('is not for an Analyst: Today is shown and the address corrected', async () => {
-    open(ME_ANALYST, '/reference', { 'GET /api/v1/dashboard': [CASES, 200] })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+  it('is not for an Analyst: the Dashboard is shown and the address corrected', async () => {
+    open(ME_ANALYST, '/reference', { 'GET /api/v1/dashboard': [ANALYST, 200] })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/config/reference'))).toBe(false)
   })

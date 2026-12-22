@@ -494,3 +494,22 @@ def test_whois_lookups_still_refuse_private_addresses():
 
 def test_by_default_the_whois_port_is_43():
     assert P.Proxy(FakeResolver({}), mode="online").whois_port == 43 and 43 not in P.ALLOWED_PORTS
+
+
+# ---------------------------------------------------------------- C61: the mode comes from a file and may change
+
+def test_mode_file_is_followed_and_anything_unreadable_is_offline(tmp_path):
+    f = tmp_path / "mode"
+    lab, system, net = FakeResolver({}), FakeResolver({}), ipaddress.ip_network("10.231.203.0/24")
+    proxy = P.Proxy(system, mode="online", lab_resolver=lab, lab_cidr=net, mode_file=str(f))
+
+    def now(text):
+        f.write_text(text) if text is not None else f.unlink(missing_ok=True)
+        proxy._file_seen = (float("-inf"), "online")  # as if a second had passed
+        return proxy.current()
+
+    assert now(None)[0] == "offline"
+    assert now("lab") == ("lab", lab, net)
+    assert now("online") == ("online", system, None)
+    for bad in ("", "ONLINE", "online please, now", "offline"):
+        assert now(bad)[0] == "offline", bad

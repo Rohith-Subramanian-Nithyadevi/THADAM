@@ -4,22 +4,25 @@
    Layer 2, role tokens: what new components use. A theme (for example a dark one later) swaps layer 2 only.
    Every text/background pair used together is checked at 4.5:1 or more (tools/contrast check, see STAGE3 report). */
 :root {
-  /* ---- layer 1: base values (C48, with the C50 changes to corners and shadow) ---- */
-  --navy: #14284b; --navy-ink: #1d4f91; --navy-tint: #e8eef7; --navy-line: #b9c8de; --on-navy: #ffffff; --on-navy-2: #d5dce8;
-  --page: #f3f5f8; --surface: #ffffff;
-  --sand-1: #f6f8fb; --sand-2: #eceff4; --line: #dce2ea; --line-strong: #7d8a9c; --field-line: #7d8a9c;
-  --ink: #101b2d; --ink-2: #4a5568;
-  --ok-ink: #1d5a33; --ok-bg: #e5f3ea; --ok-line: #8cc19e;
-  --bad-ink: #9b2219; --bad-bg: #fcebe8; --bad-line: #e0a39c;
-  --unk-ink: #46505e; --unk-bg: #eef1f5; --unk-line: #b8c1cd;
-  --lab-ink: #5a3b00; --lab-bg: #fdf4da; --lab-bar: #b07400; --lab-line: #ecd08a;
-  --btn-line: #6b86b0;                                                             /* outlined button edge, 3.71:1 on white */
-  --shadow: 0 1px 2px rgba(16, 27, 45, .06), 0 1px 2px rgba(16, 27, 45, .04);     /* level 1: cards at rest */
+  /* ---- layer 1: base values. Working palette of 22 Dec 2026 (owner's final choice pending): graphite and amber.
+     Graphite (the --navy names are kept from the old look) = the menu and what you can press.
+     Amber (--gold) = where you are and what to do next, nothing else. Plum (--lab-*) = practice data in Lab mode.
+     Red, orange, yellow and green stay for risk and status, always with a word. ---- */
+  --navy: #27272b; --navy-2: #3a3a40; --navy-text: #d3d3d8; --navy-ink: #2f2f35; --navy-tint: #ececef; --press: #2f2f35; --press-2: #17171a; --navy-line: #b9b9c0; --on-navy: #ffffff; --gold: #ffb21a; --gold-2: #ffc34d; --on-gold: #17171a; --on-navy-2: #d3d3d8;
+  --page: #f4f4f5; --surface: #ffffff;
+  --sand-1: #fafafa; --sand-2: #e8e8ea; --line: #dcdcdf; --line-strong: #7b7b82; --field-line: #7b7b82;
+  --ink: #17171a; --ink-2: #52525a;
+  --ok-ink: #2f5a12; --ok-bg: #e8f3da; --ok-line: #a3c47f;
+  --bad-ink: #a01c2c; --bad-bg: #fde8e8; --bad-line: #e6a3a8;
+  --unk-ink: #4a4a52; --unk-bg: #e8e8eb; --unk-line: #bdbdc4;
+  --lab-ink: #692150; --lab-bg: #f8e7f1; --lab-bar: #8f2f6e; --lab-line: #dfb0cd;
+  --btn-line: #7b7b82;                                                             /* outlined button edge, 3.71:1 on white */
+  --shadow: none;     /* level 1: cards at rest */
   --shadow-2: 0 4px 8px rgba(16, 27, 45, .08), 0 1px 2px rgba(16, 27, 45, .06);   /* level 2: raised, hover */
-  --r-ctl: 6px; --r-field: 8px; --r-box: 12px;
+  --r-ctl: 8px; --r-field: 8px; --r-box: 12px;
   --gutter: 24px; --tap: 40px;
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
-  /* New in the upgrade: an orange pair for Medium risk, so Medium is no longer the LAB MODE amber (C55 d). */
+  /* New in the upgrade: an orange pair for Medium risk, so Medium has its own colour (C55 d). */
   --mid-ink: #8a3c00; --mid-bg: #fdebdc; --mid-line: #e4a77c;
 
   /* ---- layer 2: role tokens (new components use only these) ---- */
@@ -31,7 +34,7 @@
   --color-line-strong: var(--line-strong);
   --color-text: var(--ink);
   --color-text-2: var(--ink-2);
-  --color-primary: var(--navy);
+  --color-primary: var(--press);
   --color-primary-ink: var(--navy-ink);
   --color-primary-tint: var(--navy-tint);
   --color-primary-line: var(--navy-line);
@@ -42,8 +45,8 @@
   --st-ok-ink: var(--ok-ink); --st-ok-bg: var(--ok-bg); --st-ok-line: var(--ok-line);
   --st-bad-ink: var(--bad-ink); --st-bad-bg: var(--bad-bg); --st-bad-line: var(--bad-line);
   --st-unk-ink: var(--unk-ink); --st-unk-bg: var(--unk-bg); --st-unk-line: var(--unk-line);
-  --st-wait-ink: var(--navy-ink); --st-wait-bg: #e6ecf5; --st-wait-line: #9fb2d0;
-  --st-warn-ink: var(--lab-ink); --st-warn-bg: var(--lab-bg); --st-warn-line: var(--lab-line); --st-warn-mark: var(--lab-bar);
+  --st-wait-ink: var(--navy-ink); --st-wait-bg: var(--navy-tint); --st-wait-line: var(--navy-line);
+  --st-warn-ink: #704200; --st-warn-bg: #fdeecb; --st-warn-line: #e5bf6e; --st-warn-mark: #966000;
 
   /* Risk levels (meter + word + colour; never colour alone) */
   --risk-critical-ink: #ffffff; --risk-critical-bg: var(--bad-ink); --risk-critical-line: var(--bad-ink);
@@ -55,7 +58,7 @@
   --risk-cell-on-low: var(--ok-ink); --risk-cell-off: var(--line);
 
   /* AI suggestion vs officer's decision (C55 d): AI never uses navy, red or green */
-  --ai-bg: #f1f3f6; --ai-edge: var(--line-strong); --ai-ink: var(--ink-2); --ai-label-bg: var(--surface);
+  --ai-bg: #f0f0f2; --ai-edge: var(--line-strong); --ai-ink: var(--ink-2); --ai-label-bg: var(--surface);
   --human-edge: var(--navy); --human-bg: var(--surface);
 
   /* Shape, depth, type */

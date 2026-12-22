@@ -145,10 +145,10 @@ describe('Users screen', () => {
     expect(screen.getByRole('region', { name: 'Add a user' })).toBeTruthy()
   })
 
-  it('an Analyst who opens /users sees Today instead', async () => {
+  it('an Analyst who opens /users sees the Dashboard instead', async () => {
     serve(fetchMock, { 'GET /api/v1/auth/me': [ME_ANALYST, 200], 'GET /api/v1/health': [HEALTHY, 200] })
     render(<App />)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     expect(requests('GET', '/api/v1/users')).toEqual([])
   })
 

@@ -18,12 +18,16 @@ export interface Column<T> {
   align?: 'start' | 'end'
   /** Narrow screens may hide secondary columns; the first column (what the row is) is never hidden. */
   secondary?: boolean
+  /** Share of the table, e.g. '28%', so columns keep their place from page to page. */
+  width?: string
 }
 
 export type SortDir = 'asc' | 'desc'
 
-export function DataTable<T>({ caption, columns, rows, rowKey, sort, onSort, selected, onSelect, empty, busy = false }: {
+export function DataTable<T>({ caption, columns, rows, rowKey, sort, onSort, selected, onSelect, empty, busy = false, quiet = false }: {
   caption: ReactNode
+  /** The page title already says it: the caption is for screen readers only. */
+  quiet?: boolean
   columns: Column<T>[]
   rows: T[]
   rowKey: (row: T) => string
@@ -59,7 +63,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, sort, onSort, sel
   return (
     <div className={s.scroll} aria-busy={busy || undefined}>
       <table className={s.table}>
-        <caption className={s.caption}>{caption}</caption>
+        <caption className={quiet ? 'sr-only' : s.caption}>{caption}</caption>
         <thead>
           <tr>
             {onSelect && (
@@ -71,7 +75,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, sort, onSort, sel
               const active = sort?.key === c.key
               const ariaSort = active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : c.sortable ? 'none' : undefined
               return (
-                <th key={c.key} scope="col" aria-sort={ariaSort} className={cx(c.align === 'end' && s.end, c.secondary && s.secondary)}>
+                <th key={c.key} scope="col" style={c.width ? { width: c.width } : undefined} aria-sort={ariaSort} className={cx(c.align === 'end' && s.end, c.secondary && s.secondary)}>
                   {c.sortable && onSort ? (
                     <button type="button" className={s.sortBtn}
                       onClick={() => onSort(c.key, active && sort!.dir === 'desc' ? 'asc' : 'desc')}>

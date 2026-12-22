@@ -10,7 +10,8 @@ import {
   type CaseRecord, type Correlation, type EvidenceFile, type Flag, type FraudTypes, type IndicatorRow, type Intel, type Score,
   type WebsiteType, uploadEvidence,
 } from '../cases'
-import { LevelBadge, StatusBadge, useLabel, Value, when } from '../components/CaseBits'
+import { StatusBadge, useLabel, Value, when } from '../components/CaseBits'
+import { RiskFacts } from '../ui/RiskFacts'
 import { Loading, useLoad, useRefusal } from '../components/load'
 import BlacklistBox from './BlacklistBox'
 import WatchBox from './WatchBox'
@@ -26,6 +27,7 @@ import { Hash } from '../ui/Hash'
 import { navigate, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
 import { filterOf, useQueue } from './QueuePage'
+import { WithInfo } from '../ui/Info'
 
 // Side by side only where the names are spelled alike (Stage 5). A brand lure or a picture/page match has nothing to
 // line up letter by letter.
@@ -193,9 +195,8 @@ function Shortcuts({ canDecide, onClose }: { canDecide: boolean; onClose: () => 
   ]
   return (
     <section className="box body pad keys" aria-labelledby="keys-title">
-      <h2 id="keys-title" className="part">{t('case.keys.title')}</h2>
+      <WithInfo about={t('case.keys.title')} info={t('case.keys.note')}><h2 id="keys-title" className="part">{t('case.keys.title')}</h2></WithInfo>
       <dl>{keys.map(([k, what]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}</dl>
-      <p className="small">{t('case.keys.note')}</p>
       <button type="button" className="plain" onClick={onClose}>{t('case.keys.close')}</button>
     </section>
   )
@@ -239,15 +240,7 @@ function Summary({ site, onSessionEnded, children }: {
   return (
     <>
       <div className="box numbers">
-        {state.data ? <LevelBadge score={score} /> : <Loading state={state} />}
-        {score && (
-          <>
-            <div><b>{score.red_flag_pct === null ? '–' : score.pct_label}</b>{t('case.n.pct')}</div>
-            <div><b>{score.red_flags}</b>{t('case.n.flags')}</div>
-            <div><b>{t('case.n.of', { a: score.evaluated_criteria, b: score.applicable_criteria })}</b>{t('case.n.checked')}</div>
-            <div><b>{score.coverage_pct === null ? '–' : `${score.coverage_pct}%`}</b>{t('case.n.coverage')}</div>
-          </>
-        )}
+        {state.data ? <RiskFacts score={score} /> : <Loading state={state} />}
         {corr.data && (
           <div className="stat">
             <StatusBadge status={corr.data.status.primary} />
@@ -521,7 +514,9 @@ const TYPED: Action[] = ['modify', 'select_other_category']
 const MAX_FILES = 20 // the server takes at most 20 evidence files on one decision
 const MAX_FILE_BYTES = 20 * 1024 * 1024 // the server's evidence file limit (EVIDENCE_MAX_BYTES)
 
-function DecisionForm({ record, next, onNext, onDone, onSessionEnded }: {
+export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, send }: {
+  /** Where the decision goes; without it, to this one record. */
+  send?: (body: Record<string, unknown>) => Promise<Call<unknown>>
   record: CaseRecord
   /** The next case in the officer's list, for "Save and open next". */
   next: number | null
@@ -559,7 +554,7 @@ function DecisionForm({ record, next, onNext, onDone, onSessionEnded }: {
     if (action === 'record_evidence' && files.length === 0) return setError(t('refused.evidence_required'))
     setBusy(true)
     setError(null)
-    const r = await decide(record.id, {
+    const r = await (send ?? ((body) => decide(record.id, body)))({
       action, ...(typed ? { website_type: type, ...(fraud ? { fraud_type: fraud } : {}) } : {}),
       ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
       ...(files.length ? { evidence: files.map((f) => f.sha256) } : {}),
@@ -683,7 +678,7 @@ function DecisionForm({ record, next, onNext, onDone, onSessionEnded }: {
   )
 }
 
-function Approval({ record, me, onDone, onSessionEnded }: { record: CaseRecord; me: Me; onDone: () => void; onSessionEnded: () => void }) {
+export function Approval({ record, me, onDone, onSessionEnded, send: post }: { send?: (d: 'approved' | 'returned', remark?: string) => Promise<Call<unknown>>; record: CaseRecord; me: Me; onDone: () => void; onSessionEnded: () => void }) {
   const { t } = useTranslation()
   const refusal = useRefusal()
   const queryClient = useQueryClient()
@@ -699,7 +694,7 @@ function Approval({ record, me, onDone, onSessionEnded }: { record: CaseRecord; 
   const send = async (decision: 'approved' | 'returned') => {
     setError(null)
     if (decision === 'returned' && !remark.trim()) return setError(t('refused.remark_required'))
-    const r = await approveRecord(record.id, decision, remark.trim() || undefined)
+    const r = await (post ?? ((d, words) => approveRecord(record.id, d, words)))(decision, remark.trim() || undefined)
     if (r.kind === 'signed_out') return onSessionEnded()
     if (r.kind !== 'ok') return setError(refusal(r))
     void queryClient.invalidateQueries({ queryKey: ['queue'] })
@@ -719,7 +714,7 @@ function Approval({ record, me, onDone, onSessionEnded }: { record: CaseRecord; 
   )
 }
 
-function History({ record }: { record: CaseRecord }) {
+export function History({ record }: { record: CaseRecord }) {
   const { t } = useTranslation()
   type Line = { at: string; by: string; what: string; remark: string | null }
   const lines: Line[] = [

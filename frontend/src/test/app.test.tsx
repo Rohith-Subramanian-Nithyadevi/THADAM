@@ -130,9 +130,10 @@ describe('Shell', () => {
     expect(screen.getByText('THADAM')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(['Today', 'Reports', 'System health', 'Rules', 'Reference lists', 'Audit log', 'Users', 'Blacklists'])
-    expect(links[2].getAttribute('aria-current')).toBe('page')
-    expect(within(nav).getByText('Administration')).toBeTruthy()
+    expect(links.map((a) => a.textContent)).toEqual(['Dashboard', 'Reports', 'Activity log', 'Users', 'Settings'])
+    expect(links[4].getAttribute('aria-current')).toBe('page') // System health is the first screen of Settings
+    const inside = screen.getByRole('navigation', { name: 'Settings' })
+    expect(within(inside).getAllByRole('link').map((a) => a.textContent)).toEqual(['System health', 'Rules', 'Reference lists', 'Blacklists'])
   })
 
   it('switches to Tamil and back, remembers the choice and sets the page language', async () => {
@@ -165,10 +166,10 @@ describe('Shell', () => {
 
   it('shows the lab banner only in lab mode', async () => {
     await showHealth(LAB_MODE)
-    expect(screen.getByText(/Practice data only/)).toBeTruthy()
+    expect(screen.getByText(/next to your own files\. Only/)).toBeTruthy()
     cleanup()
     await showHealth(HEALTHY)
-    expect(screen.queryByText(/Practice data only/)).toBeNull()
+    expect(screen.queryByText(/next to your own files\. Only/)).toBeNull()
   })
 
   it('footer states where THADAM runs, the internet setting and human verification', async () => {

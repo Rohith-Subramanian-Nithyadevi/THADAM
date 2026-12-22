@@ -5,6 +5,7 @@
 name: thadam
 
 x-backend-env: &backend-env
+  # Only the mode before the first press of the switch in the app; after that the switch decides (C61).
   NETWORK_MODE: ${NETWORK_MODE:-offline}
   THADAM_APP_DB_PASSWORD: ${THADAM_APP_DB_PASSWORD:?run scripts/init-env.ps1}
   REDIS_PASSWORD: ${REDIS_PASSWORD:?run scripts/init-env.ps1}
@@ -72,8 +73,10 @@ services:
       THADAM_TEXT_KEY: ${THADAM_TEXT_KEY:?run scripts/init-env.ps1}
       # F09: "Visit the website again" is checked against the network gate here, so the api needs the same switch.
       CAPTURE_ONLINE: ${CAPTURE_ONLINE:-false}
+      NETWORK_MODE_FILE: /netmode/mode
     volumes:
       - blobs:/data/blobs
+      - netmode:/netmode
     # "ui" is a normal bridge network, needed only to publish the port to 127.0.0.1.
     networks: [internal, ui]
     ports:
@@ -219,7 +222,12 @@ services:
     image: thadam-egress-proxy:0.1.0
     restart: unless-stopped
     environment:
+      # C61: the mode comes from the file the api writes when the switch is pressed (read-only here; no file = offline).
+      # scripts/test.ps1 sets NETWORK_MODE_FILE to "none", so NETWORK_MODE counts during the tests.
+      NETWORK_MODE_FILE: ${NETWORK_MODE_FILE:-/netmode/mode}
       NETWORK_MODE: ${NETWORK_MODE:-offline}
+    volumes:
+      - netmode:/netmode:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -254,11 +262,11 @@ services:
       capture-bus: { condition: service_healthy }
       egress-proxy: { condition: service_healthy }
 
-  # ---------------------------------------------------------------- scam lab (F03), only with --profile lab
+  # ---------------------------------------------------------------- scam lab (F03)
   # SYNTHETIC sites and lab DNS/RDAP/WHOIS/CA. Alone on the internal "lab" network: no internet, no port on
-  # the PC, no secrets. Names resolve only through the lab DNS (10.231.203.53). DECISIONS C11, C12, D23.
+  # the PC, no secrets. Always running, so Lab mode can be switched on in the app (C61); visited only in Lab mode.
+  # Names resolve only through the lab DNS (10.231.203.53). DECISIONS C11, C12, D23.
   lab-infra:
-    profiles: ["lab"]
     build: { context: ., dockerfile: lab/Dockerfile }
     image: thadam-lab:0.1.0
     restart: unless-stopped
@@ -280,7 +288,6 @@ services:
       retries: 20
 
   lab-web:
-    profiles: ["lab"]
     build: { context: ., dockerfile: lab/Dockerfile }
     image: thadam-lab:0.1.0
     restart: unless-stopped
@@ -323,6 +330,7 @@ volumes:
   pgdata:
   redisdata:
   blobs:
+  netmode:          # C61: one small file, the network mode; written by the api, read by the egress-proxy
   capture_outbox:   # F09: files from the capture service; the worker re-hashes them and moves them to blobs
   lab_ca_private:   # lab CA private key: lab-infra only
   lab_tls:          # lab CA certificate + one certificate/key per lab host: written by lab-infra, read by lab-web

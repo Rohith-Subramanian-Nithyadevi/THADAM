@@ -22,7 +22,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
- && mkdir -p /data/blobs /outbox && chown app:app /data/blobs /outbox && chmod 2770 /outbox
+ && mkdir -p /data/blobs /outbox /netmode && chown app:app /data/blobs /outbox /netmode && chmod 2770 /outbox
 WORKDIR /srv
 COPY backend/requirements.txt .
 RUN pip install -r requirements.txt

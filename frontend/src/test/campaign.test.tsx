@@ -54,5 +54,6 @@ it('F24: a closed campaign shows the website that came back, the gap and the str
   const box = await screen.findByRole('region', { name: 'Re-emergence leads' })
   expect(within(box).getByText(/14 days after the campaign was marked Closed/)).toBeTruthy()
   expect(within(box).getByText('upi_vpa:ring@labupi')).toBeTruthy()
-  expect(within(box).getByText(/not proof/)).toBeTruthy()
+  fireEvent.click(within(box).getByRole('button', { name: /^About: / }))
+  expect(screen.getByRole('note').textContent).toMatch(/not proof/)
 })

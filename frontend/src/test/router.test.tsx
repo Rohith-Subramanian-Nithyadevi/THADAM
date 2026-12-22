@@ -1,4 +1,4 @@
-// Frontend upgrade, Stage 3: the own router, the route table and the grouped menu (DECISIONS C55 a, f, g).
+// Frontend upgrade, Stage 3: the own router, the route table and the menu (DECISIONS C55 f, g; redesign 22 Dec).
 import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -7,8 +7,8 @@ import App from '../App'
 import i18n from '../i18n'
 import type { Role } from '../api'
 import { Link, build, navigate, setSearch, useLocation } from '../app/router'
-import { ROUTES, canOpen, href, matchRoute, menuFor, type RouteName } from '../app/routes'
-import { HEALTHY, ME_ADMIN, ME_ANALYST, ME_AUDITOR, ME_REVIEWER, serve } from './fixtures'
+import { ROUTES, canOpen, href, matchRoute, menuFor, settingsFor, type RouteName } from '../app/routes'
+import { HEALTHY, ME_ADMIN, ME_ANALYST, ME_AUDITOR, serve } from './fixtures'
 
 const fetchMock = vi.fn()
 
@@ -52,7 +52,8 @@ describe('route table', () => {
   it('lets each role open exactly the screens it could open before the upgrade', () => {
     const before: Record<RouteName, Role[]> = {
       health: ['analyst', 'reviewer', 'auditor', 'admin'],
-      intake: ['analyst', 'reviewer'],
+      // Redesign part 2: one list of complaints, for the readers of case data; uploading stays with officers.
+      complaints: ['analyst', 'reviewer', 'auditor'], intake: ['analyst', 'reviewer'],
       queue: ['analyst', 'reviewer', 'auditor'], case: ['analyst', 'reviewer', 'auditor'],
       campaigns: ['analyst', 'reviewer', 'auditor'], monitoring: ['analyst', 'reviewer', 'auditor'],
       verify: ['analyst', 'reviewer', 'auditor'], notices: ['analyst', 'reviewer', 'auditor'],
@@ -77,15 +78,21 @@ describe('route table', () => {
     }
   })
 
-  it('builds the menu in groups, in the order of the day, only with what the role may open', () => {
-    const shape = (role: Role) => menuFor(role).map((g) => [g.group, g.items.map((i) => i.name)])
-    expect(shape('analyst')).toEqual([
-      ['today', ['today']], ['intake', ['intake']], ['investigate', ['websites', 'identifiers', 'campaigns']], ['review', ['queue']],
-      ['act', ['monitoring', 'notices', 'evidence', 'verify', 'reports']], ['admin', ['health']],
-    ])
-    expect(shape('admin')).toEqual([['today', ['today']], ['act', ['reports']],
-      ['admin', ['health', 'rules', 'reference', 'audit', 'users', 'blacklists']]])
-    expect(shape('auditor').map(([g]) => g)).toEqual(['today', 'investigate', 'review', 'act', 'admin'])
+  it('builds one plain menu in the order of the work, only with what the role may open', () => {
+    const names = (role: Role) => menuFor(role).map((r) => r.name)
+    const cases = ['queue', 'websites', 'identifiers', 'campaigns', 'monitoring', 'notices', 'evidence', 'reports']
+    expect(names('analyst')).toEqual(['today', 'complaints', ...cases, 'health'])
+    expect(names('reviewer')).toEqual(names('analyst'))
+    expect(names('auditor')).toEqual(['today', 'complaints', ...cases, 'audit', 'health'])
+    expect(names('admin')).toEqual(['today', 'reports', 'audit', 'users', 'health'])
+  })
+
+  it('every screen is in the menu, under a menu item or inside Settings, for each role that may open it', () => {
+    for (const role of ['analyst', 'reviewer', 'auditor', 'admin'] as Role[]) {
+      expect(settingsFor(role, 'health')).toEqual(['health', 'rules', 'reference', 'blacklists'].filter((n) => canOpen(role, n as RouteName)))
+    }
+    for (const r of ROUTES) expect(Boolean(r.menu) || Boolean(r.under), r.name).toBe(true)
+    expect(settingsFor('admin', 'users')).toEqual([])
   })
 })
 
@@ -149,19 +156,27 @@ describe('new shell', () => {
     render(<App />)
   }
 
-  it('shows the group headings in words, and marks the queue while a case is open', async () => {
-    open(ME_REVIEWER)
-    const nav = await screen.findByRole('navigation', { name: 'Main menu' })
-    for (const g of ['Intake', 'Investigate', 'Review', 'Act', 'Administration']) expect(within(nav).getAllByText(g).length).toBeGreaterThan(0)
-    cleanup()
+  it('has no group labels, and marks the list while a case is open', async () => {
     open(ME_AUDITOR, '/case/5')
-    const nav2 = await screen.findByRole('navigation', { name: 'Main menu' })
-    expect(within(nav2).getByRole('link', { name: 'Triage queue' }).getAttribute('aria-current')).toBe('page')
+    const nav = await screen.findByRole('navigation', { name: 'Main menu' })
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Complaints', 'To decide', 'Websites', 'Scam details',
+      'Linked scams', 'Watchlist', 'Notices', 'Evidence', 'Reports', 'Activity log', 'Settings'])
+    expect(within(nav).getByRole('link', { name: 'To decide' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('the folded menu opens and closes with its button, and closes after a choice', async () => {
+    open(ME_ANALYST)
+    const btn = await screen.findByRole('button', { name: 'Menu' })
+    expect(btn.getAttribute('aria-expanded')).toBe('false')
+    await userEvent.click(btn)
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
+    await userEvent.click(screen.getByRole('link', { name: 'Reports' }))
+    await waitFor(() => expect(btn.getAttribute('aria-expanded')).toBe('false'))
   })
 
   it('has a skip link to the work area as the first stop for the keyboard', async () => {
     open(ME_ANALYST)
-    await screen.findByRole('heading', { level: 1, name: 'Today' })
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
     await userEvent.tab()
     const skip = screen.getByRole('link', { name: 'Skip to the work area' })
     expect(document.activeElement).toBe(skip)
@@ -172,20 +187,19 @@ describe('new shell', () => {
   it('after a menu choice the keyboard lands in the work area, not back in the menu', async () => {
     open(ME_ADMIN)
     const nav = await screen.findByRole('navigation', { name: 'Main menu' })
-    const rules = within(nav).getByRole('link', { name: 'Rules' })
-    rules.focus()
+    within(nav).getByRole('link', { name: 'Activity log' }).focus()
     await userEvent.keyboard('{Enter}')
-    expect(window.location.pathname).toBe('/rules')
+    expect(window.location.pathname).toBe('/audit')
     await waitFor(() => expect(document.activeElement?.id).toBe('work'))
   })
 
-  it('an unknown address shows Today and leaves the address alone; a forbidden one is corrected', async () => {
+  it('an unknown address shows the Dashboard and leaves the address alone; a forbidden one is corrected', async () => {
     open(ME_ANALYST, '/no-such-screen')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     expect(window.location.pathname).toBe('/no-such-screen')
     cleanup()
     open(ME_ANALYST, '/audit')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith('/api/v1/audit'))).toBe(false)
   })

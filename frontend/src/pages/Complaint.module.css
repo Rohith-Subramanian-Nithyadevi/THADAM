@@ -61,3 +61,17 @@
 .points li { margin-bottom: var(--s-1); }
 .inline :global(.field), .find :global(.field) { width: auto; }
 .inline select:global(.field) { flex: 1 1 14rem; min-width: 0; }
+
+/* One scam detail: kind, value, whose it is, and Change, in the same four places on every row. */
+.idRow { display: grid; grid-template-columns: 130px minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; min-height: 44px; }
+.kind { color: var(--ink-2); } .idRow .value { font-weight: 600; overflow-wrap: anywhere; } .also { display: block; }
+@media (max-width: 700px) { .idRow { grid-template-columns: minmax(0, 1fr) auto; } .idRow > .kind, .idRow > .value { grid-column: 1 / -1; } }
+
+/* The complaint in short: small label above its value, side by side, not a tall two-column list. */
+.facts dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px 24px; margin: 0; }
+.facts dl > div { display: block; padding: 0; border: 0; } .facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+/* Scam details are rows with one line between them, not boxes in a box. */
+.ids > .id { border: 0; border-radius: 0; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--color-line); }
+.ids > .id:last-child { border-bottom: 0; }
+.ids > .id[data-on] { background: var(--sand-1); }
+.group:first-child h3 { margin-top: 0; }

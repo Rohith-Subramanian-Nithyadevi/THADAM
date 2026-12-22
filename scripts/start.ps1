@@ -1,6 +1,7 @@
 ﻿# Starts the Cyber Patrol Workbench and waits until every required part reports OK.
-#   start.ps1        normal start; network mode offline; the scam lab is stopped if it was running
-#   start.ps1 -Lab   also starts the SYNTHETIC scam lab (F03) and sets network mode to "lab" (LAB MODE banner)
+# Lab, Offline or Online is chosen in the app (System health > Internet use, DECISIONS C61); it survives a restart. The
+# SYNTHETIC scam lab (F03) always runs, inside its own network, and is visited only in Lab mode.
+# -Lab is accepted for old habits and changes nothing.
 param([switch]$Lab)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -24,20 +25,9 @@ if ($LASTEXITCODE -ne 0) { Write-Host "The database did not start (see messages 
 docker compose exec -T db sh /docker-entrypoint-initdb.d/01-roles.sh
 if ($LASTEXITCODE -ne 0) { Write-Host "Could not set up database roles (see messages above)."; exit 1 }
 
-# Network mode for this start: "lab" only with -Lab. Otherwise the value from .env (default offline) is used
-# and the lab is stopped, so the LAB MODE banner never shows without a running lab.
-if ($Lab) { $env:NETWORK_MODE = 'lab' } else { Remove-Item Env:NETWORK_MODE -ErrorAction SilentlyContinue }
-
+if ($Lab) { Write-Host "-Lab is no longer needed: choose Lab in the app, System health > Internet use." }
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { Write-Host "docker compose failed (see messages above)."; exit 1 }
-
-if ($Lab) {
-    docker compose --profile lab up -d --build --wait lab-infra lab-web
-    if ($LASTEXITCODE -ne 0) { Write-Host "The scam lab did not start (see messages above)."; exit 1 }
-    Write-Host "Scam lab running (SYNTHETIC sites, lab DNS 10.231.203.53; reachable only inside Docker's lab network)."
-} else {
-    docker compose --profile lab stop lab-infra lab-web *> $null
-}
 
 $url = 'http://127.0.0.1:8080/api/v1/health'
 $deadline = (Get-Date).AddSeconds(120)

@@ -360,6 +360,7 @@ def add_identifier(conn: psycopg.Connection, settings: Settings, user_id, rev: i
     got = _rev_batch(conn, rev)
     if got is None:
         raise Refused(404, "not_found")
+    netmode.show_all(conn)  # the same value may exist as lab data; adding it here makes it ordinary data (C61)
     batch_id, synthetic = got
     if type_ not in ADDABLE:
         raise Refused(422, "type_not_addable")

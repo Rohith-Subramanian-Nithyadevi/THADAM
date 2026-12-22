@@ -16,34 +16,29 @@
     "admin": "Administration",
     "health": "System health",
     "users": "Users",
-    "intake": "Intake",
-    "queue": "Triage queue",
+    "intake": "Complaints",
+    "queue": "To decide",
     "blacklists": "Blacklists",
-    "campaigns": "Campaigns",
-    "monitoring": "Monitoring",
+    "campaigns": "Linked scams",
+    "monitoring": "Watchlist",
     "verify": "Verify a bundle",
     "rules": "Rules",
     "notices": "Notices",
-    "audit": "Audit log",
+    "audit": "Activity log",
     "skip": "Skip to the work area",
-    "group": {
-      "today": "Today",
-      "intake": "Intake",
-      "investigate": "Investigate",
-      "review": "Review",
-      "act": "Act",
-      "admin": "Administration"
-    },
     "websites": "Websites",
-    "identifiers": "Identifiers",
+    "identifiers": "Scam details",
     "evidence": "Evidence",
-    "today": "Today",
+    "today": "Dashboard",
     "reports": "Reports",
-    "reference": "Reference lists"
+    "reference": "Reference lists",
+    "settings": "Settings",
+    "menu": "Menu",
+    "mode": "Internet use"
   },
   "lab": {
     "title": "LAB MODE.",
-    "text": "Practice data only: every complaint and website here is SYNTHETIC. Only the local scam lab is reached; no real website is visited."
+    "text": "The SYNTHETIC practice data is shown next to your own files. Only the practice websites on this computer are visited; no real website is."
   },
   "footer": {
     "local": "Runs on this computer only",
@@ -62,10 +57,10 @@
       "title": "Internet use",
       "online": "Online",
       "offline": "Offline",
-      "online_text": "THADAM can visit websites and look up their domain details.",
-      "offline_text": "THADAM does not visit websites or look anything up. Saved cases still open. For a website added now, go back Online, open its case and press “Visit the website again”.",
-      "lab_text": "Practice mode: only the practice websites on this computer are visited. Your system administrator sets this.",
-      "fixed_text": "Your system administrator has set this computer to stay offline, so Online cannot be chosen here.",
+      "lab": "Lab",
+      "online_text": "THADAM can visit real websites. Lab practice data is hidden.",
+      "offline_text": "THADAM does not visit websites or look anything up. Saved cases still open. Lab practice data is hidden. For a website added now, go back Online, open its case and press “Visit the website again”.",
+      "lab_text": "Lab mode: the SYNTHETIC practice data is shown next to your own files, and only the practice websites on this computer are visited.",
       "unknown_text": "The current mode could not be read. Press Check again.",
       "see_only": "Your role can see this but not change it.",
       "failed": "The mode could not be changed. Press Check again to see the current mode."
@@ -211,7 +206,7 @@
     "added_after": "Shown only now: hand it over in person. The officer sets up the code app at the first sign-in."
   },
   "intake": {
-    "title": "Intake",
+    "title": "Upload a file",
     "file_label": "Daily NCRP file (CSV or Excel)",
     "upload": "Upload",
     "sending": "Sending the file… large files take a little while.",
@@ -225,9 +220,9 @@
     "recent": "Recent files",
     "empty": "No files received yet.",
     "col_file": "File",
-    "col_rows": "Rows",
-    "col_saved": "Saved",
-    "col_aside": "Set aside",
+    "col_rows": "Rows in the file",
+    "col_saved": "Accepted",
+    "col_aside": "Needs correction",
     "col_status": "Status",
     "col_actions": "Actions",
     "open": "Open",
@@ -363,7 +358,7 @@
     "whitelisted_benign": "Allow-listed"
   },
   "queue": {
-    "title": "Triage queue",
+    "title": "To decide",
     "what": "Websites named in complaints that need a person, highest risk first.",
     "next": "Open a case to see the reasons and evidence, then record your decision.",
     "steps": "What is waiting",
@@ -401,7 +396,6 @@
     "col_site": "Website and complaint",
     "col_status": "Known before",
     "col_review": "Review",
-    "pct": "{{pct}} · {{cov}}% checked",
     "returned": "Returned by the Reviewer",
     "open": "Open case",
     "open_one": "Open case: {{site}}",
@@ -475,10 +469,10 @@
       "not_applicable": "None."
     },
     "weight": "weight {{n}}",
-    "evidence": "Evidence",
+    "evidence": "Show the evidence",
     "evidence_of": "Evidence for: {{what}}",
     "human": {
-      "pending": "Pending: no officer has checked it",
+      "pending": "Not checked by an officer yet",
       "confirmed": "Confirmed by {{by}}",
       "rejected": "Rejected by {{by}}",
       "confirmed_old": "Confirmed by {{by}} on an older score: check again",
@@ -700,7 +694,8 @@
       "seal": "Seal evidence",
       "notice": "Notice steps",
       "watch": "Watch this website"
-    }
+    },
+    "evidence_hide": "Hide the evidence"
   },
   "family": {
     "domain_infrastructure": "Domain and infrastructure",
@@ -999,7 +994,7 @@
     }
   },
   "campaigns": {
-    "title": "Campaigns",
+    "title": "Linked scams",
     "what": "Websites that share something strong, such as the same payment ID, grouped together.",
     "next": "Open a campaign to see why its websites are linked.",
     "none": "No campaign yet. A campaign appears when two or more websites share a strong link.",
@@ -1059,7 +1054,7 @@
     "leads_n": "{{n}} re-emergence leads"
   },
   "monitoring": {
-    "title": "Monitoring and alerts",
+    "title": "Watchlist",
     "what": "Watched websites are visited and looked up again on a schedule. A change between two checks raises an alert.",
     "next": "Read new alerts and acknowledge them. Start watching a website from its case view (Domain part).",
     "watched": "Watched websites",
@@ -1118,7 +1113,8 @@
       "medium": "Medium",
       "low": "Low"
     },
-    "parts": "Parts of Monitoring"
+    "parts": "Parts of Monitoring",
+    "note": "Note (optional)"
   },
   "verify": {
     "title": "Verify an evidence bundle",
@@ -1246,7 +1242,7 @@
     "note": "THADAM writes drafts only. It sends nothing to anybody."
   },
   "audit": {
-    "title": "Audit log",
+    "title": "Activity log",
     "what": "Every action recorded by THADAM, newest first. Each entry is linked to the one before by a hash, so a changed or removed entry is found by the chain check. Nothing can be changed here.",
     "verify": "Check the chain",
     "csv": "Download CSV",
@@ -1274,9 +1270,12 @@
   },
   "ui": {
     "risk": {
-      "detail": "{{pct}} · {{cov}} checked",
-      "name": "Risk: {{word}}, {{detail}}",
-      "name_only": "Risk: {{word}}"
+      "level": "Risk level",
+      "score": "Risk score",
+      "flags": "Red flags found",
+      "checked": "Checks done",
+      "weight": "{{pct}}% of the total weight",
+      "of": "{{a}} of {{b}}"
     },
     "ai": {
       "chip": "AI",
@@ -1320,7 +1319,8 @@
       "range_open": "{{first}}–{{last}}",
       "previous": "Previous",
       "next": "Next"
-    }
+    },
+    "info": "About: {{about}}"
   },
   "ci": {
     "title": "Complaint",
@@ -1330,7 +1330,7 @@
     "older": "An older copy: a newer file updated this complaint",
     "cancel": "Cancel",
     "save": "Save",
-    "head": "Row {{row}} of {{file}} · copy {{n}} of {{of}}",
+    "head": "Complaint {{no}} (Excel row {{row}}) in {{file}}, version {{n}} of {{of}}",
     "auditor": "As Auditor you see the facts and the identifiers. The complaint text, the suspect details and the AI reading are for Analysts and Reviewers.",
     "b": {
       "meta": "{{rows}} rows · uploaded {{when}} by {{by}}",
@@ -1338,7 +1338,7 @@
       "tab": {
         "progress": "Progress",
         "complaints": "Complaints",
-        "rows": "Rows and set aside"
+        "rows": "Rows and corrections"
       }
     },
     "p": {
@@ -1364,7 +1364,7 @@
         "stopped": "Stopped",
         "none": "Nothing to do"
       },
-      "rows": "{{done}} of {{total}} rows saved; {{aside}} set aside, {{err}} with errors.",
+      "rows": "{{done}} of {{total}} rows accepted; {{aside}} need correction, {{err}} with errors.",
       "extracted": "{{done}} of {{total}} complaints read; {{none}} had no identifier.",
       "roles": "{{done}} of {{total}} labelled; the AI was unsure on {{unsure}}; {{notext}} had no text.",
       "compared": "{{n}} different identifiers in this file.",
@@ -1434,8 +1434,7 @@
       "amount": "Amount lost",
       "mobile": "Complainant's mobile (masked)",
       "status": "NCRP status",
-      "first": "First seen in THADAM",
-      "records": "Websites opened as cases"
+      "first": "First seen in THADAM"
     },
     "text": {
       "title": "Complaint text",
@@ -1499,9 +1498,7 @@
     "ids": {
       "title": "Identifiers found",
       "none": "THADAM found no identifier in this complaint. Add one if you see it.",
-      "help": "How each was found and whose it is. A role marked AI is a suggestion until an officer confirms it.",
-      "whose": "Whose:",
-      "by_form": "its role was set by the form field it was typed in",
+      "by_form": "from the form",
       "how": "Found by:",
       "seen_one": "Also in {{count}} other complaint",
       "seen_other": "Also in {{count}} other complaints",
@@ -1512,7 +1509,12 @@
         "money": "Money went to",
         "contact": "Contacts",
         "own": "The complainant's own"
-      }
+      },
+      "change": "Change",
+      "change_one": "Change {{value}}",
+      "close": "Close",
+      "more": "More",
+      "more_one": "More about {{value}}"
     },
     "method": {
       "text_rules": "Text, rules",
@@ -1580,7 +1582,7 @@
     "compare_one": "{{a}} compared with {{b}}: {{count}} letter differs",
     "compare_other": "{{a}} compared with {{b}}: {{count}} letters differ",
     "list_title": "Websites",
-    "list_what": "One row per website, with all its addresses. Highest risk first. Open a website to see its whole story; decisions are made per complaint on its case page.",
+    "list_what": "One line for each website named in complaints. Open one to see everything about it.",
     "filters": "Filter websites",
     "find": "Find a website or address",
     "find_go": "Find",
@@ -1607,12 +1609,12 @@
       "done": "Approved"
     },
     "r": {
-      "to_decide_one": "{{count}} to decide",
-      "to_decide_other": "{{count}} to decide",
-      "to_approve_one": "{{count}} to approve",
-      "to_approve_other": "{{count}} to approve",
-      "done_one": "{{count}} approved",
-      "done_other": "{{count}} approved"
+      "to_decide_one": "{{n}} to decide",
+      "to_decide_other": "{{n}} to decide",
+      "to_approve_one": "{{n}} to approve",
+      "to_approve_other": "{{n}} to approve",
+      "done_one": "{{n}} approved",
+      "done_other": "{{n}} approved"
     },
     "watch_yes": "Being watched",
     "watch_no": "Not watched",
@@ -1620,7 +1622,6 @@
     "visit_waiting": "Visit waiting",
     "visit_covered": "Covered by the visit to its web address",
     "views": "Saved views",
-    "views_none": "None yet",
     "view_save": "Save this view",
     "view_name": "Name of the view",
     "view_delete": "Delete the saved view {{name}}",
@@ -1634,12 +1635,12 @@
       "risk": "Risk",
       "site": "Website",
       "complaints": "Complaints",
-      "ai": "Type (AI)",
+      "ai": "Likely type (AI)",
       "payment": "Payment risk",
-      "status": "Status",
+      "status": "Known before",
       "blacklist": "Blacklist",
       "visit": "Last visit",
-      "review": "Review"
+      "review": "Decisions"
     },
     "addresses_one": "{{count}} address",
     "addresses_other": "{{count}} addresses",
@@ -1667,10 +1668,6 @@
     "addr_records_one": "{{count}} complaint",
     "addr_records_other": "{{count}} complaints",
     "address_help": "Score, visits and payment are per address; domain and blacklist are for the whole website.",
-    "nums": "{{flags}} red flags · {{checked}} of {{applicable}} criteria checked",
-    "pay_pct": "payment risk {{pct}}%",
-    "scored_at": "scored {{when}}",
-    "last_visit": "Last visit: {{what}}, {{when}}",
     "score_note": "Scores come from the Wing's fixed rules. They are advice; an officer decides.",
     "story": {
       "title": "Story at a glance",
@@ -1752,10 +1749,12 @@
         "bundle": "Evidence sealed",
         "notice": "Draft notice"
       }
-    }
+    },
+    "more": "More filters",
+    "bl_line": "Blacklist check: {{state}}"
   },
   "ids": {
-    "title": "Identifiers",
+    "title": "Scam details",
     "what": "Every identifier THADAM found in complaints: web addresses, phone numbers, UPI IDs, accounts and more, with how many complaints named each. Repeated ones come first.",
     "types": "Kinds of identifier",
     "all": "All",
@@ -1896,8 +1895,7 @@
       "what": "One row per case with the 24 fields in the PS order: CSV, or Excel with five sheets.",
       "all": "All cases",
       "to_decide": "Cases to decide",
-      "done": "Approved cases",
-      "filtered": "For a list with your own filters, use the CSV and Excel links under the list on"
+      "done": "Approved cases"
     },
     "al": {
       "title": "Monitoring alert history (PS (p))",
@@ -1906,7 +1904,7 @@
       "all": "All alerts"
     },
     "audit": {
-      "title": "Audit log",
+      "title": "Activity log",
       "what": "Every recorded action with its link in the hash chain, as CSV.",
       "filtered": "Filter it first on the Audit log screen"
     },
@@ -1970,7 +1968,7 @@
   "search": {
     "title": "Search results",
     "label": "Search THADAM",
-    "placeholder": "Acknowledgement number, website, UPI ID, phone, notice…",
+    "placeholder": "Complaint, website or phone",
     "go": "Search",
     "too_short": "Type at least {{n}} characters.",
     "for": "Results for “{{q}}”. The text is matched as written.",
@@ -1978,9 +1976,9 @@
     "g": {
       "complaints": "Complaints",
       "websites": "Websites",
-      "identifiers": "Identifiers",
+      "identifiers": "Scam details",
       "notices": "Draft notices",
-      "campaigns": "Campaigns"
+      "campaigns": "Linked scams"
     },
     "more": "Showing {{shown}} of {{total}}.",
     "see_all": "See all"
@@ -1990,5 +1988,183 @@
     "size_m": "Normal text",
     "size_l": "Large text",
     "size_xl": "Larger text"
+  },
+  "dash": {
+    "title": "Dashboard",
+    "again": "Refresh",
+    "read_at": "Read at {{at}}",
+    "reading": "Reading…",
+    "analyst": {
+      "what_one": "{{n}} complaint is waiting for your decision.",
+      "what_other": "{{n}} complaints are waiting for your decision.",
+      "none": "No complaint is waiting for a decision.",
+      "upload": "Upload a file",
+      "first": "Start here: the most urgent complaint",
+      "open": "Open and decide",
+      "next": "Next complaints",
+      "all": "See everything to decide",
+      "lost": "₹ {{amount}} lost on {{site}}",
+      "no_loss": "Loss not given: {{site}}",
+      "amount": "₹ {{amount}} lost",
+      "amount_none": "Loss not given",
+      "shared_one": "The {{type}} in it is also in {{count}} other complaint.",
+      "shared_other": "The {{type}} in it is also in {{count}} other complaints.",
+      "fast": "Filed within a day of the loss.",
+      "returned": "Sent back",
+      "n_decide": "Websites to decide",
+      "n_returned": "Sent back by a Reviewer",
+      "n_further": "Need more checking",
+      "n_fix": "Rows to correct in the newest file",
+      "file": "Newest file",
+      "file_none": "No file uploaded yet.",
+      "file_rows": "{{ok}} of {{rows}} complaints accepted"
+    },
+    "reviewer": {
+      "what_one": "{{n}} decision is waiting for your approval.",
+      "what_other": "{{n}} decisions are waiting for your approval.",
+      "none": "No decision is waiting for your approval.",
+      "first": "Start here: waiting longest",
+      "decided": "{{site}}, decided by {{who}}",
+      "waiting": "Waiting since {{at}}.",
+      "open": "Check and approve",
+      "list": "Waiting for you",
+      "n_approve": "Decisions to approve",
+      "n_notices": "Notices waiting for approval",
+      "n_rules": "Rule changes to check",
+      "n_high": "High risk, not decided yet",
+      "own_one": "{{count}} decision you took part in needs another Reviewer.",
+      "own_other": "{{count}} decisions you took part in need another Reviewer.",
+      "growing": "Growing scams",
+      "grew_one": "{{count}} website added this week, {{total}} in all",
+      "grew_other": "{{count}} websites added this week, {{total}} in all",
+      "grew_none": "No linked scam grew this week.",
+      "notices_one": "{{count}} notice is waiting for your approval",
+      "notices_other": "{{count}} notices are waiting for your approval",
+      "notices_open": "Check the notices"
+    },
+    "watch": {
+      "title": "Watchlist",
+      "changes_one": "{{count}} change to look at.",
+      "changes_other": "{{count}} changes to look at.",
+      "none": "No new changes.",
+      "watched_one": "{{count}} website is watched.",
+      "watched_other": "{{count}} websites are watched.",
+      "open": "Open the watchlist"
+    },
+    "auditor": {
+      "what": "Were the rules followed? This page only reads; nothing here changes a case.",
+      "ok": "The activity log is unbroken",
+      "bad": "The activity log is broken",
+      "never": "The activity log has not been checked yet",
+      "checked": "{{n}} entries checked, {{at}}.",
+      "never_text": "Check it now to see whether any entry was changed or removed.",
+      "check": "Check the log now",
+      "checking": "Checking…",
+      "failed": "The check could not be run. Try again.",
+      "week": "Last 7 days",
+      "n_decisions": "Decisions",
+      "n_approvals": "Approvals and refusals",
+      "n_text": "Times complaint text was opened",
+      "n_refused": "Times access was refused",
+      "look": "Worth a look",
+      "signins_one": "{{count}} failed sign-in.",
+      "signins_other": "{{count}} failed sign-ins.",
+      "signins_none": "No failed sign-ins.",
+      "most_one": "{{name}} opened complaint text most often: {{count}} time.",
+      "most_other": "{{name}} opened complaint text most often: {{count}} times.",
+      "most_none": "Nobody opened complaint text.",
+      "files": "Evidence files created recently",
+      "files_none": "No evidence file has been created yet.",
+      "verify": "Check an evidence file",
+      "log": "Open the activity log"
+    },
+    "admin": {
+      "what": "You keep the system running. Complaints and cases are not shown to the Admin.",
+      "ok": "Everything needed is working",
+      "bad": "Something needs attention",
+      "unknown": "The system state could not be read",
+      "reading": "Reading the system state…",
+      "open": "Open system health",
+      "optional": "Not needed for the main work: {{part}}",
+      "n_locked": "Accounts locked",
+      "n_unset": "Accounts not set up yet",
+      "n_ai": "Complaints waiting for the AI",
+      "n_stopped": "Files that stopped",
+      "mode": "Internet use",
+      "mode_now": "Now: {{mode}}.",
+      "mode_since": "Changed {{at}}.",
+      "mode_never": "Not changed since the start.",
+      "lists": "Blacklists",
+      "lists_open": "See the blacklists and their age"
+    },
+    "risk": {
+      "low": "Low risk",
+      "medium": "Medium risk",
+      "high": "High risk",
+      "critical": "Critical risk"
+    }
+  },
+  "list": {
+    "title": "Complaints",
+    "what": "Every complaint from the daily files. Open one to see what happened, what was found and what to decide.",
+    "order": "The newest file is first, then the order of the file. Complaint 1 is Excel row 2, because row 1 holds the column headings.",
+    "risk": "The risk label comes from the Wing's fixed rules. \"Not enough data\" never means safe.",
+    "upload": "Upload a file",
+    "filters": "Find complaints",
+    "find": "Complaint number, website or phone",
+    "file": "File",
+    "every_file": "Every file",
+    "go": "Find",
+    "show": "Show",
+    "place": "Complaint {{n}} (Excel row {{row}})",
+    "no_type": "Type not given",
+    "not_read": "Not read yet",
+    "none": "No website named",
+    "more": "and {{n}} more",
+    "empty": "No complaints yet. Upload a daily file to start.",
+    "empty_filter": "No complaint matches this choice.",
+    "col": {
+      "complaint": "Complaint",
+      "about": "What it is about",
+      "lost": "Money lost",
+      "website": "Website and risk",
+      "status": "Status"
+    },
+    "f": {
+      "all": "All",
+      "to_decide": "To decide",
+      "returned": "Sent back",
+      "to_approve": "Waiting for approval",
+      "further": "Needs more checking",
+      "done": "Finished",
+      "no_website": "No website"
+    },
+    "status": {
+      "to_decide": "To decide",
+      "returned": "Sent back",
+      "further": "Needs more checking",
+      "to_approve": "Waiting for approval",
+      "done": "Finished",
+      "no_website": "No website",
+      "reading": "Being read"
+    }
+  },
+  "steps": {
+    "happened": "What happened",
+    "found": "Scam details found",
+    "check": "Website check",
+    "decide": "Your decision",
+    "which": "Choose a website",
+    "no_site": "This complaint names no website, so there is nothing to decide. If one was missed, add it in step 2.",
+    "not_checked": "This website has not been checked yet. That does not mean it is safe.",
+    "reasons": "Strongest reasons",
+    "no_flags": "No red flag was found in the checks done so far. That does not mean the website is safe.",
+    "full": "See the full check",
+    "differ": "The address and the domain of this website were decided differently. A new decision here replaces both.",
+    "shot_wait": "Loading the picture of the website",
+    "shot_error": "The picture could not be loaded.",
+    "shot_none": "No picture. Result of the visit: {{why}}",
+    "not_visited": "THADAM has not visited this website.",
+    "unread": "{{n}} checks could not be done. They count as unknown, not as safe."
   }
 }

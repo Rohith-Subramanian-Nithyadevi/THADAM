@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 
 import psycopg
 
-from app import classify, llm, pii, score
+from app import classify, llm, netmode, pii, score
 from app.audit import record_event
 from app.blobstore import BlobStore
 from app.config import Settings
@@ -57,6 +57,7 @@ def tick(settings: Settings, client: llm.LlmClient | None = None) -> dict:
             return {**out, "busy": 1}
         conn.commit()
         try:
+            netmode.scope(conn, settings)  # lab records wait for Lab mode, so they never delay an uploaded file (C61)
             rows = conn.execute(DUE, (list(UNDECIDED), PER_TICK)).fetchall()
             conn.commit()
             for (rid,) in rows:

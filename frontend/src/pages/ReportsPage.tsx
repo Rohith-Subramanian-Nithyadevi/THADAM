@@ -6,6 +6,7 @@ import type { Me } from '../api'
 import { Link } from '../app/router'
 import { canOpen, href } from '../app/routes'
 import s from './Today.module.css'
+import { PageHead, WithInfo } from '../ui/Info'
 
 const RECORD_LISTS = [['all', 'reports.rec.all'], ['to_decide', 'reports.rec.to_decide'], ['done', 'reports.rec.done']] as const
 const ALERT_LISTS = [['open', 'reports.al.open'], ['', 'reports.al.all']] as const
@@ -18,13 +19,11 @@ export default function ReportsPage({ me }: { me: Me }) {
   const alerts = (state: string, kind: string) => `/api/v1/alerts.${kind}${state ? `?state=${state}` : ''}`
   return (
     <div className={s.page}>
-      <h1>{t('reports.title')}</h1>
-      <p className="what">{t('reports.what')}</p>
+      <PageHead title={t('reports.title')} info={[t('reports.what'), t('reports.note')]} />
       <div className={s.groups}>
         {reader && (
           <section className={s.card} aria-labelledby="r-rec">
-            <h2 id="r-rec" className={s.cardTitle}>{t('reports.rec.title')}</h2>
-            <p className="small">{t('reports.rec.what')}</p>
+            <WithInfo about={t('reports.rec.title')} info={t('reports.rec.what')}><h2 id="r-rec" className={s.cardTitle}>{t('reports.rec.title')}</h2></WithInfo>
             <ul className={s.list}>
               {RECORD_LISTS.map(([step, label]) => (
                 <li key={step} className={s.item}>
@@ -36,13 +35,11 @@ export default function ReportsPage({ me }: { me: Me }) {
                 </li>
               ))}
             </ul>
-            <p className="small">{t('reports.rec.filtered')} <Link to={href('queue')}>{t('nav.queue')}</Link></p>
           </section>
         )}
         {reader && (
           <section className={s.card} aria-labelledby="r-al">
-            <h2 id="r-al" className={s.cardTitle}>{t('reports.al.title')}</h2>
-            <p className="small">{t('reports.al.what')}</p>
+            <WithInfo about={t('reports.al.title')} info={t('reports.al.what')}><h2 id="r-al" className={s.cardTitle}>{t('reports.al.title')}</h2></WithInfo>
             <ul className={s.list}>
               {ALERT_LISTS.map(([state, label]) => (
                 <li key={label} className={s.item}>
@@ -58,8 +55,7 @@ export default function ReportsPage({ me }: { me: Me }) {
         )}
         {audit && (
           <section className={s.card} aria-labelledby="r-audit">
-            <h2 id="r-audit" className={s.cardTitle}>{t('reports.audit.title')}</h2>
-            <p className="small">{t('reports.audit.what')}</p>
+            <WithInfo about={t('reports.audit.title')} info={t('reports.audit.what')}><h2 id="r-audit" className={s.cardTitle}>{t('reports.audit.title')}</h2></WithInfo>
             <p className={s.links}>
               <a href="/api/v1/audit/events.csv" download aria-label={`${t('reports.audit.title')}: CSV`}>CSV</a>
               <Link to={href('audit')}>{t('reports.audit.filtered')}</Link>
@@ -78,7 +74,6 @@ export default function ReportsPage({ me }: { me: Me }) {
           </section>
         )}
       </div>
-      <p className="small">{t('reports.note')}</p>
     </div>
   )
 }

@@ -138,6 +138,7 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
 
   return (
     <div className="intake">
+      <p className="back"><Link to={href('complaints')}>{t('nav.intake')}</Link></p>
       <h1>{t('intake.title')}</h1>
 
       <form className="box up" onSubmit={(e) => void upload(e)} noValidate>

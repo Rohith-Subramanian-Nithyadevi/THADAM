@@ -12,8 +12,10 @@ For every connection the browser asks for it:
 6. caps size, idle time and total time.
 A redirect is a new request from the browser, so it goes through all of the above again.
 
-Network modes (NETWORK_MODE): offline = refuse everything; lab = resolve through the lab DNS and allow only the lab
-network (DECISIONS C11); online = system resolver, public addresses only.
+Network modes: offline = refuse everything; lab = resolve through the lab DNS and allow only the lab network
+(DECISIONS C11); online = system resolver, public addresses only. Since C61 the mode is read, per connection, from the
+file NETWORK_MODE_FILE that the backend writes when the in-app switch moves (read-only here); a missing or unreadable
+file counts as offline. Without NETWORK_MODE_FILE the NETWORK_MODE variable is used, as before.
 
 The capture service reads the connection log of its job from the control port (GET /log/<tag>), once.
 Standard library only. Nothing here keeps page content.
@@ -264,14 +266,35 @@ def _response(status: str, reason: str = "", extra: str = "") -> bytes:
 class Proxy:
     def __init__(self, resolver, *, mode: str, lab_net=None, allowed_ports: frozenset[int] = ALLOWED_PORTS,
                  max_bytes: int = 50 * 1024 * 1024, idle_seconds: float = 30.0, total_seconds: float = 120.0,
-                 connect_seconds: float = 10.0, whois_port: int = WHOIS_PORT):
+                 connect_seconds: float = 10.0, whois_port: int = WHOIS_PORT, lab_resolver=None, lab_cidr=None,
+                 mode_file: str | None = None):
         if mode not in ("offline", "lab", "online"):
             raise ValueError(mode)
         self.resolver, self.mode, self.lab_net = resolver, mode, lab_net if mode == "lab" else None
+        # C61: with a mode file the mode can change while running; both resolvers are kept ready.
+        self.lab_resolver, self.lab_cidr, self.mode_file = lab_resolver, lab_cidr, mode_file
+        self._file_seen: tuple[float, str] = (0.0, "offline")
         self.allowed_ports, self.max_bytes = allowed_ports, max_bytes
         self.whois_port = whois_port
         self.idle, self.total, self.connect_timeout = idle_seconds, total_seconds, connect_seconds
         self.log = ConnLog()
+
+    def current(self) -> tuple[str, object, object]:
+        """(mode, resolver, lab_net) for a new connection. The mode file is re-read at most once a second."""
+        if self.mode_file is None:
+            return self.mode, self.resolver, self.lab_net
+        now = time.monotonic()
+        if now - self._file_seen[0] >= 1.0:
+            try:
+                with open(self.mode_file, encoding="ascii") as fh:
+                    value = fh.read(16).strip()
+            except (OSError, UnicodeDecodeError):
+                value = "offline"
+            self._file_seen = (now, value if value in ("offline", "lab", "online") else "offline")
+        mode = self._file_seen[1]
+        if mode == "lab":
+            return mode, self.lab_resolver or self.resolver, self.lab_cidr
+        return mode, self.resolver, None
 
     # -------------------------------------------------------------- one client connection
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -341,7 +364,8 @@ class Proxy:
         except ValueError as exc:
             return refuse(str(exc))
         entry["host"] = host
-        if self.mode == "offline":
+        mode, resolver, lab_net = self.current()
+        if mode == "offline":
             return refuse("network mode is offline: no website visits")
         if method != "CONNECT" and method not in SAFE_METHODS:
             return refuse(f"method {method} refused by the read-only policy")
@@ -359,13 +383,13 @@ class Proxy:
             ips = [literal]
         else:
             try:
-                ips = [ipaddress.ip_address(a) for a in await self.resolver.resolve(host)]
+                ips = [ipaddress.ip_address(a) for a in await resolver.resolve(host)]
             except DnsError as exc:
                 outcome = "dns_nxdomain" if exc.kind in ("nxdomain", "nodata") else "dns_error"
                 status = "504 Gateway Timeout" if exc.kind == "timeout" else "502 Bad Gateway"
                 return refuse(f"DNS: {exc} ({exc.kind})", status, outcome)
         for ip in ips:
-            reason = refuse_reason(ip, self.lab_net)
+            reason = refuse_reason(ip, lab_net)
             if reason:
                 return refuse(reason)
         ip = ips[0]
@@ -451,7 +475,7 @@ class Proxy:
             parts = head.split(b"\r\n", 1)[0].decode("latin-1").split(" ")
             path = parts[1] if len(parts) >= 2 else ""
             if parts[0] == "GET" and path == "/health":
-                body, status = b'{"status": "ok", "mode": "%s"}' % self.mode.encode(), "200 OK"
+                body, status = b'{"status": "ok", "mode": "%s"}' % self.current()[0].encode(), "200 OK"
             elif parts[0] == "GET" and path.startswith("/log/") and TAG_RE.match(path[5:]):
                 body, status = json.dumps(self.log.take(path[5:])).encode(), "200 OK"
             else:
@@ -467,7 +491,7 @@ class Proxy:
     async def serve(self, host: str, port: int, control_port: int) -> None:
         main = await asyncio.start_server(self.handle, host, port, limit=HEAD_LIMIT)
         control = await asyncio.start_server(self.handle_control, host, control_port)
-        log.info("egress-proxy ready: mode=%s lab_net=%s ports=%s", self.mode, self.lab_net, sorted(self.allowed_ports))
+        log.info("egress-proxy ready: mode=%s file=%s ports=%s", self.current()[0], self.mode_file, sorted(self.allowed_ports))
         async with main, control:
             await asyncio.gather(main.serve_forever(), control.serve_forever())
 
@@ -494,13 +518,15 @@ def _split_hostport(target: str) -> tuple[str, int | None]:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    mode = os.environ.get("NETWORK_MODE", "offline")
-    if mode == "lab":
-        resolver = LabResolver(os.environ.get("LAB_DNS", "10.231.203.53"))
-        lab_net = ipaddress.ip_network(os.environ.get("LAB_CIDR", "10.231.203.0/24"))
+    lab_resolver = LabResolver(os.environ.get("LAB_DNS", "10.231.203.53"))
+    lab_cidr = ipaddress.ip_network(os.environ.get("LAB_CIDR", "10.231.203.0/24"))
+    mode_file = os.environ.get("NETWORK_MODE_FILE", "none")
+    if mode_file != "none":  # C61: the in-app switch decides, through the file the backend writes
+        proxy = Proxy(SystemResolver(), mode="offline", lab_resolver=lab_resolver, lab_cidr=lab_cidr, mode_file=mode_file)
     else:
-        resolver, lab_net = SystemResolver(), None
-    proxy = Proxy(resolver, mode=mode, lab_net=lab_net)
+        mode = os.environ.get("NETWORK_MODE", "offline")
+        proxy = Proxy(lab_resolver if mode == "lab" else SystemResolver(), mode=mode,
+                      lab_net=lab_cidr if mode == "lab" else None)
     asyncio.run(proxy.serve("0.0.0.0", int(os.environ.get("PROXY_PORT", "3128")),
                             int(os.environ.get("CONTROL_PORT", "3130"))))
 

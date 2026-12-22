@@ -8,6 +8,7 @@ import {
 } from '../cases'
 import { useLabel, Value, when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import { WithInfo } from '../ui/Info'
 
 interface Props { record: CaseRecord; me: Me; onSessionEnded: () => void }
 
@@ -56,8 +57,7 @@ function Bundles({ record, me, onSessionEnded }: Props) {
   }
   return (
     <section aria-labelledby="bundles-title">
-      <h2 id="bundles-title" className="part">{t('case.b.title')}</h2>
-      <p className="small">{t('case.b.what')}</p>
+      <WithInfo about={t('case.b.title')} info={t('case.b.what')}><h2 id="bundles-title" className="part">{t('case.b.title')}</h2></WithInfo>
       {me.role !== 'auditor' && <p><button type="button" className="plain" aria-disabled={busy} onClick={() => void make()}>{t('case.b.make')}</button></p>}
       {error && <p className="err" role="alert">{error}</p>}
       <Loading state={list}>
@@ -161,8 +161,7 @@ function Notices({ record, me, onSessionEnded }: Props) {
   const latest = list.data?.notices[0] ?? null
   return (
     <section aria-labelledby="notices-title">
-      <h2 id="notices-title" className="part">{t('case.o.title')}</h2>
-      <p className="small">{t('case.o.what')}</p>
+      <WithInfo about={t('case.o.title')} info={t('case.o.what')}><h2 id="notices-title" className="part">{t('case.o.title')}</h2></WithInfo>
       {list.data && <NoticeSteps record={record} latest={latest} writing={form ? stage : null} />}
       {me.role !== 'auditor' && !form && (
         <p className="rowacts"><button type="button" className="plain" onClick={() => void start()}>{t('case.o.start')}</button>

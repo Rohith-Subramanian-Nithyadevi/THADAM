@@ -19,7 +19,7 @@ export interface HealthBody {
   checked_at: string
   version: string
   network_mode: NetworkMode | null // as it counts now; null: the server could not read it
-  network_setting: NetworkMode // what the administrator allows
+  network_setting: NetworkMode // the starting mode; the switch decides after its first press
   components: Part[]
 }
 
@@ -348,10 +348,10 @@ export async function uploadBatch(file: File): Promise<Upload> {
 }
 
 // ---------------------------------------------------------------- C54: the Online / Offline switch
-type Switched = { network_mode: 'online' | 'offline' }
+type Switched = { network_mode: NetworkMode }
 const isSwitched = (x: unknown): x is Switched =>
-  !!x && typeof x === 'object' && ['online', 'offline'].includes(String((x as Record<string, unknown>).network_mode))
+  !!x && typeof x === 'object' && NETWORK_MODES.includes(String((x as Record<string, unknown>).network_mode))
 
-export async function switchNetwork(mode: 'online' | 'offline'): Promise<Call<Switched>> {
+export async function switchNetwork(mode: NetworkMode): Promise<Call<Switched>> {
   return toCall(await request('POST', '/api/v1/network-mode', { mode }), 200, isSwitched)
 }

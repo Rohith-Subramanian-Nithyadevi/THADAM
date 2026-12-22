@@ -387,7 +387,8 @@ def _expire(conn, settings: Settings) -> int:
 
 
 def _send(conn, settings: Settings, bus) -> int:
-    if netmode.effective(conn, settings) is not settings:
+    settings = netmode.effective(conn, settings)
+    if settings.network_mode == "offline":
         return 0  # the switch is on Offline (C54): queued visits wait
     out = conn.execute("SELECT count(*) FROM app.capture_job WHERE state = 'leased'").fetchone()[0]
     room = settings.capture_max_in_flight - out
@@ -403,8 +404,10 @@ def _send(conn, settings: Settings, bus) -> int:
     persona = {r[0]: r for r in conn.execute("SELECT id, name, device, locale, timezone FROM cfg.persona").fetchall()}
     sent = 0
     for job_id, token, url, pid in conn.execute(
-            "SELECT id, token, target_url, persona_id FROM app.capture_job WHERE state = 'queued' ORDER BY id "
-            "LIMIT 500").fetchall():
+            "SELECT id, token, target_url, persona_id FROM app.capture_job WHERE state = 'queued' AND CASE WHEN %s "
+            "THEN target_url ~* '^https?://[^/?#]*[.]test(:[0-9]+)?([/?#]|$)' "
+            "ELSE indicator_id NOT IN (SELECT indicator_id FROM app.lab_indicator) END ORDER BY id LIMIT 500",
+            (settings.network_mode == "lab",)).fetchall():  # visits of the other mode wait for it (C61)
         if sent >= room:
             break
         host = _host(url)

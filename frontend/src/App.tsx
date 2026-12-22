@@ -23,6 +23,7 @@ const VerifyPage = lazy(() => import('./pages/VerifyPage'))
 const RulesPage = lazy(() => import('./pages/RulesPage'))
 const NoticesPage = lazy(() => import('./pages/NoticesPage'))
 const AuditPage = lazy(() => import('./pages/AuditPage'))
+const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'))
 const IntakePage = lazy(() => import('./pages/IntakePage'))
 const BatchPage = lazy(() => import('./pages/BatchPage'))
 const ComplaintPage = lazy(() => import('./pages/ComplaintPage'))
@@ -31,7 +32,7 @@ const WebsitePage = lazy(() => import('./pages/WebsitePage'))
 const QueuePage = lazy(() => import('./pages/QueuePage'))
 const CasePage = lazy(() => import('./pages/CasePage'))
 const EvidencePage = lazy(() => import('./pages/EvidencePage'))
-const TodayPage = lazy(() => import('./pages/TodayPage'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage'))
 const ReferencePage = lazy(() => import('./pages/ReferencePage'))
 const SearchPage = lazy(() => import('./pages/SearchPage'))
@@ -72,7 +73,8 @@ export default function App() {
   // The switch answers with the mode that now counts; the other parts of the last check stay as they are.
   const switched = useCallback((mode: NetworkMode) => {
     setHealth((h) => (h.result?.kind === 'answer' ? { ...h, result: { kind: 'answer', body: { ...h.result.body, network_mode: mode } } } : h))
-  }, [])
+    queryClient.clear() // lab data appears or disappears with the mode: nothing read before the switch is shown again
+  }, [queryClient])
 
   useEffect(() => {
     void check()
@@ -89,8 +91,8 @@ export default function App() {
   const networkMode = health.result?.kind === 'answer' ? health.result.body.network_mode : null
   const me = auth.kind === 'in' ? auth.me : null
 
-  // An address THADAM does not have shows Today (Stage 7; System health before). A screen this role may not open (for
-  // example /users typed by an Analyst) shows Today too, and the address is corrected. The server refuses the data
+  // An address THADAM does not have shows the Dashboard. A screen this role may not open (for
+  // example /users typed by an Analyst) shows the Dashboard too, and the address is corrected. The server refuses the data
   // either way.
   const hit = matchRoute(pathname)
   const asked: RouteName = hit?.route.name ?? 'today'
@@ -127,9 +129,10 @@ export default function App() {
               {me && shown === 'rules' && <RulesPage me={me} onSessionEnded={sessionEnded} />}
               {me && shown === 'verify' && <VerifyPage onSessionEnded={sessionEnded} />}
               {me && shown === 'monitoring' && <MonitoringPage me={me} onSessionEnded={sessionEnded} />}
+              {me && shown === 'complaints' && <ComplaintsPage me={me} />}
               {me && shown === 'intake' && <IntakePage onSessionEnded={sessionEnded} />}
               {me && shown === 'intake_batch' && paramId !== null && <BatchPage key={paramId} id={paramId} onSessionEnded={sessionEnded} />}
-              {me && shown === 'complaint' && paramId !== null && <ComplaintPage key={paramId} id={paramId} me={me} />}
+              {me && shown === 'complaint' && paramId !== null && <ComplaintPage key={paramId} id={paramId} me={me} onSessionEnded={sessionEnded} />}
               {me && shown === 'websites' && <WebsitesPage />}
               {me && shown === 'website' && paramId !== null && <WebsitePage key={paramId} id={paramId} me={me} onSessionEnded={sessionEnded} />}
               {me && shown === 'identifiers' && <IdentifiersPage />}
@@ -140,7 +143,7 @@ export default function App() {
                   onBack={() => navigate(href('queue') + (lastQueue ? `?${lastQueue}` : ''))} onSessionEnded={sessionEnded} />
               )}
               {me && shown === 'evidence' && <EvidencePage me={me} />}
-              {me && shown === 'today' && <TodayPage me={me} />}
+              {me && shown === 'today' && <DashboardPage me={me} health={health.result} healthLoading={health.loading} />}
               {me && shown === 'search' && <SearchPage />}
               {me && shown === 'reports' && <ReportsPage me={me} />}
               {me && shown === 'reference' && <ReferencePage />}

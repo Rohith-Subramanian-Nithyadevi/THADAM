@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { HealthResult, Me, NetworkMode, Part, PartStatus } from '../api'
 import NetworkSwitch from '../components/NetworkSwitch'
+import { PageHead } from '../ui/Info'
 
 interface Props {
   me: Me
@@ -37,9 +38,7 @@ export default function HealthPage({ me, loading, result, onCheck, onSwitched, o
 
   return (
     <>
-      <h1>{t('health.title')}</h1>
-      <p className="what">{t('health.what')}</p>
-      <p className="next">{t('health.next')}</p>
+      <PageHead title={t('health.title')} info={[t('health.what'), t('health.next')]} />
 
       <div className="box overall" role="status" aria-label={t('health.overall_label')}>
         {loading && <span className="grow">{t('health.loading')}</span>}
@@ -71,7 +70,7 @@ export default function HealthPage({ me, loading, result, onCheck, onSwitched, o
 
       {answer && (
         <>
-          <NetworkSwitch me={me} mode={answer.network_mode} setting={answer.network_setting} onSwitched={onSwitched}
+          <NetworkSwitch me={me} mode={answer.network_mode} onSwitched={onSwitched}
             onSessionEnded={onSessionEnded} />
           {/* "list": the table scrolls inside its own box on a phone, not the page (Stage 8, 360 px). */}
           <div className="box list">

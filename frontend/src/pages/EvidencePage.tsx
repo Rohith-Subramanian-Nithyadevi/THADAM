@@ -17,6 +17,7 @@ import { DataTable, Pager, type Column } from '../ui/DataTable'
 import { Hash } from '../ui/Hash'
 import { ErrorState, LoadingState } from '../ui/States'
 import s from './Website.module.css'
+import { PageHead } from '../ui/Info'
 
 export default function EvidencePage({ me }: { me: Me }) {
   const { t } = useTranslation()
@@ -93,16 +94,16 @@ export default function EvidencePage({ me }: { me: Me }) {
 
   return (
     <div className={s.page}>
-      <h1>{t('evidence.title')}</h1>
-      <p className="what">{t('evidence.what')}</p>
-      <p className="small">{t('evidence.how')} <Link to={href('verify')}>{t('evidence.verify_link')}</Link></p>
-      <form className={s.filters} role="search" onSubmit={submit} aria-label={t('evidence.find')}>
-        <div className={s.field}>
+      <PageHead title={t('evidence.title')} info={[t('evidence.what'), t('evidence.how'), t('evidence.note')]}>
+        <Link to={href('verify')}>{t('evidence.verify_link')}</Link>
+      </PageHead>
+      <form className="filters" role="search" onSubmit={submit} aria-label={t('evidence.find')}>
+        <div className="wide">
           <label htmlFor="ev-find">{t('evidence.find')}</label>
           <input className="field" id="ev-find" type="search" value={typed} maxLength={200} onChange={(e) => setTyped(e.target.value)} />
         </div>
-        <div className={s.buttons}>
-          <Button type="submit" size="sm">{t('site.find_go')}</Button>
+        <div>
+          <Button type="submit">{t('site.find_go')}</Button>
           {find && <Button kind="text" size="sm" onClick={() => { setTyped(''); setSearch({ find: null, offset: null }, { push: true }) }}>{t('site.clear')}</Button>}
         </div>
       </form>
@@ -111,14 +112,13 @@ export default function EvidencePage({ me }: { me: Me }) {
       {q.data && (
         <>
           <p className="small" role="status">{t('evidence.count', { count: q.data.total })}</p>
-          <DataTable caption={t('evidence.caption')} columns={columns} rows={q.data.bundles} rowKey={(b) => String(b.id)}
+          <DataTable quiet caption={t('evidence.caption')} columns={columns} rows={q.data.bundles} rowKey={(b) => String(b.id)}
             busy={q.isFetching}
             empty={<p className="box body pad">{t(find ? 'evidence.empty_find' : me.role === 'auditor' ? 'evidence.empty_auditor' : 'evidence.empty')}</p>} />
           <Pager offset={offset} limit={BUNDLES_PAGE} shown={q.data.bundles.length} total={q.data.total}
             onPage={(o) => setSearch({ offset: o ? String(o) : null }, { push: true })} />
         </>
       )}
-      <p className="small">{t('evidence.note')}</p>
     </div>
   )
 }

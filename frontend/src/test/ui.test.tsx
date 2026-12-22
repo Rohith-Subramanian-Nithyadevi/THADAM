@@ -2,13 +2,14 @@
 // Each test checks a promise the officer depends on: words with every colour, Unknown never shown as safe, AI never
 // shown as a decision, failures never shown as "nothing found".
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import i18n from '../i18n'
 import type { ScoreNumbers } from '../cases'
 import { ApiError, makeQueryClient, unwrap } from '../api/query'
-import { RiskMeter } from '../ui/RiskMeter'
+import { RiskFacts } from '../ui/RiskFacts'
+import { PageHead } from '../ui/Info'
 import { Badge } from '../ui/Badge'
 import { AiBlock, AiValue, DecidedBy } from '../ui/Provenance'
 import { Fact, FactList } from '../ui/Fact'
@@ -35,37 +36,32 @@ const score = (x: Partial<ScoreNumbers>): ScoreNumbers => ({
   level: 'high', red_flag_pct: '62.5', pct_label: '62.5%', coverage_pct: '80', red_flags: 5, evaluated_criteria: 8, applicable_criteria: 10, ...x,
 })
 
-describe('RiskMeter', () => {
-  it('shows the level in words with the percentage and how much was checked', () => {
-    render(<RiskMeter score={score({})} />)
-    const m = screen.getByRole('img')
-    expect(m.getAttribute('aria-label')).toBe('Risk: High, 62.5% · 80% checked')
-    expect(m.textContent).toContain('High')
+describe('RiskFacts', () => {
+  const facts = () => screen.getAllByRole('term').map((d) => `${d.textContent}: ${d.nextElementSibling!.textContent}`)
+
+  it('says the level once, then the numbers behind it, each with its own name', () => {
+    render(<RiskFacts score={score({})} />)
+    expect(facts()).toEqual(['Risk level: High', 'Risk score: 62.5%', 'Red flags found: 5', 'Checks done: 8 of 1080% of the total weight'])
+    expect(screen.getAllByText('High')).toHaveLength(1)
   })
 
-  it('never draws a missing score as Low', () => {
-    render(<RiskMeter score={null} />)
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Risk: Not scored yet')
+  it('never shows a missing score as Low or as 0', () => {
+    render(<RiskFacts score={null} />)
+    expect(facts()).toEqual(['Risk level: Not scored yet'])
+    cleanup()
+    render(<RiskFacts score={score({ level: null, red_flag_pct: null })} />)
+    expect(facts()[0]).toBe('Risk level: Not enough data')
+    expect(screen.queryByText('Risk score')).toBeNull()
+    cleanup()
+    render(<RiskFacts score={score({ level: null })} />)
+    expect(facts()[0]).toBe('Risk level: Not enough checked')
     expect(screen.queryByText('Low')).toBeNull()
-    cleanup()
-    render(<RiskMeter score={score({ level: null, red_flag_pct: null })} />)
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('Risk: Not enough data')
-    cleanup()
-    render(<RiskMeter score={score({ level: null })} />)
-    expect(screen.getByRole('img').textContent).toContain('Not enough checked')
-  })
-
-  it('fills one segment per level step', () => {
-    const { container } = render(<RiskMeter score={score({ level: 'medium' })} />)
-    const cells = container.querySelectorAll('[aria-hidden="true"] > span')
-    expect(cells).toHaveLength(4)
-    expect([...cells].map((c) => c.className.includes('on'))).toEqual([true, true, false, false])
   })
 
   it('speaks Tamil', async () => {
     await i18n.changeLanguage('ta')
-    render(<RiskMeter score={null} />)
-    expect(screen.getByRole('img').getAttribute('aria-label')).toBe('இடர்: இன்னும் மதிப்பிடப்படவில்லை')
+    render(<RiskFacts score={null} />)
+    expect(facts()).toEqual(['இடர் நிலை: இன்னும் மதிப்பிடப்படவில்லை'])
   })
 })
 
@@ -273,5 +269,23 @@ describe('ScreenBoundary (Stage 8)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('This screen could not be shown')
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy()
     quiet.mockRestore()
+  })
+})
+
+describe('The i button', () => {
+  it('keeps the explanation out of the page until it is pressed, and closes with Escape or a press elsewhere', () => {
+    render(<PageHead title="Watchlist" info={['Watched websites are visited again.', '']} tag="PLACEHOLDER" />)
+    expect(screen.getByText('PLACEHOLDER')).toBeTruthy()
+    expect(screen.queryByText('Watched websites are visited again.')).toBeNull()
+    const button = screen.getByRole('button', { name: 'About: Watchlist' })
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('note').textContent).toBe('Watched websites are visited again.')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(document.activeElement).toBe(button)
+    fireEvent.click(button)
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('note')).toBeNull()
   })
 })

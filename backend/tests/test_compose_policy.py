@@ -178,9 +178,14 @@ def _nets(name: str) -> list:
     return list(nets) if isinstance(nets, (list, dict)) else [nets]
 
 
-def test_lab_runs_only_when_asked():
+def test_lab_always_runs_so_the_switch_in_the_app_can_reach_it():  # C61
     for name in LAB_SERVICES:
-        assert SERVICES[name].get("profiles") == ["lab"], name
+        assert "profiles" not in SERVICES[name], name
+
+
+def test_only_the_api_writes_the_network_mode():
+    mounts = {n: [str(v) for v in s.get("volumes", []) if str(v).startswith("netmode:")] for n, s in SERVICES.items()}
+    assert {n: v for n, v in mounts.items() if v} == {"api": ["netmode:/netmode"], "egress-proxy": ["netmode:/netmode:ro"]}
 
 
 def test_lab_is_alone_on_an_internal_network():

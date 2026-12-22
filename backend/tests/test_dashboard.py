@@ -73,7 +73,7 @@ def test_visits_that_ended_in_the_window_by_outcome(visited, db):  # noqa: F811
 def test_the_admin_sees_system_counts_and_no_case_data(visited, client, clock, settings, db):  # noqa: F811
     as_role(client, settings, clock, "admin")
     d = get(client, "/dashboard")
-    assert d["view"] == "system" and set(d) == {"read_at", "view", "ai", "visits", "batches"}
+    assert d["view"] == "system" and set(d) == {"read_at", "view", "ai", "visits", "batches", "desk"}
     states = dict(q(db, "SELECT state::text, count(*) FROM app.batch GROUP BY 1"))
     assert d["batches"]["by_state"] == states
     assert d["batches"]["last"]["state"] == q(db, "SELECT state::text FROM app.batch ORDER BY id DESC")[0][0]

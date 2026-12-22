@@ -1,4 +1,4 @@
-// The Online / Offline switch on System health (C54).
+// The Offline / Lab / Online switch on System health (C54, C61).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -34,7 +34,7 @@ describe('Online / Offline switch', () => {
   it('shows the current mode, switches it, and the footer follows', async () => {
     await open()
     expect([pressed('Online'), pressed('Offline')]).toEqual(['true', 'false'])
-    expect(screen.getByText(/THADAM can visit websites/)).toBeTruthy()
+    expect(screen.getByText(/THADAM can visit real websites/)).toBeTruthy()
     await userEvent.click(button('Offline'))
     await waitFor(() => expect(pressed('Offline')).toBe('true'))
     expect(sent()).toEqual([{ mode: 'offline' }])
@@ -56,17 +56,26 @@ describe('Online / Offline switch', () => {
     expect(pressed('Online')).toBe('true')
   })
 
-  it('cannot go Online when the administrator has set this computer to offline', async () => {
-    await open(HEALTHY)
-    expect(screen.getByText(/set this computer to stay offline/)).toBeTruthy()
+  it('goes Online from a computer that started offline', async () => {
+    await open(HEALTHY, [{ network_mode: 'online' }, 200])
     await userEvent.click(button('Online'))
-    expect(sent()).toEqual([])
+    await waitFor(() => expect(pressed('Online')).toBe('true'))
+    expect(sent()).toEqual([{ mode: 'online' }])
   })
 
-  it('has no switch in lab mode', async () => {
+  it('switches to Lab, shows the lab strip, and leaves Lab again', async () => {
+    await open(ONLINE, [{ network_mode: 'lab' }, 200])
+    expect(screen.queryByText('LAB MODE.')).toBeNull()
+    await userEvent.click(button('Lab'))
+    await waitFor(() => expect(pressed('Lab')).toBe('true'))
+    expect(screen.getByText('LAB MODE.')).toBeTruthy()
+    expect(screen.getByRole('contentinfo').textContent).toContain('Internet: lab only')
+    cleanup()
+    fetchMock.mockReset()
     await open(LAB_MODE)
-    expect(screen.queryByRole('button', { name: 'Online' })).toBeNull()
-    expect(screen.getByText(/Practice mode/)).toBeTruthy()
+    await userEvent.click(button('Offline'))
+    await waitFor(() => expect(screen.queryByText('LAB MODE.')).toBeNull())
+    expect(sent()).toEqual([{ mode: 'offline' }])
   })
 
   it('an Auditor sees the mode but cannot change it', async () => {

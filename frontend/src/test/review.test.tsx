@@ -326,7 +326,7 @@ describe('Evidence (S13)', () => {
     cleanup()
     fetchMock.mockReset()
     open('/evidence', {}, ME_ADMIN)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith('/api/v1/evidence-bundles'))).toBe(false)
   })
 

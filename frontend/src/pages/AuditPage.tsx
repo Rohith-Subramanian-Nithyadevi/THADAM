@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { auditCsvUrl, checkChain, readAudit, type AuditEvent, type ChainCheck, type Filter } from '../audit'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import { PageHead } from '../ui/Info'
 
 const EMPTY: Filter = { action: '', entity_type: '', entity_id: '', actor: '' }
 
@@ -37,24 +38,23 @@ export default function AuditPage({ onSessionEnded }: { onSessionEnded: () => vo
     setChain(r.value)
   }
   const field = (k: keyof Filter) => (
-    <label key={k}>{t(`audit.f.${k}`)}{' '}
-      <input type="text" size={16} maxLength={100} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
-    </label>
+    <div key={k}>
+      <label htmlFor={`au-${k}`}>{t(`audit.f.${k}`)}</label>
+      <input id={`au-${k}`} type="text" className="field" maxLength={100} value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+    </div>
   )
 
   return (
     <>
-      <h1>{t('audit.title')}</h1>
-      <p className="what">{t('audit.what')}</p>
-      <p className="rowacts">
-        <button type="button" className="plain" onClick={() => void verify()}>{t('audit.verify')}</button>{' '}
+      <PageHead title={t('audit.title')} info={[t('audit.what')]}>
         <a href={auditCsvUrl(filter)} download>{t('audit.csv')}</a>
-      </p>
+        <button type="button" className="plain" onClick={() => void verify()}>{t('audit.verify')}</button>
+      </PageHead>
       {chain && (chain.valid
         ? <p className="done" role="status">{t('audit.valid', { n: chain.checked })}</p>
         : <p className="err" role="alert">{t('audit.broken', { seq: chain.first_broken_seq ?? '?', problem: chain.problem ?? '' })}</p>)}
       {error && <p className="err" role="alert">{error}</p>}
-      <form className="rowacts" onSubmit={(e) => { e.preventDefault(); apply() }}>
+      <form className="filters" onSubmit={(e) => { e.preventDefault(); apply() }}>
         {(['action', 'entity_type', 'entity_id', 'actor'] as (keyof Filter)[]).map(field)}
         <button type="submit" className="plain">{t('audit.apply')}</button>
       </form>
@@ -65,9 +65,9 @@ export default function AuditPage({ onSessionEnded }: { onSessionEnded: () => vo
             <thead><tr>{(['seq', 'at', 'who', 'action', 'entity', 'details'] as const).map((c) => <th key={c} scope="col">{t(`audit.col.${c}`)}</th>)}</tr></thead>
             <tbody>{rows.map((e) => (
               <tr key={e.seq}>
-                <td>{e.seq}</td><td className="nowrap">{when(e.occurred_at)}</td>
-                <td>{e.actor ?? t('audit.system')}</td>
-                <td className="mono">{e.action}</td>
+                <td className="nw">{e.seq}</td><td className="nw">{when(e.occurred_at)}</td>
+                <td className="nw">{e.actor ?? t('audit.system')}</td>
+                <td className="nw">{e.action}</td>
                 <td className="mono wrap">{e.entity_type} {e.entity_id}</td>
                 <td className="small mono wrap">{JSON.stringify(e.payload).slice(0, 300)}</td>
               </tr>))}</tbody>

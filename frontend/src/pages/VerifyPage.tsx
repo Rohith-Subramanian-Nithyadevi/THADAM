@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { verifyFile, type Checked } from '../cases'
 import { useRefusal } from '../components/load'
+import { PageHead } from '../ui/Info'
 
 export default function VerifyPage({ onSessionEnded }: { onSessionEnded: () => void }) {
   const { t } = useTranslation()
@@ -26,9 +27,7 @@ export default function VerifyPage({ onSessionEnded }: { onSessionEnded: () => v
 
   return (
     <>
-      <h1>{t('verify.title')}</h1>
-      <p className="what">{t('verify.what')}</p>
-      <p className="next">{t('verify.next')}</p>
+      <PageHead title={t('verify.title')} info={[t('verify.what'), t('verify.next'), t('verify.not_stored')]} />
       <p>
         <label htmlFor="vf-file">{t('verify.file')}</label>{' '}
         <input id="vf-file" type="file" accept=".zip,application/zip" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null) }} />{' '}
@@ -44,7 +43,6 @@ export default function VerifyPage({ onSessionEnded }: { onSessionEnded: () => v
           </div>
         ))}
       {result?.manifest_sha256 && <p className="small mono wrap">manifest.json SHA-256 {result.manifest_sha256}</p>}
-      <p className="small">{t('verify.not_stored')}</p>
     </>
   )
 }

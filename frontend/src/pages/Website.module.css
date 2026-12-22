@@ -1,11 +1,6 @@
 /* Stage 5: Websites list, website profile, Identifiers (C48-C50 look: slate, white cards, navy; no risk colours here). */
 .page { min-width: 0; }
-.crumbs { font-size: var(--text-sm); margin-bottom: var(--s-2, 8px); }
-.filters { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px) var(--s-3, 12px); align-items: flex-end; margin: var(--s-3, 12px) 0; }
-.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 11rem; max-width: 16rem; }
-.field label { font-size: var(--text-sm); font-weight: 600; }
-.field :global(.field) { width: 100%; }
-.buttons { display: flex; gap: var(--s-2, 8px); align-items: center; min-height: 44px; }
+.crumbs { font-size: var(--text-sm); margin-bottom: 12px; }
 .views { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); align-items: center; margin-bottom: var(--s-3, 12px); }
 .view { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 0 4px 0 12px; background: var(--surface); min-height: 36px; }
 .view a[aria-current='true'] { font-weight: 700; }
@@ -14,11 +9,11 @@
 .inline { display: inline-flex; gap: var(--s-2, 8px); align-items: center; flex-wrap: wrap; }
 .inline :global(.field) { width: 14rem; }
 .head { margin-bottom: var(--s-3, 12px); }
-.head h1 { font-size: var(--text-xl); margin: 0 0 4px; overflow-wrap: anywhere; }
-.facts { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); align-items: center; margin: 0 0 var(--s-2, 8px); }
+.head h1 { font-size: 28px; margin: 0 0 10px; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 0 var(--s-2, 8px); }
 .picker { display: flex; flex-wrap: wrap; gap: 4px var(--s-2, 8px); align-items: center; margin: var(--s-2, 8px) 0; }
 .picker :global(.field) { width: auto; max-width: 100%; flex: 0 1 34rem; }
-.nums { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px) var(--s-4, 16px); align-items: center; }
+.nums { padding: 20px 24px; margin: 16px 0 12px; }
 .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-4, 16px); align-items: start; }
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .story { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
@@ -28,7 +23,8 @@
 .shot figcaption { display: flex; flex-wrap: wrap; gap: 4px var(--s-3, 12px); align-items: center; margin-top: var(--s-2, 8px); }
 .aiList { margin: 0 0 var(--s-2, 8px); padding-left: 1.4em; }
 .linkBar { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px) var(--s-4, 16px); align-items: center; justify-content: space-between; margin-bottom: var(--s-2, 8px); }
-.check { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+:global(.filters) .check { display: flex; flex: 1 1 200px; margin: 0; font-weight: 400; }
+.check { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; }
 .hist { list-style: none; margin: 0; padding: 0 var(--s-3, 12px) var(--s-3, 12px); }
 .hist li { display: flex; flex-wrap: wrap; gap: 4px var(--s-3, 12px); align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .hist li:last-child { border-bottom: 0; }

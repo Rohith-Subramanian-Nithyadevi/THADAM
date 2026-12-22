@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 from fastapi import APIRouter, Depends, Query, Response
 
-from app import campaign, roles
+from app import campaign, desk, roles
 from app.auth_api import CurrentUser, require_role
 from app.db import get_db
 from app.triage_api import _like, _work
@@ -65,6 +65,7 @@ def dashboard(response: Response, user: CurrentUser = Depends(everyone),
         last = conn.execute("SELECT state::text, uploaded_at FROM app.batch ORDER BY id DESC LIMIT 1").fetchone()
         out["batches"] = {"by_state": dict(states),
                           "last": None if last is None else {"state": last[0], "uploaded_at": last[1]}}
+        out["desk"] = desk.admin(conn)
         return out
 
     conn.execute("SET LOCAL jit = off")
@@ -93,6 +94,8 @@ def dashboard(response: Response, user: CurrentUser = Depends(everyone),
                            "WHERE a.subject_type = 'notice' AND a.subject_id = n.id)").fetchone()[0]
     out["notices"] = {"waiting_approval": waiting}
     out["batches"] = _batches(conn)
+    out["desk"] = (desk.analyst(conn) if user.role == "analyst" else desk.reviewer(conn, user.id)
+                   if user.role == "reviewer" else desk.auditor(conn))
     return out
 
 

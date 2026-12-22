@@ -9,6 +9,7 @@ import { when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
 import { Link, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
+import { PageHead } from '../ui/Info'
 
 type AlertState = '' | 'open' | 'acknowledged'
 
@@ -40,14 +41,14 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
   }
   const name = (a: Alert) => (i18n.language === 'ta' ? a.name_ta : a.name_en)
   const none = t('monitoring.none_found')
+  // A stored result code is shown in words; anything else is shown as it was read.
+  const words = (v: unknown) => (typeof v === 'string' ? t(`outcome.${v}`, { defaultValue: v }) : shown(v, none))
   const site = (id: number, value: string) => <Link to={href('website', { id })} className="mono wrap">{value}</Link>
   const open = targets.data?.targets.filter((x) => x.active).length
 
   return (
     <>
-      <h1>{t('monitoring.title')}</h1>
-      <p className="what">{t('monitoring.what')}</p>
-      <p className="next">{t('monitoring.next')}</p>
+      <PageHead title={t('monitoring.title')} info={[t('monitoring.what'), t('monitoring.next'), t('monitoring.levels')]} tag="PLACEHOLDER - NOT THE OFFICIAL SCHEMA" />
       {error && <p className="err" role="alert">{error}</p>}
       {done && <p className="small" role="status">{done}</p>}
       <div className="tabs" role="group" aria-label={t('monitoring.parts')}>
@@ -93,36 +94,35 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
       </>)}
       {tab === 'alerts' && (<>
       <h2 className="part">{t('monitoring.alerts')}</h2>
-      <p>
-        <label htmlFor="al-state">{t('monitoring.show')}</label>{' '}
+      <div className="toolbar">
+        <div><label htmlFor="al-state">{t('monitoring.show')}</label>
         <select id="al-state" value={filter} onChange={(e) => setSearch({ state: e.target.value === 'open' ? null : e.target.value || 'all' }, { push: true })}>
           <option value="open">{t('monitoring.state.open')}</option>
           <option value="acknowledged">{t('monitoring.state.acknowledged')}</option>
           <option value="">{t('monitoring.state.all')}</option>
-        </select>{' '}
-        <a href={alertsUrl('csv', filter)} download>{t('monitoring.download_csv')}</a>{' · '}
+        </select></div>
+        <a href={alertsUrl('csv', filter)} download>{t('monitoring.download_csv')}</a>
         <a href={alertsUrl('xlsx', filter)} download>{t('monitoring.download_xlsx')}</a>
-      </p>
-      <p className="small">{t('monitoring.levels')}</p>
+      </div>
       <Loading state={alerts}>
         {(alerts.data?.alerts.length ?? 0) === 0 ? <p>{t('monitoring.no_alerts')}</p> : (
           <div className="box list">
             <table aria-label={t('monitoring.alerts')}>
               <thead><tr>
-                <th scope="col">{t('monitoring.col.when')}</th><th scope="col">{t('monitoring.col.website')}</th>
+                <th scope="col">{t('monitoring.col.when')}</th><th scope="col" style={{ minWidth: 180 }}>{t('monitoring.col.website')}</th>
                 <th scope="col">{t('monitoring.col.change')}</th><th scope="col">{t('monitoring.col.before')}</th>
                 <th scope="col">{t('monitoring.col.after')}</th><th scope="col">{t('monitoring.col.state')}</th></tr></thead>
               <tbody>{alerts.data?.alerts.map((a) => (
                 <tr key={a.id}>
-                  <td>{when(a.detected_at)}</td>
+                  <td className="nw">{when(a.detected_at)}</td>
                   <td>{site(a.website_id, a.website)}</td>
-                  <td>{name(a)}<div><span className={`badge ${LEVEL[a.severity]}`}>{t(`monitoring.level.${a.severity}`)}</span></div></td>
-                  <td className="mono small">{shown(a.before, none)}</td>
-                  <td className="mono small">{shown(a.after, none)}</td>
+                  <td><b>{name(a)}</b><div style={{ marginTop: 6 }}><span className={`badge ${LEVEL[a.severity]}`}>{t(`monitoring.level.${a.severity}`)}</span></div></td>
+                  <td className="wrap">{words(a.before)}</td>
+                  <td className="wrap">{words(a.after)}</td>
                   <td>{a.state === 'open' ? (officer ? (
                     <>
                       <input type="text" maxLength={1000} aria-label={t('monitoring.note_for', { n: a.id })} value={notes[a.id] ?? ''}
-                        onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })} />{' '}
+                        placeholder={t('monitoring.note')} style={{ width: 170, marginBottom: 8, display: 'block' }} onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })} />
                       <button type="button" className="act" onClick={() => void act(acknowledge(a.id, notes[a.id] ?? ''), t('monitoring.acked'))}>{t('monitoring.ack')}</button>
                     </>) : t('monitoring.state.open')) : (
                     <span className="small">{t('monitoring.acked_by', { who: a.acknowledged_by, at: a.acknowledged_at ? when(a.acknowledged_at) : '' })}{a.note ? `: ${a.note}` : ''}</span>)}</td>

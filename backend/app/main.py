@@ -109,7 +109,7 @@ def create_app(static_dir: str | None) -> FastAPI:
             "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "version": __version__,
             "network_mode": netmode.current_mode(settings),  # as it counts now; null = could not be read
-            "network_setting": settings.network_mode,        # what .env allows
+            "network_setting": settings.network_mode,        # the starting mode from .env
             "components": [c.model_dump() for c in components],
         }
 

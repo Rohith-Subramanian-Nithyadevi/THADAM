@@ -14,6 +14,7 @@ import { DataTable, Pager, type Column } from '../ui/DataTable'
 import { ErrorState, LoadingState, QueryView } from '../ui/States'
 import { getIds, getSightings, IDS_PAGE, type IdRow, type Sighting } from '../websites'
 import s from './Website.module.css'
+import { PageHead } from '../ui/Info'
 
 const n = (x: number) => x.toLocaleString('en-US')
 const SORTS = ['complaints', 'newest', 'value'] as const
@@ -40,7 +41,7 @@ export default function IdentifiersPage() {
   }
   const columns: Column<IdRow>[] = [
     {
-      key: 'value', header: t('ids.col.value'),
+      key: 'value', header: t('ids.col.value'), width: '34%',
       cell: (i) => (
         <>
           <Link to={href('identifier', { id: i.id })} className="mono wrap">{i.value}</Link>
@@ -49,15 +50,14 @@ export default function IdentifiersPage() {
       ),
     },
     { key: 'type', header: t('ids.col.type'), cell: (i) => t(`indicator.${i.type}`, { defaultValue: i.type }) },
-    { key: 'complaints', header: t('ids.col.complaints'), align: 'end', cell: (i) => (i.complaints > 1 ? <b>{n(i.complaints)}</b> : n(i.complaints)) },
+    { key: 'complaints', header: t('ids.col.complaints'), align: 'end', cell: (i) => n(i.complaints) },
     { key: 'sightings', header: t('ids.col.sightings'), align: 'end', secondary: true, cell: (i) => n(i.sightings) },
     { key: 'status', header: t('ids.col.status'), secondary: true, cell: (i) => <StatusBadge status={i.status} /> },
-    { key: 'last', header: t('ids.col.last'), secondary: true, cell: (i) => when(i.last_seen_at) },
+    { key: 'last', header: t('ids.col.last'), secondary: true, cell: (i) => <span className="nw">{when(i.last_seen_at)}</span> },
   ]
   return (
     <div className={s.page}>
-      <h1>{t('ids.title')}</h1>
-      <p className="what">{t('ids.what')}</p>
+      <PageHead title={t('ids.title')} info={[t('ids.what'), t('ids.note')]} />
       {q.data && (
         <div className={`tabs sub ${s.typeChips}`} role="group" aria-label={t('ids.types')}>
           <button type="button" aria-pressed={!type} onClick={() => go({ type: null })}>{t('ids.all')}</button>
@@ -68,12 +68,12 @@ export default function IdentifiersPage() {
           ))}
         </div>
       )}
-      <form className={s.filters} role="search" onSubmit={submit}>
-        <div className={s.field}>
+      <form className="filters" role="search" onSubmit={submit}>
+        <div className="wide">
           <label htmlFor="ids-find">{t('ids.find')}</label>
           <input className="field" id="ids-find" type="search" value={typed} maxLength={200} onChange={(e) => setTyped(e.target.value)} />
         </div>
-        <div className={s.field}>
+        <div>
           <label htmlFor="ids-sort">{t('site.f.sort')}</label>
           <select id="ids-sort" className="field" value={sort} onChange={(e) => go({ sort: e.target.value === 'complaints' ? null : e.target.value })}>
             {SORTS.map((o) => <option key={o} value={o}>{t(`ids.sort.${o}`)}</option>)}
@@ -82,18 +82,17 @@ export default function IdentifiersPage() {
         <label className={s.check}>
           <input type="checkbox" checked={repeated} onChange={(e) => go({ repeated: e.target.checked ? '1' : null })} /> {t('ids.repeated')}
         </label>
-        <div className={s.buttons}><Button type="submit" size="sm">{t('site.find_go')}</Button></div>
+        <div><Button type="submit">{t('site.find_go')}</Button></div>
       </form>
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.isPending && <LoadingState lines={8} />}
       {q.data && (
         <>
           <p className="small" role="status">{t('ids.count', { count: q.data.total })}</p>
-          <DataTable caption={t('ids.caption')} columns={columns} rows={q.data.indicators} rowKey={(i) => String(i.id)}
+          <DataTable quiet caption={t('ids.caption')} columns={columns} rows={q.data.indicators} rowKey={(i) => String(i.id)}
             busy={q.isFetching} empty={<p className="box body pad">{t(type || find || repeated ? 'ids.empty_filter' : 'ids.empty')}</p>} />
           <Pager offset={offset} limit={IDS_PAGE} shown={q.data.indicators.length} total={q.data.total}
             onPage={(o) => setSearch({ offset: o ? String(o) : null })} />
-          <p className="small">{t('ids.note')}</p>
         </>
       )}
     </div>

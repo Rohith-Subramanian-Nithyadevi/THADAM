@@ -715,6 +715,8 @@ def _gated(settings, kind, target, call: Callable[[], Fetch]) -> Fetch:
 
 def enrich_one(conn: psycopg.Connection, settings: Settings, store, job_id: int, lookups) -> dict:
     settings = netmode.effective(conn, settings)
+    if isinstance(lookups, Lookups):
+        lookups.s = settings  # lab DNS or system resolver, as the switch says now
     name, registrable, domain_id = conn.execute(
         "SELECT i.value_norm, d.registrable, d.indicator_id FROM app.enrich_job j "
         "JOIN app.domain d ON d.indicator_id = j.indicator_id JOIN app.indicator i ON i.id = d.indicator_id "

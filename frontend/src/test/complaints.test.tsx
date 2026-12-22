@@ -1,0 +1,114 @@
+// Redesign part 2: the one list of complaints. All data SYNTHETIC.
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from '../App'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { makeQueryClient } from '../api/query'
+import WebsiteSteps from '../pages/WebsiteDecision'
+import i18n from '../i18n'
+import { BATCHES, HEALTHY, LIMITS, ME_ANALYST, ME_AUDITOR, serve, type Reply } from './fixtures'
+
+const fetchMock = vi.fn()
+const counts = { all: 3, to_decide: 1, returned: 1, to_approve: 0, further: 0, done: 0, no_website: 1 }
+const base = { file_name: 'SYNTHETIC.csv', further: false, returned: false, category: 'Online Financial Fraud', sub_category: 'Loan', complaint_at: null }
+const ROWS = [
+  { ...base, id: 1, revision_id: 11, ack_no: 'SYNTHETIC-1', number: 1, row_no: 2, status: 'to_decide', returned: true, amount: '125000.00',
+    websites: [{ site: 'loan.test', level: 'high', record_id: 5, step: 'to_decide' }, { site: 'odd.test', level: null, record_id: 6, step: 'to_decide' }] },
+  { ...base, id: 2, revision_id: 12, ack_no: 'SYNTHETIC-2', number: 2, row_no: 3, status: 'no_website', amount: null, websites: [] },
+  { ...base, id: 3, revision_id: 13, ack_no: 'SYNTHETIC-3', number: 3, row_no: 4, status: 'reading', amount: null, websites: [] },
+]
+const list = (q: string) => `GET /api/v1/complaints?${q}`
+const ALL = 'show=all&offset=0&limit=25'
+
+beforeEach(async () => {
+  localStorage.clear()
+  window.history.replaceState(null, '', '/complaints')
+  await i18n.changeLanguage('en')
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+const open = async (me: unknown = ME_ANALYST, extra: Record<string, Reply> = {}) => {
+  serve(fetchMock, { 'GET /api/v1/auth/me': [me, 200], 'GET /api/v1/health': [HEALTHY, 200], 'GET /api/v1/batches': [{ batches: BATCHES, limits: LIMITS }, 200],
+    [list(ALL)]: [{ counts, offset: 0, limit: 25, complaints: ROWS }, 200], ...extra })
+  render(<App />)
+}
+
+it('lists each complaint once, in words, with its place in the file', async () => {
+  await open()
+  const table = await screen.findByRole('table', { name: 'Complaints' })
+  const [first, second, third] = within(table).getAllByRole('row').slice(1)
+  expect(first.textContent).toContain('Complaint 1 (Excel row 2)')
+  expect(first.textContent).toContain('₹1,25,000')
+  expect(within(first).getByRole('link', { name: 'SYNTHETIC-1' }).getAttribute('href')).toBe('/complaints/11')
+  expect(within(first).getByText('Sent back')).toBeTruthy()
+  // Too little checked is said as such: never a low risk, never "safe".
+  expect(within(first).getByText('odd.test').parentElement!.textContent).toBe(`odd.test${i18n.t('risk.not_enough')}`)
+  expect(within(second).getByText('No website named')).toBeTruthy()
+  expect(within(third).getByText('Not read yet')).toBeTruthy()          // still waiting is not "no website"
+})
+
+it('a filter and a search go to the server and stay in the address', async () => {
+  await open(ME_ANALYST, {
+    [list('show=no_website&offset=0&limit=25')]: [{ counts, offset: 0, limit: 25, complaints: [ROWS[1]] }, 200],
+    [list('show=no_website&offset=0&limit=25&find=9000')]: [{ counts: { ...counts, no_website: 0 }, offset: 0, limit: 25, complaints: [] }, 200],
+  })
+  await userEvent.click(await screen.findByRole('button', { name: 'No website (1)' }))
+  await waitFor(() => expect(screen.queryByText('SYNTHETIC-1')).toBeNull())
+  expect(window.location.search).toBe('?show=no_website')
+  await userEvent.type(screen.getByLabelText('Complaint number, website or phone'), '9000{Enter}')
+  expect(await screen.findByText('No complaint matches this choice.')).toBeTruthy()
+})
+
+it('a failed answer is an error, not an empty list', async () => {
+  await open(ME_ANALYST, { [list(ALL)]: [{ complaints: [] }, 200] })
+  await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy(), { timeout: 8000 })
+  expect(screen.queryByText(/No complaints yet/)).toBeNull()
+}, 10000)
+
+it('an Auditor reads the list and is not offered an upload', async () => {
+  await open(ME_AUDITOR)
+  await screen.findByRole('table', { name: 'Complaints' })
+  expect(screen.queryByRole('button', { name: 'Upload a file' })).toBeNull()
+  expect(fetchMock.mock.calls.some((c) => c[0] === '/api/v1/batches')).toBe(false)
+})
+
+const RECORD = { id: 5, complaint: { id: 1, ncrp_ack_no: 'SYNTHETIC-1', revision_id: 11, synthetic: true }, website: { id: 50, type: 'url', value: 'http://loan.test/a' },
+  other_websites: [], state: 'under_review', website_type: null, fraud_type: null, approval: { state: 'none' }, proposal: null, decisions: [], approvals: [] }
+const SITE = { site: 'loan.test', level: null, record_id: 5, step: 'to_decide', same: true,
+  records: [{ id: 5, website_id: 50, value: 'http://loan.test/a', state: 'under_review' }, { id: 6, website_id: 51, value: 'loan.test', state: 'under_review' }] }
+const steps = (extra: Record<string, Reply>) => {
+  serve(fetchMock, {
+    'GET /api/v1/websites/50/score': [{ score: null }, 200], 'GET /api/v1/websites/50/captures': [{ captures: [] }, 200],
+    'GET /api/v1/records/5': [{ record: RECORD }, 200], 'GET /api/v1/website-types': [{ website_types: [] }, 200],
+    'GET /api/v1/fraud-types': [{ categories: [], fraud_types: [] }, 200],
+    [list('show=to_decide&offset=0&limit=25&batch_id=9')]: [{ counts, offset: 0, limit: 25, complaints: ROWS }, 200], ...extra })
+  render(<QueryClientProvider client={makeQueryClient(() => undefined)}><WebsiteSteps complaint={1} batch={9} me={ME_ANALYST as never} onSessionEnded={() => undefined} /></QueryClientProvider>)
+}
+
+it('one decision goes to the whole website, then the next complaint opens', async () => {
+  steps({ 'GET /api/v1/complaints/1/websites': [{ websites: [SITE] }, 200],
+    'POST /api/v1/complaints/1/websites/5/decision': [{ records: [{ record_id: 5 }, { record_id: 6 }] }, 201] })
+  // Not checked is said in words; it is never shown as safe.
+  expect(await screen.findByText(/has not been checked yet. That does not mean it is safe/)).toBeTruthy()
+  expect(await screen.findByText('THADAM has not visited this website.')).toBeTruthy()
+  await userEvent.click(await screen.findByLabelText(new RegExp(i18n.t('case.action.mark_benign_false_positive'))))
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(i18n.t('case.d.save_next')) }))
+  await waitFor(() => expect(window.location.pathname).toBe('/complaints/12'))
+  const posts = fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST').map((c) => c[0])
+  expect(posts).toEqual(['/api/v1/complaints/1/websites/5/decision'])
+})
+
+it('a complaint without a website has nothing to decide', async () => {
+  steps({ 'GET /api/v1/complaints/1/websites': [{ websites: [] }, 200] })
+  expect(await screen.findByText(/names no website, so there is nothing to decide/)).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Your decision' })).toBeNull()
+})
+
+it('records decided differently are both shown', async () => {
+  steps({ 'GET /api/v1/complaints/1/websites': [{ websites: [{ ...SITE, same: false }] }, 200] })
+  expect(await screen.findByText(/were decided differently/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'http://loan.test/a' })).toBeTruthy()
+})

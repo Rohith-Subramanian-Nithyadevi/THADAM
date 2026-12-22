@@ -88,17 +88,19 @@ function start(path: string, routes: Record<string, Reply>) {
 }
 
 describe('Websites list', () => {
-  it('one row per website: risk in words, AI type marked, an unscored site never Low, a waiting visit said so', async () => {
+  it('one row per website: risk in words, AI type marked, an unscored site never Low, the blacklist answer said', async () => {
     start('/websites', { 'GET /api/v1/websites?offset=0&limit=50': [LIST, 200] })
     const table = await screen.findByRole('table', { name: 'Websites named in complaints' })
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(3)
     expect(within(rows[1]).getByRole('link', { name: 'kyc-update-labbank.test' }).getAttribute('href')).toBe('/websites/77')
     expect(within(rows[1]).getByText('3 addresses')).toBeTruthy()
-    expect(within(rows[1]).getByText('SYNTHETIC Fake banking').parentElement?.textContent).toMatch(/^AI/)
+    expect(within(rows[1]).getByText('SYNTHETIC Fake banking')).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: 'Likely type (AI)' })).toBeTruthy()
+    expect(rows[1].textContent).not.toContain('%')
     expect(within(rows[2]).getByText('Not scored yet')).toBeTruthy()
     expect(within(rows[2]).queryByText('Low')).toBeNull()
-    expect(within(rows[2]).getByText('Visit waiting')).toBeTruthy()
+    expect(within(rows[2]).getByText(/^Blacklist check: /)).toBeTruthy()
     expect(screen.getByText('2 websites')).toBeTruthy()
   })
 

@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
-from app import capture, enrich
+from app import capture, enrich, netmode
 from app.audit import record_event
 from app.config import Settings
 from app.db import connect
@@ -265,9 +265,12 @@ def tick(settings: Settings, now: datetime | None = None) -> dict:
         conn.commit()
         try:
             at = now or datetime.now(timezone.utc)
+            netmode.scope(conn, settings)  # lab websites are checked only in Lab mode (C61)
             due = conn.execute("SELECT t.id, t.tier FROM app.monitor_target t WHERE t.active AND t.next_due_at <= %s "
                                "AND NOT EXISTS (SELECT 1 FROM app.monitor_run r WHERE r.target_id = t.id AND "
                                "r.status = 'collecting') ORDER BY t.next_due_at LIMIT 20", (at,)).fetchall()
+            netmode.show_all(conn)
+            conn.commit()
             for tid, tier in due:
                 start_run(conn, settings, tid, "scheduled")
                 conn.execute("UPDATE app.monitor_target SET next_due_at = %s WHERE id = %s", (next_due(tier, at), tid))

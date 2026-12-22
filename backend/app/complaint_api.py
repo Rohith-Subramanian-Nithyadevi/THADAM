@@ -13,23 +13,30 @@ All additive; no existing route changes.
 - GET/POST /revisions/{id}/reading      Analyst, Reviewer: the local model's reading of the complaint (B11), asked for
                                         with the POST. It quotes the complaint text, so it is audited and kept from
                                         Auditors like the text itself.
+- GET /complaints                       Analyst, Reviewer, Auditor: the complaints of every file, with a status.
+- GET /complaints/{id}/websites         Analyst, Reviewer, Auditor: each website once, with the records behind it.
+- POST /complaints/{id}/websites/{record}/decision   Analyst, Reviewer: one decision for every record of that website.
+- POST /complaints/{id}/websites/{record}/approval   Reviewer: the same for an approval. All records or none.
 """
 
+import re
 from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import complaint, correlate, reading
+from app import complaint, correlate, reading, review, worklist
 from app.audit import record_event
 from app.auth_api import CurrentUser, require_role
 from app.config import Settings, get_settings
 from app.db import get_db
+from app.review_api import SHA, ApprovalIn, DecisionIn
 
 router = APIRouter(prefix="/api/v1", tags=["complaints"])
 readers = require_role("analyst", "reviewer", "auditor")
 officers = require_role("analyst", "reviewer")
+checkers = require_role("reviewer")
 SUSPECT_WARNING = ("These are the suspect and payment details as the complaint file gave them. They may be wrong or name "
                    "people who did nothing. Do not copy them outside THADAM.")
 
@@ -161,3 +168,48 @@ def ask_reading(revision_id: int, user: CurrentUser = Depends(officers), conn: p
     if new:
         reading.dispatch(settings)
     return {"requested": True, "already_waiting": not new}
+
+
+@router.get("/complaints")
+def complaints(response: Response, show: Literal[tuple(worklist.SHOW)] = "all",  # type: ignore[valid-type]
+               batch_id: int | None = Query(None, ge=1), find: str | None = Query(None, max_length=200),
+               offset: int = Query(0, ge=0, le=1_000_000), limit: int = Query(25, ge=1, le=100),
+               user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return worklist.page(conn, show, batch_id, find, offset, limit)
+
+
+@router.get("/complaints/{complaint_id}/websites")
+def complaint_websites(complaint_id: int, response: Response, user: CurrentUser = Depends(readers),
+                       conn: psycopg.Connection = Depends(get_db)) -> dict:
+    if conn.execute("SELECT 1 FROM app.complaint WHERE id = %s", (complaint_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    response.headers["Cache-Control"] = "no-store"
+    return {"complaint_id": complaint_id, "websites": worklist.websites(conn, [complaint_id]).get(complaint_id, [])}
+
+
+@router.post("/complaints/{complaint_id}/websites/{record_id}/decision", status_code=201)
+def decide_website(complaint_id: int, record_id: int, body: DecisionIn, user: CurrentUser = Depends(officers),
+                   conn: psycopg.Connection = Depends(get_db)) -> dict:
+    if any(not re.match(SHA, e) for e in body.evidence):
+        raise HTTPException(status_code=422, detail="evidence_not_a_sha256")
+    try:
+        got = worklist.decide(conn, complaint_id, record_id, user.id, body.action, body.website_type, body.remarks,
+                              body.evidence, body.fraud_type)
+    except review.Refused as exc:
+        conn.rollback()
+        raise _refused(exc) from None
+    conn.commit()
+    return {"complaint_id": complaint_id, "records": got}
+
+
+@router.post("/complaints/{complaint_id}/websites/{record_id}/approval", status_code=201)
+def approve_website(complaint_id: int, record_id: int, body: ApprovalIn, user: CurrentUser = Depends(checkers),
+                    conn: psycopg.Connection = Depends(get_db)) -> dict:
+    try:
+        got = worklist.approve(conn, complaint_id, record_id, user.id, body.decision, body.remark)
+    except review.Refused as exc:
+        conn.rollback()
+        raise _refused(exc) from None
+    conn.commit()
+    return {"complaint_id": complaint_id, "decision": body.decision, "records": got}

@@ -25,11 +25,15 @@ import { AiBlock, AiValue } from '../ui/Provenance'
 import { ErrorState, LoadingState, QueryView, useErrorText } from '../ui/States'
 import { POLL_MS } from './IntakePage'
 import s from './Complaint.module.css'
+import c from './Complaints.module.css'
+import { WithInfo } from '../ui/Info'
+import { Step } from './ComplaintStep'
+import WebsiteSteps from './WebsiteDecision'
 
 const n = (x: number) => x.toLocaleString('en-US')
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN') : null)
 
-export default function ComplaintPage({ id, me }: { id: number; me: Me }) {
+export default function ComplaintPage({ id, me, onSessionEnded }: { id: number; me: Me; onSessionEnded: () => void }) {
   const { t } = useTranslation()
   const officer = me.role === 'analyst' || me.role === 'reviewer'
   const details = useQuery({ queryKey: ['complaint', id], queryFn: () => unwrap(getDetails(id)) })
@@ -41,7 +45,7 @@ export default function ComplaintPage({ id, me }: { id: number; me: Me }) {
   return (
     <div className={s.page}>
       <div role="navigation" aria-label={t('ci.crumbs')} className={s.crumbs}>
-        {officer && <><Link to={href('intake')}>{t('nav.intake')}</Link><span aria-hidden="true"> › </span></>}
+        <Link to={href('complaints')}>{t('nav.intake')}</Link><span aria-hidden="true"> › </span>
         {officer && d && <><Link to={href('intake_batch', { id: d.batch_id }) + '?tab=complaints'} className="mono">{d.file_name}</Link>
           <span aria-hidden="true"> › </span></>}
         <span aria-current="page">{t('ci.title')}</span>
@@ -51,9 +55,9 @@ export default function ComplaintPage({ id, me }: { id: number; me: Me }) {
       {d && (
         <header className={s.head}>
           <div>
-            <h1 className="mono" style={{ fontSize: 19, margin: 0 }}>{d.ack_no}</h1>
+            <h1 style={{ margin: 0 }}>{d.ack_no}</h1>
             <p className="small" style={{ margin: '4px 0 0' }}>
-              {t('ci.head', { row: n(d.row_no), file: d.file_name, n: d.revisions.findIndex((r) => r.revision_id === d.revision_id) + 1, of: d.revisions.length })}
+              {t('ci.head', { no: n(d.row_no - 1), row: n(d.row_no), file: d.file_name, n: d.revisions.findIndex((r) => r.revision_id === d.revision_id) + 1, of: d.revisions.length })}
               {d.is_synthetic && <> · <Badge tone="neutral">{t('ci.synthetic')}</Badge></>}
               {d.latest_revision_id !== d.revision_id && <> · <Badge tone="warn" family="status">{t('ci.older')}</Badge></>}
             </p>
@@ -62,10 +66,10 @@ export default function ComplaintPage({ id, me }: { id: number; me: Me }) {
         </header>
       )}
 
-      <div className={s.grid}>
-        <div className={s.col}>
+      <div className={c.trail}>
+        <Step n={1} title={t('steps.happened')}>
           {d && (
-            <section className="box panel" aria-labelledby="ci-facts">
+            <section className={`box panel ${s.facts}`} aria-labelledby="ci-facts">
               <h2 id="ci-facts">{t('ci.facts.title')}</h2>
               <div className="body">
                 <FactList>
@@ -76,13 +80,11 @@ export default function ComplaintPage({ id, me }: { id: number; me: Me }) {
                   <Fact label={t('ci.facts.place')} state={d.district || d.police_station ? 'available' : 'none'}
                     value={[d.police_station, d.district, d.state].filter(Boolean).join(', ')} />
                   <Fact label={t('ci.facts.amount')} state={d.amount || d.amount_raw ? 'available' : 'none'}
-                    value={d.amount ? `₹ ${d.amount}` : d.amount_raw ?? ''} />
+                    value={d.amount ? `₹ ${Number(d.amount).toLocaleString('en-IN')}` : d.amount_raw ?? ''} />
                   <Fact label={t('ci.facts.mobile')} state={d.complainant_mobile_mask ? 'available' : 'none'}
                     value={<span className="mono">{d.complainant_mobile_mask}</span>} />
                   <Fact label={t('ci.facts.status')} state={d.ncrp_status ? 'available' : 'none'} value={d.ncrp_status ?? ''} />
                   <Fact label={t('ci.facts.first')} state={d.first_seen ? 'available' : 'none'} value={when(d.first_seen) ?? ''} />
-                  <Fact label={t('ci.facts.records')} state={d.records.length ? 'available' : 'none'}
-                    value={d.records.map((r) => <div key={r.record_id}><Link to={href('case', { id: r.record_id })} className="mono">{r.website}</Link></div>)} />
                 </FactList>
               </div>
             </section>
@@ -90,12 +92,13 @@ export default function ComplaintPage({ id, me }: { id: number; me: Me }) {
           {officer && d && <TextPanel id={id} has={d.has_narrative} ids={ids.data?.identifiers ?? []} text={text}
             onText={setText} focusId={focusId} onPick={setFocusId} />}
           {officer && d && <SuspectPanel id={id} />}
+          {officer && <ReadingBox id={id} />}
           {!officer && <Message tone="info">{t('ci.auditor')}</Message>}
-        </div>
+        </Step>
 
-        <div className={s.col}>
+        <Step n={2} title={t('steps.found')}>
           <section className="box panel" aria-labelledby="ci-ids">
-            <h2 id="ci-ids">{t('ci.ids.title')}</h2>
+            <h3 id="ci-ids" className="sr-only">{t('ci.ids.title')}</h3>
             <div className="body">
               <QueryView query={ids} lines={5} isEmpty={(x) => x.identifiers.length === 0}
                 empty={<p>{t('ci.ids.none')}</p>}>
@@ -105,8 +108,8 @@ export default function ComplaintPage({ id, me }: { id: number; me: Me }) {
               {officer && d && <AddForm id={id} />}
             </div>
           </section>
-          {officer && <ReadingBox id={id} />}
-        </div>
+        </Step>
+        {d && <WebsiteSteps complaint={d.complaint_id} batch={d.batch_id} me={me} onSessionEnded={onSessionEnded} />}
       </div>
     </div>
   )
@@ -302,7 +305,6 @@ function IdentifierList({ id, items, officer, textOpen, focusId, onShow }: {
     .map((g) => [g, merged.filter((it) => group({ ...it.x, review: it.review }) === g)] as const)
   return (
     <>
-      <p className="small">{t('ci.ids.help')}</p>
       {groups.filter(([, xs]) => xs.length > 0).map(([g, xs]) => (
         <div key={g} className={s.group}>
           <h3>{t(`ci.ids.g.${g}`)} <span className="small">({n(xs.length)})</span></h3>
@@ -324,6 +326,7 @@ function IdentifierItem({ rev, it, officer, textOpen, on, onShow }: {
   const qc = useQueryClient()
   const x = it.x
   const [mode, setMode] = useState<'none' | 'reject' | 'role'>('none')
+  const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [role, setRole] = useState<IdRole>(x.role)
   const item = useRef<HTMLLIElement>(null)
@@ -345,22 +348,26 @@ function IdentifierItem({ rev, it, officer, textOpen, on, onShow }: {
   const shown = x.type === 'domain' || x.type === 'url' ? x.value : (x.display || x.value)
   return (
     <li ref={item} tabIndex={-1} className={s.id} data-on={on || undefined} data-rejected={r?.action === 'reject' || undefined}>
-      <div className={s.idTop}>
-        <span className={`mono ${s.value}`}>{shown}</span>
-        <span className="small">{t(`indicator.${x.type}`, { defaultValue: x.type })}</span>
-      </div>
-      <div className={s.idMeta}>
-        <span>{t('ci.ids.whose')}{' '}
-          {x.role_source === 'model' ? <AiValue>{roleWord}</AiValue> : <b>{roleWord}</b>}
+      <div className={s.idRow}>
+        <span className={s.kind}>{t(`indicator.${x.type}`, { defaultValue: x.type })}</span>
+        <span className={s.value}>{shown}</span>
+        <span>
+          {x.role_source === 'model' ? <AiValue>{roleWord}</AiValue> : roleWord}
           {x.role_source === 'form' && <span className="small"> ({t('ci.ids.by_form')})</span>}
+          {x.other_complaints > 0 && <span className={`small ${s.also}`}>{t('ci.ids.seen', { count: x.other_complaints })}</span>}
         </span>
-        <span className="small">{t('ci.ids.how')} {it.methods.map((m) => t(`ci.method.${m}`)).join(' · ')}</span>
-        <span className="small">{x.other_complaints > 0
-          ? t('ci.ids.seen', { count: x.other_complaints }) : t('ci.ids.first')}</span>
-        {textOpen && it.text && (
-          <Button kind="text" size="sm" onClick={() => onShow(it.text!.sighting_id)}>{t('ci.ids.show_in_text')}</Button>
-        )}
+        <button type="button" className="linkish" aria-expanded={open} aria-label={t(officer ? 'ci.ids.change_one' : 'ci.ids.more_one', { value: shown })}
+          onClick={() => setOpen(!open)}>{t(open ? 'ci.ids.close' : officer ? 'ci.ids.change' : 'ci.ids.more')}</button>
       </div>
+      {open && (
+        <div className={s.idMeta}>
+          <span className="small">{t('ci.ids.how')} {it.methods.map((m) => t(`ci.method.${m}`)).join(', ')}</span>
+          {x.other_complaints === 0 && <span className="small">{t('ci.ids.first')}</span>}
+          {textOpen && it.text && (
+            <Button kind="text" size="sm" onClick={() => onShow(it.text!.sighting_id)}>{t('ci.ids.show_in_text')}</Button>
+          )}
+        </div>
+      )}
       {r && (
         <p className={s.officer}>
           {r.action === 'confirm' && t('ci.mark.confirmed', { by: r.by ?? '?', when: when(r.at) })}
@@ -369,14 +376,14 @@ function IdentifierItem({ rev, it, officer, textOpen, on, onShow }: {
           {r.action === 'add' && t('ci.mark.added', { by: r.by ?? '?', when: when(r.at) }) + (r.reason ? ` ${r.reason}` : '')}
         </p>
       )}
-      {officer && mode === 'none' && (
+      {officer && open && mode === 'none' && (
         <div className={s.acts}>
           <Button size="sm" kind="tonal" busy={mark.isPending} onClick={() => mark.mutate({ action: 'confirm' })}>{t('ci.mark.confirm')}</Button>
           <Button size="sm" onClick={() => setMode('reject')}>{t('ci.mark.reject')}</Button>
           <Button size="sm" kind="text" onClick={() => setMode('role')}>{t('ci.mark.change_role')}</Button>
         </div>
       )}
-      {officer && mode === 'reject' && (
+      {officer && open && mode === 'reject' && (
         <form className={s.inline} onSubmit={(e) => { e.preventDefault(); mark.mutate({ action: 'reject', reason }) }}>
           <label htmlFor={`rj-${x.indicator_id}`}>{t('ci.mark.reason')}</label>
           <input className="field" id={`rj-${x.indicator_id}`} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
@@ -384,7 +391,7 @@ function IdentifierItem({ rev, it, officer, textOpen, on, onShow }: {
           <Button size="sm" kind="text" onClick={() => setMode('none')}>{t('ci.cancel')}</Button>
         </form>
       )}
-      {officer && mode === 'role' && (
+      {officer && open && mode === 'role' && (
         <form className={s.inline} onSubmit={(e) => { e.preventDefault(); mark.mutate({ action: 'role', role }) }}>
           <label htmlFor={`rl-${x.indicator_id}`}>{t('ci.mark.role_label')}</label>
           <select className="field" id={`rl-${x.indicator_id}`} value={role} onChange={(e) => setRole(e.target.value as IdRole)}>
@@ -434,8 +441,7 @@ function AddForm({ id }: { id: number }) {
   }
   return (
     <form className={s.add} onSubmit={submit} aria-labelledby="ci-add">
-      <h3 id="ci-add">{t('ci.add.title')}</h3>
-      <p className="small">{t('ci.add.help')}</p>
+      <WithInfo about={t('ci.add.title')} info={t('ci.add.help')}><h3 id="ci-add">{t('ci.add.title')}</h3></WithInfo>
       <label htmlFor="ci-add-type">{t('ci.add.type')}</label>
       <select className="field" id="ci-add-type" value={type} onChange={(e) => setType(e.target.value)}>
         {ADDABLE.map((k) => <option key={k} value={k}>{t(`indicator.${k}`, { defaultValue: k })}</option>)}

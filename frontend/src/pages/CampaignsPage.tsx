@@ -5,6 +5,7 @@ import type { Me } from '../api'
 import { changeCampaign, getCampaign, listCampaigns, type CampaignDetail, type CampaignLink, type LinkProof } from '../campaigns'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import { PageHead, WithInfo } from '../ui/Info'
 
 // A small fixed drawing: websites on a circle, strong links solid, weak links dashed. The table below says the same
 // thing in words, so the drawing is decoration for screen readers.
@@ -90,8 +91,7 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
           <p className="small">{t('campaigns.lead')}</p>
           {(c.leads ?? []).length > 0 && (
             <div className="box" role="region" aria-label={t('campaigns.reemerged_title')}>
-              <h3>{t('campaigns.reemerged_title')}</h3>
-              <p className="small">{t('campaigns.reemerged_what')}</p>
+              <WithInfo about={t('campaigns.reemerged_title')} info={t('campaigns.reemerged_what')}><h3>{t('campaigns.reemerged_title')}</h3></WithInfo>
               <ul>{c.leads.map((l) => (
                 <li key={l.id}>
                   <span className="mono">{l.website}</span>: {t('campaigns.reemerged_gap', { days: l.gap_days, status: t(`campaigns.status.${l.campaign_status}`) })}
@@ -101,7 +101,6 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
             </div>
           )}
           <Graph c={c} />
-          <p className="small">{t('campaigns.legend')}</p>
           <div className="box list">
             <table aria-label={t('campaigns.links')}>
               <thead><tr>
@@ -176,23 +175,21 @@ export default function CampaignsPage({ me, onSessionEnded }: { me: Me; onSessio
 
   return (
     <>
-      <h1>{t('campaigns.title')}</h1>
-      <p className="what">{t('campaigns.what')}</p>
-      <p className="next">{t('campaigns.next')}</p>
+      <PageHead title={t('campaigns.title')} info={[t('campaigns.what'), t('campaigns.next')]} />
       <Loading state={state}>
         {all.length === 0 ? <p>{t('campaigns.none')}</p> : (
           <div className="box list">
             <table aria-label={t('campaigns.title')}>
               <thead><tr>
                 <th scope="col">{t('campaigns.col.code')}</th><th scope="col">{t('campaigns.col.websites')}</th>
-                <th scope="col">{t('campaigns.col.complaints')}</th><th scope="col">{t('campaigns.col.amount')}</th>
+                <th scope="col" className="num">{t('campaigns.col.complaints')}</th><th scope="col" className="num">{t('campaigns.col.amount')}</th>
                 <th scope="col">{t('campaigns.col.status')}</th></tr></thead>
               <tbody>{all.map((c) => (
                 <tr key={c.id}>
-                  <td><button type="button" className="linkish" aria-current={c.id === open ? 'true' : undefined} onClick={() => setOpen(c.id)}>{c.code}</button></td>
+                  <td className="nw"><button type="button" className="linkish" aria-current={c.id === open ? 'true' : undefined} onClick={() => setOpen(c.id)}>{c.code}</button></td>
                   <td><b>{c.websites}</b><div className="small">{c.names.slice(0, 4).join(', ')}{c.websites > 4 ? ' …' : ''}</div>{(c.leads ?? 0) > 0 && <div className="small"><b>{t('campaigns.leads_n', { n: c.leads })}</b></div>}</td>
-                  <td>{c.complaints}</td>
-                  <td>{c.reported_amount.toLocaleString('en-IN')}</td>
+                  <td className="num">{c.complaints.toLocaleString('en-IN')}</td>
+                  <td className="num">{c.reported_amount.toLocaleString('en-IN')}</td>
                   <td>{t(`campaigns.status.${c.status}`)}</td>
                 </tr>
               ))}</tbody>

@@ -21,7 +21,7 @@ import { DataTable, type Column } from '../ui/DataTable'
 import { Hash } from '../ui/Hash'
 import { LinkGraph } from '../ui/LinkGraph'
 import { AiBlock } from '../ui/Provenance'
-import { RiskMeter } from '../ui/RiskMeter'
+import { Fact, RiskFacts } from '../ui/RiskFacts'
 import { ErrorState, LoadingState, QueryView } from '../ui/States'
 import { getLinks, getSite, type HistoryLine, type Link as SiteLink, type Site, type SiteRecord } from '../websites'
 import BlacklistBox from './BlacklistBox'
@@ -31,6 +31,7 @@ import PaymentTab from './PaymentTab'
 import WatchBox from './WatchBox'
 import { reviewWords } from './WebsitesPage'
 import s from './Website.module.css'
+import { Info, WithInfo } from '../ui/Info'
 
 const TABS = ['summary', 'visits', 'domain', 'blacklist', 'payment', 'risk', 'links', 'complaints', 'history'] as const
 type Tab = (typeof TABS)[number]
@@ -110,25 +111,19 @@ function Header({ site, sel }: { site: Site; sel: number }) {
               <option key={a.id} value={a.id}>{a.value}{a.records ? ` · ${t('site.addr_records', { count: a.records })}` : ''}</option>
             ))}
           </select>
-          <span className="small">{t('site.address_help')}</span>
+          <Info about={t('site.address')}><p>{t('site.address_help')}</p><p>{t('site.score_note')}</p></Info>
         </div>
       )}
-      <div className={s.nums}>
-        <RiskMeter score={sc} />
-        {sc && (
-          <span className="small">
-            {t('site.nums', { flags: sc.red_flags, checked: sc.evaluated_criteria, applicable: sc.applicable_criteria })}
-            {sc.payment_risk_pct !== null && <> · {t('site.pay_pct', { pct: sc.payment_risk_pct })}</>}
-            {sc.computed_at && <> · {t('site.scored_at', { when: when(sc.computed_at) })}</>}
-          </span>
-        )}
-        <span className="small">
-          {addr.visit.outcome ? t('site.last_visit', { what: t(`outcome.${addr.visit.outcome}`, { defaultValue: addr.visit.outcome }), when: when(addr.visit.at) })
-            : addr.type === 'domain' && site.addresses.some((a) => a.type === 'url' && a.visit.outcome)
-              ? t('site.visit_covered') : t('site.visit_none')}
-        </span>
+      <div className={`box ${s.nums}`}>
+        <RiskFacts score={sc}>
+          {sc && sc.payment_risk_pct !== null && <Fact label={t('site.col.payment')}>{sc.payment_risk_pct}%</Fact>}
+          <Fact label={t('site.col.visit')} note={addr.visit.outcome ? when(addr.visit.at) : undefined}>
+            {addr.visit.outcome ? t(`outcome.${addr.visit.outcome}`, { defaultValue: addr.visit.outcome })
+              : addr.type === 'domain' && site.addresses.some((a) => a.type === 'url' && a.visit.outcome)
+                ? t('site.visit_covered') : t('site.visit_none')}
+          </Fact>
+        </RiskFacts>
       </div>
-      <p className="small">{t('site.score_note')}</p>
     </header>
   )
 }
@@ -163,7 +158,7 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
     <div className={s.grid}>
       <div>
         <section className="box panel" aria-labelledby="story-title">
-          <h2 id="story-title">{t('site.story.title')}</h2>
+          <WithInfo about={t('site.story.title')} info={t('site.story.note')}><h2 id="story-title">{t('site.story.title')}</h2></WithInfo>
           <div className="body">
             {score.isPending && <LoadingState lines={3} />}
             {score.isError && <ErrorState error={score.error} onRetry={() => void score.refetch()} />}
@@ -188,7 +183,6 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
                 )}
               </ul>
             )}
-            <p className="small">{t('site.story.note')}</p>
           </div>
         </section>
         <Shot sel={sel} />
@@ -209,7 +203,7 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
           </AiBlock>
         ) : <p className="box body pad small">{t('site.ai.none')}</p>}
         <section className="box panel" aria-labelledby="dec-title">
-          <h2 id="dec-title">{t('site.dec.title')}</h2>
+          <WithInfo about={t('site.dec.title')} info={t('site.dec.note')}><h2 id="dec-title">{t('site.dec.title')}</h2></WithInfo>
           <div className="body">
             <p>{t('site.dec.cases', { count: site.records.length, complaints })} {reviewWords(steps, t)}</p>
             {open.length > 0 && (
@@ -220,7 +214,6 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
             {open.length > 3 && (
               <p className="small"><button type="button" className="linkish" onClick={() => go('complaints')}>{t('site.dec.more', { count: open.length - 3 })}</button></p>
             )}
-            <p className="small">{t('site.dec.note')}</p>
           </div>
         </section>
         <WatchBox site={domainId} me={me} onSessionEnded={onSessionEnded} />

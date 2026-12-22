@@ -1,0 +1,71 @@
+// The complaints list (redesign part 2). Same rule as api.ts: an answer that is not well formed is an error, never a result.
+import { request, toCall, type Call } from './api'
+import type { ReviewState } from './cases'
+
+export const SHOWS = ['all', 'to_decide', 'returned', 'to_approve', 'further', 'done', 'no_website'] as const
+export type Show = (typeof SHOWS)[number]
+export type Level = 'critical' | 'high' | 'medium' | 'low'
+export type ComplaintStatus = 'to_decide' | 'to_approve' | 'done' | 'no_website' | 'reading'
+export const COMPLAINTS_PAGE = 25
+
+export interface ComplaintSite {
+  site: string
+  /** null: too little was checked to say. Never "safe". */
+  level: Level | null
+  record_id: number
+  step: 'to_decide' | 'to_approve' | 'done'
+  /** false: the records behind this website were decided differently. */
+  same: boolean
+  records: { id: number; website_id: number; value: string; state: ReviewState }[]
+}
+export interface ComplaintRow {
+  id: number
+  revision_id: number
+  ack_no: string
+  file_name: string
+  number: number
+  row_no: number
+  status: ComplaintStatus
+  returned: boolean
+  further: boolean
+  category: string | null
+  sub_category: string | null
+  amount: string | null
+  complaint_at: string | null
+  websites: ComplaintSite[]
+}
+export interface ComplaintList { counts: Record<Show, number>; complaints: ComplaintRow[] }
+
+const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+const isRow = (x: unknown): x is ComplaintRow =>
+  obj(x) && typeof x.id === 'number' && typeof x.revision_id === 'number' && typeof x.ack_no === 'string' &&
+  typeof x.number === 'number' && typeof x.status === 'string' && Array.isArray(x.websites) &&
+  x.websites.every((w) => obj(w) && typeof w.site === 'string' && (w.level === null || typeof w.level === 'string'))
+const isList = (x: unknown): x is ComplaintList => {
+  if (!obj(x) || !obj(x.counts) || !Array.isArray(x.complaints)) return false
+  const counts = x.counts
+  return SHOWS.every((k) => typeof counts[k] === 'number') && x.complaints.every(isRow)
+}
+
+export async function getComplaints(f: { show: Show; batch?: string; find?: string; offset: number }): Promise<Call<ComplaintList>> {
+  const p = new URLSearchParams({ show: f.show, offset: String(f.offset), limit: String(COMPLAINTS_PAGE) })
+  if (f.batch) p.set('batch_id', f.batch)
+  if (f.find) p.set('find', f.find)
+  return toCall(await request('GET', `/api/v1/complaints?${p}`), 200, isList)
+}
+
+const isSites = (x: unknown): x is { websites: ComplaintSite[] } =>
+  obj(x) && Array.isArray(x.websites) && x.websites.every((w) => obj(w) && typeof w.site === 'string' && Array.isArray(w.records) && w.records.length > 0)
+export async function getComplaintSites(id: number): Promise<Call<{ websites: ComplaintSite[] }>> {
+  return toCall(await request('GET', `/api/v1/complaints/${id}/websites`), 200, isSites)
+}
+
+const stored = (x: unknown): x is { records: unknown[] } => obj(x) && Array.isArray(x.records)
+/** One decision for every record of the website, or none of them. */
+export async function decideSite(complaint: number, record: number, body: Record<string, unknown>): Promise<Call<unknown>> {
+  return toCall(await request('POST', `/api/v1/complaints/${complaint}/websites/${record}/decision`, body), 201, stored)
+}
+export async function approveSite(complaint: number, record: number, decision: 'approved' | 'returned', remark?: string): Promise<Call<unknown>> {
+  return toCall(await request('POST', `/api/v1/complaints/${complaint}/websites/${record}/approval`,
+    { decision, ...(remark ? { remark } : {}) }), 201, stored)
+}

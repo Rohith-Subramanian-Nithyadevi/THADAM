@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
+from app import netmode
 from app.audit import record_event
 from app.config import Settings
 from app.correlate import domain_parts
@@ -187,6 +188,7 @@ SOURCES = (
 
 def sources(conn: psycopg.Connection, settings: Settings, now: datetime) -> list[dict]:
     """Sources that count right now, with the age of their local copy. The lab feed counts only in lab mode."""
+    settings = netmode.effective(conn, settings)
     out = []
     for r in conn.execute(SOURCES).fetchall():
         if r[6] and settings.network_mode != "lab":

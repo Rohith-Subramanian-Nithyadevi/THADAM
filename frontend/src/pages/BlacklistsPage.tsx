@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getListSources, loadList, switchSource, type ListSource } from '../cases'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad } from '../components/load'
+import { PageHead } from '../ui/Info'
 
 export default function BlacklistsPage({ onSessionEnded }: { onSessionEnded: () => void }) {
   const { t } = useTranslation()
@@ -47,9 +48,7 @@ export default function BlacklistsPage({ onSessionEnded }: { onSessionEnded: () 
 
   return (
     <>
-      <h1>{t('blacklists.title')}</h1>
-      <p className="what">{t('blacklists.what')}</p>
-      <p className="next">{t('blacklists.next')}</p>
+      <PageHead title={t('blacklists.title')} info={[t('blacklists.what'), t('blacklists.next'), t('blacklists.local')]} />
       {error && <p className="err" role="alert">{error}</p>}
       {done && <p className="small" role="status">{done}</p>}
       <Loading state={state}>
@@ -91,7 +90,6 @@ export default function BlacklistsPage({ onSessionEnded }: { onSessionEnded: () 
           </>
         )}
       </Loading>
-      <p className="small">{t('blacklists.local')}</p>
     </>
   )
 }

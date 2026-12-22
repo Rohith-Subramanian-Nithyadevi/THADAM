@@ -10,6 +10,7 @@ import { navigate, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
 import { exportUrl, getQueue, QUEUE_PAGE, QUEUE_STEPS, type QueueFilter, type QueueStep } from '../cases'
 import { LevelBadge, StatusBadge, useLabel, when } from '../components/CaseBits'
+import { PageHead } from '../ui/Info'
 
 const LEVELS = ['critical', 'high', 'medium', 'low', 'not_scored'] as const
 const SORTS = ['risk', 'newest', 'oldest'] as const
@@ -95,22 +96,20 @@ export default function QueuePage() {
   const count = (s: QueueStep) => queue?.counts[s as keyof typeof queue.counts]
   return (
     <div className="queue">
-      <h1>{t('queue.title')}</h1>
-      <p className="what">{t('queue.what')}</p>
-      <p className="next">{t('queue.next')}</p>
+      <PageHead title={t('queue.title')} info={[t('queue.what'), t('queue.next'), t('queue.keys'), t('queue.note')]} />
 
       <div className="tabs" role="group" aria-label={t('queue.steps')}>
         {QUEUE_STEPS.map((s) => {
           const n = count(s)
           return (
             <button key={s} type="button" aria-pressed={filter.step === s} onClick={() => change({ step: s })}>
-              {t(`queue.step.${s}`)}{typeof n === 'number' ? ` (${n.toLocaleString('en-US')})` : ''}
+              {t(`queue.step.${s}`)}{typeof n === 'number' ? ` (${n.toLocaleString('en-IN')})` : ''}
             </button>
           )
         })}
       </div>
       <form className="filters" onSubmit={submit}>
-        <div>
+        <div className="wide">
           <label htmlFor="q-find">{t('queue.find')}</label>
           <input id="q-find" className="field" value={find} maxLength={200} onChange={(e) => setFind(e.target.value)} />
         </div>
@@ -153,8 +152,8 @@ export default function QueuePage() {
               <table ref={table} aria-label={t('queue.title')} aria-busy={q.isFetching || undefined}>
                 <thead>
                   <tr>
+                    <th scope="col" style={{ width: '40%' }}>{t('queue.col_site')}</th>
                     <th scope="col">{t('queue.col_risk')}</th>
-                    <th scope="col">{t('queue.col_site')}</th>
                     <th scope="col">{t('queue.col_status')}</th>
                     <th scope="col">{t('queue.col_review')}</th>
                     <th scope="col"><span className="sr-only">{t('intake.col_actions')}</span></th>
@@ -163,18 +162,11 @@ export default function QueuePage() {
                 <tbody>
                   {queue.records.map((r) => (
                     <tr key={r.id}>
-                      <td className="nw">
-                        <LevelBadge score={r.score} />
-                        {r.score && r.score.red_flag_pct !== null && (
-                          <div className="small">
-                            {t('queue.pct', { pct: r.score.pct_label, cov: r.score.coverage_pct ?? '0' })}
-                          </div>
-                        )}
-                      </td>
                       <td>
-                        <span className="mono wrap">{r.website.value}</span>
-                        <div className="small">{r.ncrp_ack_no} · {t('queue.file', { id: r.batch_id })} · {when(r.created_at)}</div>
+                        <b className="wrap">{r.website.value}</b>
+                        <div className="small">{r.ncrp_ack_no}, {t('queue.file', { id: r.batch_id })}, {when(r.created_at)}</div>
                       </td>
+                      <td className="nw"><LevelBadge score={r.score} /></td>
                       <td><StatusBadge status={r.status} /></td>
                       <td>
                         {t(`case.state.${r.state}`)}
@@ -206,8 +198,6 @@ export default function QueuePage() {
           <a href={exportUrl('xlsx', filter)} download>{t('output.xlsx')}</a>
           {(count(filter.step) ?? 0) > 2000 && <> {t('queue.export_limit')}</>}</p>
       )}
-      <p className="small">{t('queue.keys')}</p>
-      <p className="small">{t('queue.note')}</p>
     </div>
   )
 }

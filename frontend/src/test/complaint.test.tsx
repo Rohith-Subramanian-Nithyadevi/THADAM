@@ -101,7 +101,8 @@ describe('One file: progress', () => {
     expect(items[2].textContent).toContain('Needs a look')
     expect(items[4].textContent).toContain('Results: Success 30')
     expect(screen.getByText('Nothing is waiting. This page does not update by itself.')).toBeTruthy()
-    expect(screen.getByText(/An empty count never means the complaint or the website is safe/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: `About: ${i18n.t('ci.p.title')}` }))
+    expect(screen.getByRole('note').textContent).toMatch(/An empty count never means the complaint or the website is safe/)
   })
 
   it('polls every 5 s only while something waits', async () => {
@@ -161,9 +162,12 @@ describe('Complaint Intelligence layer', () => {
     expect(within(ids).getByRole('heading', { name: /Money went to/ })).toBeTruthy()
     const upi = (await within(ids).findByText('quickprofit.desk@labupi')).closest('li')!
     expect(within(upi).getByText('AI')).toBeTruthy() // the AI marker in front of the role
+    expect(upi.textContent).not.toContain('Text, rules') // how it was found opens with the row
+    await userEvent.click(within(upi).getByRole('button', { name: /^Change / }))
     expect(upi.textContent).toContain('Text, rules')
     expect(upi.textContent).toContain('Also in 2 other complaints')
     const url = within(ids).getByText('https://quickprofit-trade.test/join', { selector: 'span' }).closest('li')!
+    await userEvent.click(within(url).getByRole('button', { name: /^Change / }))
     expect(url.textContent).toContain('Form field')
     expect(url.textContent).toContain('Rejected by SYNTHETIC Analyst One')
     expect(calls('GET', '/api/v1/revisions/1002/narrative')).toEqual([])
@@ -191,6 +195,7 @@ describe('Complaint Intelligence layer', () => {
     }))
     const ids = await screen.findByRole('region', { name: 'Identifiers found' })
     const upi = (await within(ids).findByText('quickprofit.desk@labupi')).closest('li')!
+    await userEvent.click(within(upi).getByRole('button', { name: /^Change / }))
     await userEvent.click(within(upi).getByRole('button', { name: 'Reject' }))
     await userEvent.type(within(upi).getByLabelText('Why reject it (required)'), 'SYNTHETIC not the suspect')
     await userEvent.click(within(upi).getByRole('button', { name: 'Reject' }))
@@ -210,7 +215,8 @@ describe('Complaint Intelligence layer', () => {
     const ids = await screen.findByRole('region', { name: 'Identifiers found' })
     await within(ids).findByText('quickprofit.desk@labupi')
     expect(within(ids).getAllByRole('listitem')).toHaveLength(1)
-    expect(within(ids).getByRole('listitem').textContent).toContain('Text, rules · Form field')
+    await userEvent.click(within(ids).getByRole('button', { name: /^Change / }))
+    expect(within(ids).getByRole('listitem').textContent).toContain('Text, rules, Form field')
     await userEvent.click(within(ids).getByRole('button', { name: 'Confirm' }))
     const sent = calls('POST', '/api/v1/revisions/1002/identifier-marks').map(([, i]) => JSON.parse(String(i.body)).sighting_id)
     expect(sent).toEqual([1, 3])
@@ -251,6 +257,8 @@ describe('Complaint Intelligence layer', () => {
     await within(ids).findByText('quickprofit.desk@labupi')
     expect(screen.queryByRole('button', { name: 'Show complaint text' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show suspect details' })).toBeNull()
+    expect(within(ids).getAllByRole('button').every((b) => b.textContent === 'More')).toBe(true)
+    for (const b of within(ids).getAllByRole('button')) await userEvent.click(b)
     expect(within(ids).queryByRole('button', { name: 'Confirm' })).toBeNull()
     expect(calls('GET', '/api/v1/revisions/1002/reading')).toEqual([])
     expect(screen.getByText(/As Auditor you see the facts and the identifiers/)).toBeTruthy()

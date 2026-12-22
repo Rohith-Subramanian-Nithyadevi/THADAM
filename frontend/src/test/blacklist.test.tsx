@@ -56,7 +56,8 @@ describe('Blacklist check in the case view', () => {
     expect(cell('Previous complaint references').getByText('2')).toBeTruthy()
     expect(cell('Previous action taken').getByText('0')).toBeTruthy()
     expect(cell('Related blacklisted domains').getByText('quickprofit-trades.test')).toBeTruthy()
-    expect(screen.getByText(/not, by itself, a finding of fraud/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: `About: ${i18n.t('blacklist.title')}` }))
+    expect(screen.getByRole('note').textContent).toMatch(/not, by itself, a finding of fraud/)
     expect(screen.queryByRole('link')).toBeNull()
   })
 
@@ -128,7 +129,7 @@ describe('Blacklists page (Admin)', () => {
 
   it('is not there for an Analyst', async () => {
     open(ME_ANALYST, {})
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Blacklists' })).toBeNull()
     // The address is corrected just after the screen is shown, so wait for it.
     await waitFor(() => expect(window.location.pathname).toBe('/'))

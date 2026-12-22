@@ -8,6 +8,7 @@ import { setSearch, useLocation } from '../app/router'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad } from '../components/load'
 import { Badge, type Tone } from '../ui/Badge'
+import { PageHead } from '../ui/Info'
 
 const STATES = ['', 'awaiting_approval', 'preparing', 'approved', 'returned', 'failed'] as const
 type State = (typeof STATES)[number]
@@ -25,16 +26,15 @@ export default function NoticesPage({ onOpenCase, onSessionEnded }: { onOpenCase
   const ready = (s: string) => s === 'awaiting_approval' || s === 'approved' || s === 'returned'
   return (
     <>
-      <h1>{t('notices.title')}</h1>
-      <p className="what">{t('notices.what')}</p>
+      <PageHead title={t('notices.title')} info={[t('notices.what'), t('notices.note')]} />
       {list.data && waiting > 0 && <p className="next">{t('notices.waiting', { count: waiting })}</p>}
-      <p>
-        <label htmlFor="nt-state">{t('notices.filter')}</label>{' '}
+      <div className="toolbar"><div>
+        <label htmlFor="nt-state">{t('notices.filter')}</label>
         <select id="nt-state" className="field narrow" value={state}
           onChange={(e) => setSearch({ state: e.target.value || null }, { push: true })}>
           {STATES.map((s) => <option key={s} value={s}>{s ? t(`case.o.state.${s}`) : t('notices.all')}</option>)}
         </select>
-      </p>
+      </div></div>
       <Loading state={list}>
         {rows.length === 0 ? <p className="box body pad">{t(state ? 'notices.none_state' : 'notices.none')}</p> : (
           <div className="box list">
@@ -44,21 +44,20 @@ export default function NoticesPage({ onOpenCase, onSessionEnded }: { onOpenCase
                 <tr key={n.id}>
                   <td className="mono">{n.ref_no}<div className="small">{t('notices.template', { code: n.template })}</div></td>
                   <td><Badge tone={TONE[n.state] ?? 'unknown'} family="review">{t(`case.o.state.${n.state}`, { defaultValue: n.state })}</Badge></td>
-                  <td>{n.created_by} · {when(n.created_at)}</td>
+                  <td>{n.created_by}<div className="small nw">{when(n.created_at)}</div></td>
                   <td>{n.records.map((r) => (
                     <span key={r.record_id}>
                       <button type="button" className="linkish" onClick={() => onOpenCase(r.record_id)}>{t('notices.record', { id: r.record_id })}</button>
                       {!r.still_current && <> ({t('notices.newer')})</>}{' '}
                     </span>))}</td>
                   <td>{ready(n.state)
-                    ? <><a href={`/api/v1/notices/${n.id}/docx`} download>DOCX</a> · <a href={`/api/v1/notices/${n.id}/pdf`} download>PDF</a></>
+                    ? <span className="rowacts"><a href={`/api/v1/notices/${n.id}/docx`} download>DOCX</a><a href={`/api/v1/notices/${n.id}/pdf`} download>PDF</a></span>
                     : '–'}</td>
                 </tr>))}</tbody>
             </table>
           </div>
         )}
       </Loading>
-      <p className="small">{t('notices.note')}</p>
     </>
   )
 }

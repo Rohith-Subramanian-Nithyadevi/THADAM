@@ -1,4 +1,4 @@
-"""The Online / Offline switch (DECISIONS C54): it pauses visits and lookups, never goes beyond .env, and is audited."""
+"""The Lab / Offline / Online switch (DECISIONS C54, C61): it decides visits and lookups at once, and is audited."""
 
 import psycopg
 import pytest
@@ -92,17 +92,62 @@ def test_a_request_refused_while_offline_can_be_made_again_at_once(client, analy
     assert client.post(f"{API}/websites/{site}/captures").status_code == 200                   # still one per hour
 
 
-@pytest.mark.parametrize("mode", ["offline", "lab"])
-def test_the_switch_never_goes_beyond_the_setting(client, analyst, settings, db, mode):  # noqa: F811
-    press(client, "offline")
+@pytest.mark.parametrize("start", ["offline", "lab", "online"])
+def test_env_is_only_the_starting_mode(client, analyst, settings, db, start):  # noqa: F811
+    settings.network_mode = start
+    assert netmode.current_mode(settings) == start
+    for wanted in ("online", "lab", "offline"):
+        assert press(client, wanted).json() == {"network_mode": wanted}
+        with psycopg.connect(**settings.postgres_conninfo()) as conn:
+            assert netmode.effective(conn, settings).network_mode == wanted
+        assert netmode.current_mode(settings) == wanted
+
+
+def test_the_proxy_file_follows_the_switch_and_is_repaired(client, analyst, settings, tmp_path):  # noqa: F811
+    f = tmp_path / "mode"
+    settings.network_mode_file = str(f)
+    press(client, "lab")
+    assert f.read_text() == "lab"
+    f.unlink()
+    client.get(f"{API}/health")
+    assert f.read_text() == "lab"
+    settings.network_mode_file = str(tmp_path / "missing" / "mode")
+    r = press(client, "offline")
+    assert r.status_code == 503 and r.json()["detail"] == "network_mode_not_applied"
+
+
+def test_a_visit_is_sent_with_the_lab_flag_only_in_lab_mode(client, analyst, settings, db, jobs):  # noqa: F811
+    press(client, "lab")
+    add_site(client, settings)
+    bus = FakeBus()
+    run_tick(settings, bus)
+    assert [j["lab"] for j in bus.jobs] == [True]
+
+
+def test_an_internet_visit_waits_while_lab_is_on(client, analyst, settings, db, jobs):  # noqa: F811
+    b = batch(client, settings, ["They sent https://real-shop.example.com/join for help."], 1)
+    assert correlate.process_batch(settings, b, "w1") == "done"
+    press(client, "lab")
+    bus = FakeBus()
+    run_tick(settings, bus)
+    assert bus.jobs == []
     press(client, "online")
-    settings.network_mode = mode
-    for wanted in ("online", "offline"):
-        r = press(client, wanted)
-        assert r.status_code == 409 and r.json()["detail"] == "network_mode_fixed"
-    with psycopg.connect(**settings.postgres_conninfo()) as conn:
-        assert netmode.effective(conn, settings).network_mode == mode
-    assert netmode.current_mode(settings) == mode
+    run_tick(settings, bus)
+    assert [j["lab"] for j in bus.jobs] == [False]
+
+
+def test_lookups_use_the_lab_dns_when_the_switch_says_lab(client, analyst, settings, db, jobs, monkeypatch):  # noqa: F811
+    seen = []
+    monkeypatch.setattr(enrich.Lookups, "dns", lambda self, name: seen.append(self.s.network_mode) or
+                        {"status": "error", "detail": "test", "resolver": None})
+    for part in ("rdap", "whois", "ip"):
+        if hasattr(enrich.Lookups, part):
+            monkeypatch.setattr(enrich.Lookups, part, lambda self, *a, **k: enrich.Fetch("error", "test", None, None))
+    add_site(client, settings)
+    press(client, "lab")
+    enrich.tick(settings, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes),
+                lambda job_id: enrich.Lookups(settings, job_id))
+    assert seen and set(seen) == {"lab"}
 
 
 def test_who_may_switch(client, settings, clock, db):
@@ -115,7 +160,7 @@ def test_who_may_switch(client, settings, clock, db):
 
 
 def test_other_modes_are_refused(client, analyst):  # noqa: F811
-    for mode in ("lab", "", None):
+    for mode in ("LAB", "", None):
         assert press(client, mode).status_code == 422
 
 

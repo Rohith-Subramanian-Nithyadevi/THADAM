@@ -90,10 +90,10 @@ describe('Triage queue', () => {
     open({ [QUEUE]: [queueBody([row(1), row(2, { score: null }), row(3, { returned: true, state: 'modified', website_type: TYPE,
       score: score({ level: null, red_flag_pct: null, pct_label: 'Not enough data' }), status: 'blacklisted' })],
     { to_decide: 3, to_approve: 4, done: 1, all: 8 }), 200] })
-    const table = await screen.findByRole('table', { name: 'Triage queue' })
+    const table = await screen.findByRole('table', { name: 'To decide' })
     const rows = within(table).getAllByRole('row').slice(1)
     expect(within(rows[0]).getByText('High')).toBeTruthy()
-    expect(within(rows[0]).getByText(/62.5%.*40.00% checked/)).toBeTruthy()
+    expect(rows[0].textContent).not.toContain('%') // one label in a list; the numbers are on the case
     expect(within(rows[1]).getByText('Not scored yet')).toBeTruthy()
     expect(within(rows[2]).getByText('Not enough data')).toBeTruthy()
     expect(within(rows[2]).getByText('Blacklisted')).toBeTruthy()
@@ -140,7 +140,7 @@ describe('Triage queue', () => {
     cleanup()
     fetchMock.mockReset()
     open({}, ME_ADMIN)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
     expect(calls('GET', QUEUE.slice(4))).toEqual([])
   })
 
@@ -153,8 +153,8 @@ describe('Triage queue', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('heading', { level: 1, name: SITE })).toBeTruthy()
     expect(window.location.pathname).toBe('/case/1')
-    await user.click(screen.getByRole('button', { name: 'Triage queue' }))
-    expect(await screen.findByRole('table', { name: 'Triage queue' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'To decide' }))
+    expect(await screen.findByRole('table', { name: 'To decide' })).toBeTruthy()
     expect(window.location.pathname).toBe('/queue')
   })
 })
@@ -184,7 +184,7 @@ describe('Case view: score and reasons', () => {
 
   it('a person confirms a flag', async () => {
     await openCase({ 'POST /api/v1/flags/501/confirmation': [{ confirmation_id: 1 }, 201] })
-    expect(screen.getByText('Pending: no officer has checked it')).toBeTruthy()
+    expect(screen.getByText('Not checked by an officer yet')).toBeTruthy()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Confirm: Rule D01' }))
     await waitFor(() => expect(calls('GET', '/api/v1/websites/101/score').length).toBe(2))
     expect(bodyOf('POST', '/api/v1/flags/501/confirmation')).toEqual({ state: 'confirmed' })

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getBlacklist, type BlacklistState } from '../cases'
 import { useLabel, when } from '../components/CaseBits'
 import { Loading, useLoad } from '../components/load'
+import { WithInfo } from '../ui/Info'
 
 const BADGE: Record<BlacklistState, string> = {
   confirmed_blacklisted: 'st-down', reported: 'lv-medium', suspected: 'lv-medium', not_found: 'st-pending', unknown: 'st-unknown',
@@ -35,7 +36,7 @@ export default function BlacklistBox({ site, onSessionEnded }: { site: number; o
   ]
   return (
     <section aria-label={t('blacklist.title')}>
-      <h2 className="part">{t('blacklist.title')}</h2>
+      <WithInfo about={t('blacklist.title')} info={t('blacklist.note')}><h2 className="part">{t('blacklist.title')}</h2></WithInfo>
       <Loading state={state}>
         {b && (
           <>
@@ -46,7 +47,6 @@ export default function BlacklistBox({ site, onSessionEnded }: { site: number; o
                 <tbody>{rows.map(([k, v]) => <tr key={k}><th scope="row">{t(`blacklist.${k}`)}</th><td>{v}</td></tr>)}</tbody>
               </table>
             </div>
-            <p className="small">{t('blacklist.note')}</p>
           </>
         )}
       </Loading>

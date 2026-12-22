@@ -7,6 +7,7 @@ import type { Me } from '../api'
 import { activate, backTest, listConfigs, readConfig, saveDraft, type BackTest, type Config, type ConfigRow } from '../rules'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import { PageHead, WithInfo } from '../ui/Info'
 
 export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnded: () => void }) {
   const { t, i18n } = useTranslation()
@@ -63,9 +64,7 @@ export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnd
 
   return (
     <>
-      <h1>{t('rules.title')}</h1>
-      <p className="what">{t('rules.what')}</p>
-      <p className="small">{t('rules.placeholder')}</p>
+      <PageHead title={t('rules.title')} info={[t('rules.what'), t('rules.placeholder')]} tag="PLACEHOLDER - NOT THE OFFICIAL SCHEMA" />
       {error && <p className="err" role="alert">{error}</p>}
       {problems.length > 0 && <div className="err" role="alert"><p>{t('rules.refused')}</p><ul className="vals">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul></div>}
       {done && <p className="done" role="status">{done}</p>}
@@ -93,9 +92,8 @@ export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnd
           </p>
         {test && (
           <section aria-labelledby="bt-h">
-            <h2 className="part" id="bt-h">{t('rules.bt_title', { d: test.draft.version, a: test.active.version })}</h2>
+            <WithInfo about={t('rules.title')} info={t('rules.bt_note')}><h2 className="part" id="bt-h">{t('rules.bt_title', { d: test.draft.version, a: test.active.version })}</h2></WithInfo>
             <p>{t('rules.bt_sum', { n: test.websites, up: test.moved_up, down: test.moved_down, lv: test.level_changed })}</p>
-            <p className="small">{t('rules.bt_note')}</p>
             {test.unreachable.length > 0 && <div className="err" role="alert"><p>{t('rules.bt_unreachable')}</p><ul className="vals">{test.unreachable.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
             <div className="box list">
               <table aria-label={t('rules.bt_table')}>

@@ -10,6 +10,7 @@ import { Badge } from '../ui/Badge'
 import { DataTable, type Column } from '../ui/DataTable'
 import { QueryView } from '../ui/States'
 import s from './Today.module.css'
+import { PageHead } from '../ui/Info'
 
 const PLACEHOLDER = 'PLACEHOLDER - NOT THE OFFICIAL SCHEMA'
 const SECTIONS = ['types', 'fraud', 'payment', 'links', 'status', 'visits', 'changes', 'brands'] as const
@@ -33,8 +34,7 @@ export default function ReferencePage() {
   const yes = (b: boolean) => (b ? t('reference.yes') : t('reference.no'))
   return (
     <div className={s.page}>
-      <h1>{t('reference.title')}</h1>
-      <p className="what">{t('reference.what')}</p>
+      <PageHead title={t('reference.title')} info={[t('reference.what'), t('reference.note')]} />
       <nav aria-label={t('reference.contents')}>
         <ul className={s.toc}>{SECTIONS.map((k) => <li key={k}><a href={`#s-${k}`}>{t(`reference.s.${k}`)}</a></li>)}</ul>
       </nav>
@@ -108,7 +108,6 @@ export default function ReferencePage() {
           )
         }}
       </QueryView>
-      <p className="small">{t('reference.note')}</p>
     </div>
   )
 }
