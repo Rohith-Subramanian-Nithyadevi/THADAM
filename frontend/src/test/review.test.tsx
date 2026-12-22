@@ -152,6 +152,26 @@ describe('Review workspace (S11)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/case/2'))
   })
 
+  it('steps from the last case of a page to the first of the next page, and back', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => row(i + 1))
+    const counts = { ...COUNTS, to_decide: 52 }
+    open('/queue', { [Q()]: [list(many, counts), 200],
+      'GET /api/v1/records?step=to_decide&sort=risk&offset=50&limit=50': [list([row(51), row(52)], counts), 200],
+      ...caseRoutes(50), ...caseRoutes(51) })
+    const user = userEvent.setup()
+    await user.click((await screen.findAllByRole('link', { name: /Open/ })).find((a) => a.getAttribute('href') === '/case/50')!)
+    expect(await screen.findByText('Case 50 of 52 in “To decide”')).toBeTruthy()
+    const next = screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement
+    await waitFor(() => expect(next.disabled).toBe(false))
+    await user.click(next)
+    expect(window.location.pathname).toBe('/case/51')
+    expect(await screen.findByText('Case 51 of 52 in “To decide”')).toBeTruthy()
+    await waitFor(() => expect((screen.getByRole('button', { name: /^Previous/ }) as HTMLButtonElement).disabled).toBe(false))
+    await user.keyboard('k')
+    expect(window.location.pathname).toBe('/case/50')
+    expect(await screen.findByText('Case 50 of 52 in “To decide”')).toBeTruthy()
+  })
+
   it('G then a letter opens a tab, the tab is kept in the address, and ? lists the keys', async () => {
     open('/case/1', { ...three, ...caseRoutes(1), 'GET /api/v1/websites/101/payment': [{ detail: 'x' }, 500] })
     await screen.findByRole('table', { name: 'Red flags' })

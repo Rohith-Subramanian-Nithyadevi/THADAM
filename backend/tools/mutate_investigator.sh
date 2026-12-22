@@ -30,3 +30,4 @@ run "V8 auditor may ask" $A 'officers = require_role("analyst", "reviewer")' 'of
 run "V9 two at once" $I '    if conn.execute("SELECT 1 FROM app.investigation WHERE website_id = %s AND status IN ('"'"'queued'"'"', '"'"'running'"'"')",
                     (dom,)).fetchone():' '    if False:' "roles"
 run "V10 unavailable model hidden" $I '                status, why = "failed", "the local model is not available"' '                status, why = "stopped_budget", "the local model is not available"' "not_running"
+run "V11 this website counted among the others" $I '"AND m.removed_at IS NULL AND m.indicator_id <> %s ORDER BY 1", (c[0], s[0])' '"AND m.removed_at IS NULL AND m.indicator_id <> -%s ORDER BY 1", (c[0], s[0])' "campaign_tool"

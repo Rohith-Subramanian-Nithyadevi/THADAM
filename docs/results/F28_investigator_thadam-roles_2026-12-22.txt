@@ -1,0 +1,22 @@
+F28 AI investigator, first runs with the real model (MEASURED, 22 Dec 2026, SYNTHETIC lab data)
+
+Model thadam-roles (Qwen3.5 4B LoRA) in Ollama on the owner's laptop, 35%/65% CPU/GPU; prompt investigator-2026.12.17b.
+Three requests through POST /websites/{id}/investigations as demo.analyst1. Run times are first step to last step.
+
+  website                   steps  status  time of the run
+  gov-scheme-subsidy.test   6      done    about 70 s (step 1 to notes)
+  green-garden-tips.test    5      done    about 54 s (step 1 to notes)
+  instaloan-cash.test       5      done    about 47 s (step 1 to notes)
+
+  Unusable answers 0, refused tools 0, step limit reached 0. Three runs only: this shows that it works, not how good it is.
+
+Notes read against the stored tool results:
+- Right: registrar and creation dates, UPI IDs, shared payment IDs and contacts, the visit outcome where it was read.
+- Wrong: all three say "16 other" websites; the campaign has 16 WITH this one, so 15 others. Cause: the tool listed every
+  member. Fixed 22 Dec: get_campaign gives other_websites_count and other_websites (test + mutation V11). The model was
+  NOT run again after this fix.
+- Wrong: run 1's last reason says the 12-step limit was reached; it stopped by itself after 6.
+- Wrong: run 2 calls a UPI ID (kyc.verify.desk@labupi) a contact e-mail.
+- Overstated: run 1 "suggesting active recruitment", run 3 "a structured operation"; nothing stored says so.
+- Run 2 says visit details are "unknown", but it never asked for them (get_visit was not called). None of the runs read the score.
+So the notes stay what the screen says: advice to check, never a finding. No score, label, record or flag is changed by them.

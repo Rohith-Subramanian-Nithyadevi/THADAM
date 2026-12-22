@@ -48,6 +48,12 @@ export function useQueue(filter: QueueFilter, enabled = true) {
   return useQuery({ queryKey: ['queue', filter], queryFn: () => unwrap(getQueue(filter)), enabled, placeholderData: (p) => p })
 }
 
+/** The case numbers of one more page of the list, for the case view at the edge of a page. Empty until they are here. */
+export function useQueuePage(filter: QueueFilter, enabled: boolean): number[] {
+  const q = useQuery({ queryKey: ['queue', filter], queryFn: () => unwrap(getQueue(filter)), enabled })
+  return enabled ? q.data?.records.map((r) => r.id) ?? [] : []
+}
+
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName))
 

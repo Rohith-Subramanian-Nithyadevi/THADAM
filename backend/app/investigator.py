@@ -114,9 +114,12 @@ def t_campaign(ro, arg):
                    "WHERE m.indicator_id = %s AND m.removed_at IS NULL", (s[0],)).fetchone()
     if c is None:
         return {"found": True, "campaign": None}
-    members = ro.execute("SELECT d.registrable FROM app.campaign_member m JOIN app.domain d USING (indicator_id) WHERE "
-                         "m.campaign_id = %s AND m.removed_at IS NULL ORDER BY 1 LIMIT 30", (c[0],)).fetchall()
-    return {"found": True, "campaign": {"id": c[0], "status": c[1], "members": [m[0] for m in members]}}
+    # The other websites only, with their count: given the whole list, the model wrote "16 other websites" for 16 in all.
+    others = [r[0] for r in ro.execute(
+        "SELECT d.registrable FROM app.campaign_member m JOIN app.domain d USING (indicator_id) WHERE m.campaign_id = %s "
+        "AND m.removed_at IS NULL AND m.indicator_id <> %s ORDER BY 1", (c[0], s[0])).fetchall()]
+    return {"found": True, "campaign": {"id": c[0], "status": c[1], "other_websites_count": len(others),
+                                        "other_websites": others[:30]}}
 
 
 def t_shared(ro, arg):

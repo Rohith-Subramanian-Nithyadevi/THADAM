@@ -87,13 +87,13 @@ reading has no measured quality yet.
   needs the owner's decision (question 1).
 - **B11 quality not measured.** One real run only. A frozen SYNTHETIC set and a scorer (as for F07/F20) are needed
   before any claim; never run it together with the full tests.
-- Previous / Next works within the current page of 50 complaints, not across pages.
+- (Solved 22 Dec, C62.) Previous / Next works within the current page of 50 complaints, not across pages.
 - The "Column layout" tab from the design was not added: column matching still happens on upload as before.
-- Progress: the AI website-type step can stay "waiting" for a case whose website was never visited (C51: no page, no
+- (Solved 22 Dec, C62: a case an officer decided first is no longer counted as waiting.) Progress: the AI website-type step can stay "waiting" for a case whose website was never visited (C51: no page, no
   question), so the page keeps polling every 5 s while it is open. Seen on file 1 (137 of 138).
 - Dev database: the browser check left one SYNTHETIC reject mark (complaint 1, domain) and one AI reading. Both
   insert-only by design; they cannot be removed without breaking that rule.
-- No mutation check (`tools/mutate_*.sh`) was written for the new backend modules, unlike F06-F29.
+- (Solved 22 Dec, C62: `tools/mutate_complaint.sh`.) No mutation check (`tools/mutate_*.sh`) was written for the new backend modules, unlike F06-F29.
 - Not checked by eye: Reviewer role, 1366 x 768 two-column layout of the complaint page (the pane was narrower, so it
   showed one column), keyboard-only walk of the mark forms.
 

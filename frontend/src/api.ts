@@ -81,6 +81,14 @@ export type Answer = { status: number; body: unknown } | null // null: the serve
 
 // Every request that changes something carries this header; the server refuses changes without it
 // (a page on another site cannot add it). DECISIONS D20.
+// All tabs of one browser share one sign-in. When the server answers 403 "forbidden" (this role may not do this), the
+// account may have changed in another tab, so the app checks who is signed in now (App.tsx listens for this event).
+export const ROLE_REFUSED_EVENT = 'thadam:role-refused'
+
+export function noteRefusal(status: number, body: unknown) {
+  if (status === 403 && obj(body) && body.detail === 'forbidden') window.dispatchEvent(new Event(ROLE_REFUSED_EVENT))
+}
+
 export async function request(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<Answer> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') {
@@ -103,6 +111,7 @@ export async function request(method: 'GET' | 'POST' | 'PATCH', path: string, bo
         parsed = null
       }
     }
+    noteRefusal(r.status, parsed)
     return { status: r.status, body: parsed }
   } catch {
     return null
@@ -338,12 +347,13 @@ export async function uploadBatch(file: File): Promise<Upload> {
     body = null
   }
   if (r.status === 401) return { kind: 'signed_out' }
+  noteRefusal(r.status, body)
   if ([200, 201, 202].includes(r.status) && isUploaded(body)) {
     const kind = r.status === 201 ? 'queued' : r.status === 202 ? 'mapping' : 'duplicate'
     return { kind, batch: body.batch }
   }
   if (r.status === 413) return { kind: 'refused', code: 'file_too_large' }
-  if (r.status === 422 && obj(body) && typeof body.detail === 'string') return { kind: 'refused', code: body.detail }
+  if ((r.status === 422 || r.status === 403) && obj(body) && typeof body.detail === 'string') return { kind: 'refused', code: body.detail }
   return { kind: 'refused', code: `http_${r.status}` }
 }
 

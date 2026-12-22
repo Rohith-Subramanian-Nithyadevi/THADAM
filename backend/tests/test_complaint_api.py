@@ -88,6 +88,20 @@ def test_progress_says_waiting_for_work_not_done_and_never_clean(queued, client,
     assert s["roles"]["waiting"] == 1                      # no model pass yet
 
 
+def test_a_case_decided_before_the_ai_was_asked_is_not_waiting_for_it(queued, client, db):  # noqa: F811
+    steps = lambda: client.get(f"{API}/batches/{queued}/progress").json()["steps"]["suggestions"]  # noqa: E731
+    was = steps()
+    assert was["waiting"] == was["records"] >= 2 and was["decided_first"] == 0
+    rid = q(db, "SELECT min(id) FROM app.record WHERE batch_id = %s", queued)[0][0]
+    decide = lambda **b: client.post(f"{API}/records/{rid}/decisions", json=b)  # noqa: E731
+    assert decide(action="requires_further_examination").status_code == 201
+    assert steps() == was                                  # still open: the AI is asked later
+    assert decide(action="mark_benign_false_positive", remarks="SYNTHETIC").status_code == 201
+    assert steps() == {**was, "decided_first": 1, "waiting": was["waiting"] - 1}
+    assert client.post(f"{API}/records/{rid}/suggestion").status_code in (200, 201, 202)
+    assert steps() == was                                  # an officer asked all the same
+
+
 # ------------------------------------------------------------------ B10: marks
 
 def test_marks_are_new_rows_the_newest_counts_and_reject_needs_a_reason(queued, client, db):  # noqa: F811

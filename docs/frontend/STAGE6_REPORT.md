@@ -131,7 +131,7 @@ upload and writing a notice (section 5).
 
 - **Not done by eye on the dev data, to leave it unchanged:** saving a decision, uploading a file, approving, and writing a notice. These are covered by the UI tests (with server answers set by the test) and by the backend tests (real database). They are not yet covered end to end in a browser.
 - The "?" key could not be sent by the browser tool (it sends an empty key name). The key works in the UI test; the button was checked by eye.
-- "Case n of m" and Previous/Next only cover the page of 50 the queue shows; they do not jump to the next page.
+- (Solved 22 Dec, C62.) "Case n of m" and Previous/Next only cover the page of 50 the queue shows; they do not jump to the next page.
 - Notice steps have no template choice and no rendered preview of the draft. Both would need a backend change that the design did not plan for. The check step lists the contents instead.
 - The queue row has no AI type (the list route does not send it).
 - The screen keeps the name "Triage queue" (the design said "Review queue").

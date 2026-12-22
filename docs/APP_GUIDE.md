@@ -143,7 +143,7 @@ Three tabs:
 
 ### 4.4b One complaint (`/complaints/<revision>`) – the Complaint Intelligence layer
 What THADAM found in one complaint, before any website is judged.
-- **Facts**: category, when, where, amount, masked mobile, NCRP status, first seen, and the websites it named (each opens its case). *SYNTHETIC* and *older copy* marks. **Previous / Next** step through the list you came from.
+- **Facts**: category, when, where, amount, masked mobile, NCRP status, first seen, and the websites it named (each opens its case). *SYNTHETIC* and *older copy* marks. **Previous / Next** step through the list you came from, also from one page of 50 to the next.
 - **Complaint text** only when asked (each opening is in the audit log): identifiers are highlighted where the rules found them, one style per group (website, money, contact, complainant's own; never red/amber/green).
 - **Suspect and payment details** only when asked (audited), with the warning that they may name other people.
 - **Identifiers** in four groups (Websites · Money went to · Contacts · The complainant's own): how each was found ("Text, rules · Form field"), whose it is (an AI role carries the AI mark), seen before in other complaints. An officer can **Confirm**, **Reject** (reason required), **Change whose**, or **Add a missed identifier**; a new website then goes through visits, lookups and scoring like the others. Every mark shows the officer's name, time and reason. *Partial:* later steps do not yet follow a rejection or a changed role (Stage 4 report).
@@ -175,7 +175,7 @@ Top part: the website, its complaint, status labels, the **score** (level, %, co
 | **Evidence and notice** | Make a **sealed evidence bundle** (ZIP: the 12 PS (n) items, every file hashed, manifest, WACZ web archive), download the **s.63 certificate draft**, and write the **draft Section 79(3)(b) notice** (DOCX + PDF) once allowed | `evidence.py`, `certificate.py`, `notice.py` |
 | **Record** | The **consolidated record**: the 24 fields of the PS section C, with the PS names and order, as they are exported, including **Action Recommended** | `output.py` |
 
-Above the title: **Case n of m in "To decide"** with **Previous / Next**, in the list you came from, and **Open the website profile** (4.6b).
+Above the title: **Case n of m in "To decide"** with **Previous / Next**, in the list you came from (also across its pages of 50), and **Open the website profile** (4.6b).
 
 **Keys** (press **?** to see them): **J / K** next / previous case · **G** then **R / P / V / D / C / E / O** opens a tab · **1-7** picks a decision · **Ctrl + Enter** saves and opens the next case. No single key works while you type in a box.
 
@@ -350,7 +350,7 @@ THADAM only *recommends*: it never blocks or sends anything.
 - F16: no internet blacklist feeds (terms not confirmed).
 - F17: RBI gateway list and I4C watch list not supplied → real gateways stay "Requires Verification".
 - F22: favicon matching not built.
-- F28: investigator tested with a scripted model only, not yet with the real model.
+- F28: investigator run with the real model on 3 SYNTHETIC websites only (22 Dec, `docs/results/F28_*`): it finished, but some notes had small mistakes. Check every note against the steps shown.
 - Notice templates, legal mapping table, s.63 certificate wording, official NCRP layout: waiting for the owner / Wing.
 - Phase 3 hardening item B8: the api container still has an outbound network route.
 - Frontend (22 Dec): officer marks on a complaint's identifiers are stored and shown, but later steps do not follow them yet; the AI reading's quality is not measured; not tried with a screen reader, on a real phone or in Firefox; no dark mode.
