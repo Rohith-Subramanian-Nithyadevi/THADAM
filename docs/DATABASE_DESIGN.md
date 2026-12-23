@@ -798,6 +798,9 @@ A trigger refuses INSERT unless every linked record's latest review state is con
 
 **app.reading_request**: `id`, `complaint_revision_id FK`, `requested_by`, `requested_at` (insert-only). **app.complaint_reading** (insert-only): `id`, `complaint_revision_id FK`, `request_id FK`, `llm_call_id FK`, `prompt_version`, `model_name`, `abstained`, `why_abstained` (set exactly when abstained), `summary_enc`, `points_enc` (Fernet, like the complaint text), `fraud_type_top3 jsonb`, `checks jsonb`, `is_synthetic`, `created_at`. `app.llm_call.purpose` also allows `complaint_reading`.
 
+### 4.11b Schema `app` — the switch and hidden lab data (migrations 0026, 0028, 0029, C64)
+`app.network_switch` (insert-only; the newest row is the mode). `app.batch.is_lab` marks a practice file; only `app.mark_lab_batches()` sets it. `app.lab_revision` and `app.lab_indicator` list what comes **only** from such files; triggers take an entry off as soon as an ordinary file has it too. Row-level security hides those rows from a connection that has set `thadam.hide_lab = 'on'` (the api, outside Lab mode) on batch, complaint, complaint_revision, record, sighting, indicator, lookalike_match, edge, capture_job, capture, score_run, investigation, monitor_target, change_event, alert, campaign, campaign_member, reemergence_lead, evidence_bundle and notice. `app.batch_row` has no such rule (intake uses COPY); its readers join `app.batch`. Index `batch_row_revision` serves "which file is this complaint in". A display rule, not an access control.
+
 ### 4.12 Schema `cfg` — other configuration
 
 `cfg.persona` (`id`, `name`, `user_agent`, `viewport jsonb`, `locale`, `timezone`, `referrer`, `is_mobile`), `cfg.brand` (`id`, `name`, `legit_domains text[]`, `sector`), `cfg.allow_list_entry` (`id`, `kind`, `value_norm`, `brand_id`, `source`, `added_by`, `active`), `cfg.network_switch` (`name PK`, `enabled boolean`, `changed_by`, `changed_at`) — the switches in ARCHITECTURE §6.

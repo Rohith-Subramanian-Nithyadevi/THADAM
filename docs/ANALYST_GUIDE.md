@@ -149,7 +149,7 @@ certificate. **Check a file** checks a ZIP someone gives you: if one byte was ch
 | **Not scored yet** / **Not enough data** | Too little could be checked to give a level. Never read it as Low |
 | **PLACEHOLDER** | Not the official list or wording yet; the Wing has to supply it |
 | **SYNTHETIC** | Made-up practice data |
-| **LAB MODE** | THADAM visits only the made-up scam websites of its practice lab |
+| **LAB MODE** | THADAM visits only the made-up scam websites of its practice lab, and the practice data is shown. In Offline and Online the practice data is hidden, not deleted |
 | **Strong / weak link** | Strong links group websites into a linked scam; weak links never do |
 | **Record** | One website in one complaint: the thing you decide |
 

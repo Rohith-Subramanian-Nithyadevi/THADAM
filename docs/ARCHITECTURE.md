@@ -72,7 +72,7 @@ flowchart LR
 Docker networks:
 - `internal` (marked `internal: true`, no internet): api, worker, beat, migrate, db, redis (and `tests` when run).
 - `ui` (normal bridge): api only. Added in F00 because Docker cannot publish a port from a container that is only on `internal: true` networks. **Limit (MEASURED 12 Dec 2026):** this gives the api an outbound route; a test connection from the api container to 1.1.1.1:53 succeeded. The api code makes no outbound calls, but the network does not stop it. Closing this (a host firewall rule, or a small reverse-proxy container as the only one on `ui`) is a Phase 3 hardening item, recorded in docs/DECISIONS.md B8.
-- `egress`: worker only (host language model runtime from F00; DNS/RDAP/WHOIS/feeds from later features). Outbound use is gated by `NETWORK_MODE` in code, not by the network.
+- `egress`: worker only (host language model runtime from F00; DNS/RDAP/WHOIS/feeds from later features). Outbound use is gated by the switch in code, not by the network.
 - `lookup_proxy` (internal, F10): worker, egress-proxy. The worker sends RDAP, IP RDAP and WHOIS through the proxy here. **Limit:** the worker is still on `egress` (online DNS goes straight to the resolver), so using the proxy for RDAP/WHOIS is enforced by our code (`app/enrich.py`), not by the network (DECISIONS C25 d).
 - `capture_bus` (internal): worker, capture-bus, capture (and `tests` when run).
 - `capture_proxy` (internal): capture, egress-proxy. This is the capture container's **only** other network, so it has no route out except the proxy.
@@ -126,8 +126,8 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 |---|---|---|---|
 | Auth | `POST /auth/login`, `POST /auth/totp`, `POST /auth/logout`, `GET /auth/me` | all | Login with password then TOTP (built in F02). 401 not logged in / wrong / expired, 423 locked, 403 wrong role |
 | Users | `GET/POST /users`, `PATCH /users/{id}` (name, role, active, unlock), `POST /users/{id}/reset-totp` | D | Manage local accounts (built in F02; no DELETE: accounts are disabled) |
-| Health | `GET /health` (screen moved from `/` to `/health` in frontend Stage 7, C59; the API address is unchanged) | all | Service, queue, model, feed freshness; `network_mode` as it counts now, `network_setting` from `.env` |
-| Network | `POST /network-mode` `{"mode": "online" or "offline"}` | A, R, D | The Online / Offline switch (C54). 409 `network_mode_fixed` unless `NETWORK_MODE=online` |
+| Health | `GET /health` (screen moved from `/` to `/health` in frontend Stage 7, C59; the API address is unchanged) | all | Service, queue, model, feed freshness; `network_mode` as it counts now, `network_setting` = the starting mode from `.env` |
+| Network | `POST /network-mode` `{"mode": "lab", "offline" or "online"}` | A, R, D | The Lab / Offline / Online switch (C54, C64). 503 `network_mode_not_applied` when the egress-proxy could not be told |
 | Ingest | `POST /batches` (raw body `application/octet-stream`, name percent-encoded in `X-File-Name`), `GET /batches` (also returns the upload `limits` and whether real data is allowed; each batch has `pending_count` while open and `layout_known` while waiting for a file to be sent again), `GET /batches/{id}`, `GET /batches/{id}/rows?state=`, `POST /batches/{id}/mapping` (F05) | A, R | Upload and track daily files. 201 new, 200 same file again, 202 needs column mapping, 413 over 50 MB, 422 refused file (reason code; logged as `batch.rejected`). The file is not stored. `retry-quarantined` is **not built**: the file is not kept, so rows set aside come back corrected in a later NCRP file |
 | Mapping | `GET /ncrp-fields` (F05); saving a mapping is `POST /batches/{id}/mapping` above | A, R | Field list, labelled PLACEHOLDER - NOT THE OFFICIAL SCHEMA. Listing, editing or deleting saved profiles is **not built** |
 | Narrative | `GET /revisions/{id}/narrative` (F05) | A, R | Redacted complaint text, decrypted for the reader. Logged (`narrative.view`) before it is sent; `Cache-Control: no-store`; always with the "may still contain other people's personal data" warning |
@@ -162,12 +162,12 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 
 ## 6. What leaves the machine ("completely local", master prompt §8)
 
-Global switch `NETWORK_MODE = offline | lab | online`. In `offline` and `lab`, nothing below goes to the internet.
+Global switch `offline | lab | online`, chosen in the app (C64; `NETWORK_MODE` in `.env` is only the starting mode). Outside `lab` the SYNTHETIC lab data is hidden from the screens. In `offline` and `lab`, nothing below goes to the internet.
 
 | Function | What is sent | To whom | When offline | Switch | Default |
 |---|---|---|---|---|---|
-| Website capture | HTTP GET for the suspect URL, browser headers of the chosen persona, from the machine's public IP | The suspect site and the sites it loads | Not attempted; recorded as `not_attempted_offline` (not one of the PS failure types, and never "success") | `CAPTURE_ONLINE` (and `NETWORK_MODE=online`) | off. Built in F09: the worker never sends a job past this gate; the egress-proxy is the only way out and refuses non-public addresses even when online. The egress IP is **not recorded yet** (Unknown) |
-| DNS lookups (F10) | The host name (A, AAAA, NS, MX, TXT, SOA) | The system resolver online; the lab DNS in lab mode | Unknown (`offline`); never "Not Found" | `DNS_ONLINE` (and `NETWORK_MODE=online`) | off. Built F10 |
+| Website capture | HTTP GET for the suspect URL, browser headers of the chosen persona, from the machine's public IP | The suspect site and the sites it loads | Not attempted; recorded as `not_attempted_offline` (not one of the PS failure types, and never "success") | `CAPTURE_ONLINE` (and the switch on Online) | off. Built in F09: the worker never sends a job past this gate; the egress-proxy is the only way out and refuses non-public addresses even when online. The egress IP is **not recorded yet** (Unknown) |
+| DNS lookups (F10) | The host name (A, AAAA, NS, MX, TXT, SOA) | The system resolver online; the lab DNS in lab mode | Unknown (`offline`); never "Not Found" | `DNS_ONLINE` (and the switch on Online) | off. Built F10 |
 | RDAP (F10) | The registrable domain name; each resolved public IP; its AS number | Online: the registry or RIR named in the IANA bootstrap file. **Not built:** the bootstrap files are not installed (owner approval), so online RDAP is recorded as `not_built` (Unknown). Lab: `rdap.lab.test` through the egress-proxy | Unknown | `RDAP_ONLINE` | off |
 | WHOIS (F10) | The registrable domain name | Online: the registry WHOIS server (port 43). **Not built** (same reason). Lab: `whois.lab.test:43` through an egress-proxy tunnel (port 43 only for `whois-` tags) | Unknown | `WHOIS_ONLINE` | off |
 | TLS handshake | A TLS ClientHello with the domain name (SNI) | The suspect server | Unknown | part of capture (F10 reads the capture's certificate check; no second connection) | off |

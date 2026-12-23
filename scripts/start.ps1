@@ -1,5 +1,5 @@
 ﻿# Starts the Cyber Patrol Workbench and waits until every required part reports OK.
-# Lab, Offline or Online is chosen in the app (System health > Internet use, DECISIONS C61); it survives a restart. The
+# Lab, Offline or Online is chosen in the app (System health > Internet use, DECISIONS C64); it survives a restart. The
 # SYNTHETIC scam lab (F03) always runs, inside its own network, and is visited only in Lab mode.
 # -Lab is accepted for old habits and changes nothing.
 param([switch]$Lab)

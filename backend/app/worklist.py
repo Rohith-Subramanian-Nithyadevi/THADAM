@@ -31,6 +31,7 @@ SITE = """(SELECT coalesce(max(dm.registrable), i.value_norm) FROM app.domain dm
 LIST = _work(False, False) + """,
     p AS (SELECT DISTINCT ON (cr.complaint_id) cr.complaint_id, br.batch_id, br.row_no, br.complaint_revision_id AS rev
             FROM app.batch_row br JOIN app.complaint_revision cr ON cr.id = br.complaint_revision_id
+            JOIN app.batch bf ON bf.id = br.batch_id  -- leaves out the files hidden outside Lab mode (C64)
            WHERE (%(batch)s::bigint IS NULL OR br.batch_id = %(batch)s) ORDER BY cr.complaint_id, br.id DESC),
     g AS (SELECT r.complaint_id, count(*) AS records, bool_or(q.step = 'to_decide') AS open,
                  bool_or(q.step = 'to_approve') AS wait, bool_or(q.returned) AS returned,

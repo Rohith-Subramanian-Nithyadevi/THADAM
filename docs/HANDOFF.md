@@ -4,7 +4,9 @@ Written 12 Dec 2026 (evening), in the middle of **F07**; the box below is the ne
 
 > **Where we are, 23 Dec 2026.** F00-F29 are built (F05, F07 and F22 PARTIAL). The screens were redesigned around the complaint (DECISIONS C66, C67; parts 1-5 done): menu Dashboard, Complaints, Approvals, Websites, Scam details, Linked scams, Watchlist, Notices, Evidence, Reports, Activity log, Users, Settings. Colours are final: graphite and amber (C63). The old Triage queue screen is gone. Older notes below still use the old screen names (Intake, Triage queue, Campaigns, Monitoring, Today).
 >
-> **Next:** the Lab / Offline / Online switch and hiding the SYNTHETIC lab data outside Lab mode (number C64 is kept for it; code `app/netmode.py`, `app/labdata.py`). Owner's answers: the app decides, no limit in `.env`; only the four files uploaded before 22 Dec (batches 1-4) are lab data; Lab mode shows lab data plus uploads, Offline and Online hide it; the lab containers always run. `python -m app.labdata 1 2 3 4` has not been run on the owner's database.
+> **Lab / Offline / Online switch: done** (C64, migrations 0028 and 0029, `app/netmode.py`, `app/labdata.py`). Chosen in the app on System health; `.env` is only the starting mode; the lab containers always run. On the owner's database files 1-4 are marked as lab data and are shown only in Lab mode. `start.ps1 -Lab` in older notes below no longer does anything.
+>
+> **Next:** the F07 comparison with qwen3.5:4b (section 6) and the owner's open answers.
 >
 > The owner runs git themself: give the commands, do not commit or push. A teammate pushes to the same repository, so `git fetch` first.
 
@@ -123,7 +125,7 @@ The design also names llama.cpp `llama-server` (CUDA) for the demo (DECISIONS). 
 .\scripts\start.ps1        # builds and starts everything; System health at http://127.0.0.1:8080
 .\scripts\seed-demo.ps1    # SYNTHETIC demo accounts -> demo-accounts.txt (git-ignored; do not print the passwords)
 .\scripts\test.ps1         # UI + backend tests on throwaway databases
-.\scripts\start.ps1 -Lab   # lab mode with the SYNTHETIC scam lab
+                           # practice lab: choose Lab in the app, System health, Internet use
 .\scripts\lab-ncrp.ps1 -Seed 1 -Rows 200   # SYNTHETIC NCRP file (CSV + XLSX) in .\lab-output, to upload with Complaints, Upload a file
 ```
 
@@ -217,7 +219,7 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 - No screen yet (F15). The brand list and allow-list are PLACEHOLDER, with only SYNTHETIC lab brands seeded.
 
 **F09 built 13 Dec** (after "next" on F08): capture sidecar + egress-proxy. Details: DECISIONS C24, ARCHITECTURE §3 (services, networks), DATABASE_DESIGN §4.4.
-- New services: `capture-bus` (redis with ACL), `egress-proxy` (our own standard-library proxy, `capture/egress_proxy/proxy.py`), `capture` (Playwright 1.66, `capture/capture_svc/`). They start with the rest; the egress-proxy follows `NETWORK_MODE` (lab mode = lab network only; offline = refuses everything).
+- New services: `capture-bus` (redis with ACL), `egress-proxy` (our own standard-library proxy, `capture/egress_proxy/proxy.py`), `capture` (Playwright 1.66, `capture/capture_svc/`). They start with the rest; the egress-proxy follows the switch in the app (lab mode = lab network only; offline = refuses everything).
 - Flow: correlation queues one first-seen job per new URL/domain → beat `thadam.capture_tick` every 5 s (collect results, expire overdue jobs, send queued jobs within the rate limits) → capture visits through the proxy and writes files to the `capture_outbox` volume → the worker re-hashes every file into the blob store and **decides the outcome** (`app/capture.classify`).
 - Chromium's own sandbox is **on** (owner decision 13 Dec). Docker's default seccomp blocks it, so `capture` uses `capture/seccomp/chromium.json` = Docker's default profile + two rules (namespaces, chroot). A test pins its hash. If the sandbox stops starting on another machine (log line "No usable sandbox!"), ask the owner; do not set `CHROMIUM_SANDBOX=0` silently.
 - `.env` needs two new secrets (`CAPTURE_BUS_PASSWORD`, `CAPTURE_BUS_WORKER_PASSWORD`); `init-env.ps1` adds them to an existing `.env`.
@@ -280,7 +282,7 @@ Remaining F07 improvement items: 6 probe the 24 hard rows with the new log; 7 SY
 
 **F15 built 15 Dec.** Screens Triage queue and Case view: `frontend/src/pages/{QueuePage,CasePage,EvidenceTab}.tsx`, `frontend/src/cases.ts` (API calls), `app/triage_api.py`. Decisions: C33; what each part shows: `docs/wireframes/03-queue.md`, `04-case.md`.
 - Check it: UI tests `frontend/src/test/cases.test.tsx`, API `tests/test_triage.py`, speed `python -m tools.bench_queue 50000` (tests container). Results: `docs/results/F15_screens_2026-12-15.txt`.
-- To see it with data: `scripts/start.ps1 -Lab`, `scripts/seed-demo.ps1`, `scripts/lab-ncrp.ps1 -Seed 7 -Rows 60`, sign in as `demo.analyst1`, upload the CSV from `lab-output` in Intake.
+- To see it with data: `scripts/start.ps1`, choose Lab on System health, `scripts/seed-demo.ps1`, `scripts/lab-ncrp.ps1 -Seed 7 -Rows 60`, sign in as `demo.analyst1`, upload the CSV from `lab-output` in Intake.
 
 **F16 built 16 Dec.** Blacklist checks, PS (f): migration 0016, `app/intel.py` (reading lists, checking, the five states), `app/intel_api.py`, beat `thadam.intel_tick` 30 s; screens `BlacklistBox.tsx` (case view, Domain) and `BlacklistsPage.tsx` (Admin). Decisions: C34.
 - Check it: `tests/test_intel.py`, `tests/test_intel_live.py` (lab), mutation `sh /scratch/mutate_intel.sh`. Results: `docs/results/F16_blacklist_2026-12-16.txt`.

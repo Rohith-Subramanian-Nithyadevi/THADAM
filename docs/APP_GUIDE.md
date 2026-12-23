@@ -87,7 +87,7 @@ Demo accounts (made by `scripts/seed-demo.ps1`, passwords in the git-ignored `de
 - **Search box** (Analyst, Reviewer, Auditor): see 4.3a.
 - **Internet use** (Online / Offline / Lab): opens Settings, System health.
 - Text size and language.
-- **LAB MODE** line when the app runs against the SYNTHETIC scam lab.
+- **LAB MODE** line while the switch is on Lab.
 - Footer: "Runs on this computer only · Internet: … · Decision support only: an officer verifies every result."
 
 ### 4.2 Sign in
@@ -119,7 +119,15 @@ Shows whether each part is running right now, with a **Check again** button (no 
 | Waiting for AI suggestions | how many complaints wait for the model |
 | Evidence file storage | the file store can be written and how much space is free |
 
-Also shows the **network mode**: `offline` (nothing goes to the internet; lookups answer *Unknown*), `lab` (only the SYNTHETIC lab), or `online`. If `.env` says `online`, an **Online / Offline switch** appears here so an officer can pause all internet use at once (newest commit, `app/netmode.py`). The switch can never go beyond what `.env` allows. Today `.env` is `offline`.
+**Internet use** has three choices (Analyst, Reviewer, Admin; the Auditor only sees it). It takes effect at once, survives a restart and every change is in the Activity log:
+
+| Choice | Websites it visits | Data on the screens |
+|---|---|---|
+| **Lab** | only the made-up websites of the practice lab | practice (lab) data and your uploads |
+| **Offline** | none; lookups answer *Unknown* | your uploads only |
+| **Online** | real websites named in your uploads, if `CAPTURE_ONLINE=true` in `.env` | your uploads only |
+
+Lab data is hidden, not deleted: choose Lab to see it again. The Activity log shows everything in every mode. A file counts as lab data only after somebody marks it: `docker compose exec api python -m app.labdata <file numbers>` (`--undo` takes the mark off).
 
 ### 4.4 Upload a file (`/intake`) – Analyst, Reviewer
 Opened with **Upload a file** on the Dashboard or on Complaints. Takes the NCRP file (XLSX or CSV, up to 50 MB / 200,000 rows).
@@ -338,13 +346,13 @@ THADAM only *recommends*: it never blocks or sends anything.
 - **SYNTHETIC** marks made-up data. Only synthetic data until disk encryption, retention period and role review are done.
 - **Human decides.** AI output is always a suggestion; a notice needs two human decisions plus a third person's approval.
 - **Everything is audited** in a hash chain; evidence files are stored once by their SHA-256 and never changed.
-- **Local only.** Internet use is per-source switchable; the demo runs fully offline against the lab.
+- **Local only.** Internet use is off, lab only or on (System health), with a separate switch per kind of lookup in `.env`; the demo can run fully offline or in Lab mode.
 
 ---
 
-## 9. What is in the app right now (21 Dec, MEASURED from the database)
+## 9. What is in the app right now (23 Dec, MEASURED on the owner's laptop)
 
-3 batches, 82 complaints, 134 distinct indicators, 180 records (website × complaint), 55 website visits, 2 campaigns, 1 draft notice, 6 accounts. Network mode: offline. Model: `thadam-roles`.
+Lab mode: 5 files, 20,079 complaints, 46,324 website records, 332 scam details. Offline and Online: 1 file, 4 complaints, 6 website records, 16 scam details. Model: `thadam-roles`.
 
 ## 10. Not done or partial (so you are not surprised in the demo)
 

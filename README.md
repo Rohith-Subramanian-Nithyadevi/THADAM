@@ -33,18 +33,14 @@ If you delete `.env` but keep the old database, the database will refuse the new
 
 ## Scam lab (SYNTHETIC test websites)
 
-To start THADAM together with the scam lab:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Lab
-```
+The lab starts together with THADAM. To use it, sign in, open **System health** and choose **Lab** under Internet use.
 
 The lab is a set of made-up websites that copy common scam patterns (fake trading, fake loan, fake bank KYC and
 others), plus 10 pages that fail on purpose, one for each failure type in the problem statement (page unavailable,
 login required, … DNS resolution failure). It has its own small DNS, RDAP and WHOIS service with made-up
 registration records. Every page and record says **SYNTHETIC**. The lab has no internet connection and no port
-on your PC: only THADAM's own containers can reach it. With `-Lab` the screens show the LAB MODE banner.
-A plain `start.ps1` stops the lab again and goes back to offline.
+on your PC: only THADAM's own containers can reach it. In Lab mode the screens show the LAB MODE
+banner. Files marked as lab data are shown only in Lab mode; Offline and Online hide them (nothing is deleted).
 
 To make a SYNTHETIC NCRP file (CSV and Excel) for testing file intake:
 

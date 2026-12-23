@@ -69,6 +69,60 @@ def test_direct_addresses_and_counts_are_hidden_too(client, two, db):
         assert client.get(f"{API}/dashboard").json()["review"]["all"] == cases
 
 
+def test_the_complaints_list_and_every_part_of_a_lab_complaint_are_hidden(client, two, db):
+    rev, cid = q(db, f"SELECT cr.id, cr.complaint_id FROM app.complaint_revision cr JOIN app.batch_row br ON br.id = cr.batch_row_id "
+                     f"WHERE br.batch_id = {two[0]}")[0]
+    paths = [f"/revisions/{rev}/{x}" for x in ("details", "suspect-details", "identifiers", "indicators", "narrative", "reading")]
+    for mode, status, n in (("offline", 404, 1), ("online", 404, 1), ("lab", 200, 2)):
+        press(client, mode)
+        body = client.get(f"{API}/complaints").json()
+        assert (body["counts"]["all"], len(body["complaints"])) == (n, n), mode
+        for path in [*paths, f"/complaints/{cid}/websites"]:
+            assert client.get(f"{API}{path}").status_code == status, (mode, path)
+
+
+def test_visits_scores_and_ai_looks_of_lab_websites_are_hidden(client, two, settings, db):  # noqa: F811
+    site, mine = ind_id(db, "lab-shop.test", "domain"), ind_id(db, "my-shop.test", "domain")
+    with psycopg.connect(**_info(db)) as conn:
+        uid = conn.execute("SELECT uploaded_by FROM app.batch LIMIT 1").fetchone()[0]
+        for d in (site, mine):
+            conn.execute("INSERT INTO app.investigation (website_id, requested_by) VALUES (%s, %s)", (d, uid))
+        conn.commit()
+        jobs_all = conn.execute("SELECT count(*) FROM app.capture_job").fetchone()[0]
+        hide_lab_data(conn, "offline")
+        assert conn.execute("SELECT array_agg(website_id) FROM app.investigation").fetchone()[0] == [mine]
+        kept = conn.execute("SELECT count(*), count(*) FILTER (WHERE target_url LIKE '%%lab-shop%%') FROM app.capture_job").fetchone()
+        assert 0 < kept[0] < jobs_all and kept[1] == 0
+    lab_id = q(db, f"SELECT id FROM app.investigation WHERE website_id = {site}")[0][0]
+    for mode, status in (("offline", 404), ("lab", 200)):
+        press(client, mode)
+        assert client.get(f"{API}/investigations/{lab_id}").status_code == status
+
+
+def test_a_complaint_that_is_also_in_my_file_opens_and_names_my_file(client, two, settings, db):  # noqa: F811
+    from app import intake
+    from tests.test_correlate import QUIET, csv_bytes, row, upload
+
+    same = row(Acknowledgement_No="SYNTHETIC-2026121300001", Crime_Additional_Information=LAB, **QUIET)
+    other = row(Acknowledgement_No="SYNTHETIC-2026121300777", Crime_Additional_Information="Nothing here.", **QUIET)
+    b = upload(client, csv_bytes([other, same]), name="mine-too.csv").json()["batch"]["id"]
+    assert intake.process_batch(settings, b, "w1") == "done"
+    press(client, "offline")
+    c = next(c for c in client.get(f"{API}/complaints").json()["complaints"] if c["ack_no"] == "SYNTHETIC-2026121300001")
+    assert (c["batch_id"], c["file_name"]) == (b, "mine-too.csv")
+    d = client.get(f"{API}/revisions/{c['revision_id']}/details")
+    assert d.status_code == 200 and (d.json()["batch_id"], d.json()["file_name"], d.json()["row_no"]) == (b, "mine-too.csv", 3)
+    assert [r["file_name"] for r in d.json()["revisions"]] == ["mine-too.csv"]
+    press(client, "lab")
+    assert client.get(f"{API}/revisions/{c['revision_id']}/details").json()["batch_id"] == two[0]
+    again = upload(client, csv_bytes([same, other]), name="SYNTHETIC-late.csv").json()["batch"]["id"]  # a later lab file
+    assert intake.process_batch(settings, again, "w1") == "done"
+    assert mark(settings, [again]) == 1
+    press(client, "offline")
+    c = next(c for c in client.get(f"{API}/complaints").json()["complaints"] if c["ack_no"] == "SYNTHETIC-2026121300001")
+    assert (c["batch_id"], c["file_name"]) == (b, "mine-too.csv")
+
+
 def test_an_identifier_also_in_my_file_stays_visible_without_the_lab_complaint(client, two, db):
     press(client, "offline")
     phone = ind_id(db, SHARED, "phone")

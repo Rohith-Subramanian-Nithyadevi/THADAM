@@ -49,15 +49,21 @@ def _num(v):
 
 # ------------------------------------------------------------------ B1: one complaint
 
+# The file a complaint came from. The same row can be in a lab file and in an ordinary one: outside Lab mode the ordinary
+# file is named, because the lab file is hidden (C64).
+SHOWN_FILE = ("JOIN LATERAL (SELECT br.batch_id, b.file_name, br.row_no FROM app.batch_row br JOIN app.batch b ON b.id = br.batch_id "
+              "WHERE br.complaint_revision_id = cr.id ORDER BY (br.id = cr.batch_row_id) DESC, br.id LIMIT 1) f ON true")
+
+
 def details(conn: psycopg.Connection, rev: int) -> dict | None:
     row = conn.execute(
         "SELECT cr.id, cr.complaint_id, c.ncrp_ack_no, c.is_synthetic, c.latest_revision_id, cr.complaint_datetime, "
         "cr.incident_datetime, cr.category, cr.sub_category, cr.sub_sub_category, cr.state_name, cr.district, "
         "cr.police_station, cr.complainant_mobile_mask, cr.fraud_amount, cr.fraud_amount_raw, cr.lost_money, "
         "cr.lost_crypto, cr.reported_by, cr.ncrp_status, cr.narrative_lang, cr.narrative_enc IS NOT NULL, cr.created_at, "
-        "br.batch_id, b.file_name, br.row_no, cr.narrative_cleared_at "
+        "f.batch_id, f.file_name, f.row_no, cr.narrative_cleared_at "
         "FROM app.complaint_revision cr JOIN app.complaint c ON c.id = cr.complaint_id "
-        "JOIN app.batch_row br ON br.id = cr.batch_row_id JOIN app.batch b ON b.id = br.batch_id WHERE cr.id = %s",
+        f"{SHOWN_FILE} WHERE cr.id = %s",
         (rev,)).fetchone()
     if row is None:
         return None
@@ -72,8 +78,8 @@ def details(conn: psycopg.Connection, rev: int) -> dict | None:
     out["revisions"] = [
         {"revision_id": r[0], "saved_at": _iso(r[1]), "batch_id": r[2], "file_name": r[3]}
         for r in conn.execute(
-            "SELECT cr.id, cr.created_at, br.batch_id, b.file_name FROM app.complaint_revision cr "
-            "JOIN app.batch_row br ON br.id = cr.batch_row_id JOIN app.batch b ON b.id = br.batch_id "
+            "SELECT cr.id, cr.created_at, f.batch_id, f.file_name FROM app.complaint_revision cr "
+            f"{SHOWN_FILE} "
             "WHERE cr.complaint_id = %s ORDER BY cr.id", (out["complaint_id"],)).fetchall()]
     out["first_seen"] = _iso(conn.execute(
         "SELECT min(b.uploaded_at) FROM app.batch_row br JOIN app.complaint_revision cr ON cr.id = br.complaint_revision_id "

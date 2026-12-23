@@ -77,7 +77,7 @@ A = Analyst, R = Reviewer, U = Auditor. The Analyst and Auditor menus are covere
 | Users: create, roles, lock/unlock (Admin) | `users.test.tsx`; backend `test_users*` | 22 Dec (Admin view) | [ ] |
 | Blacklists: list copies, refresh (Admin) | `blacklist.test.tsx`; backend `test_intel*` | 22 Dec (Admin view) | [ ] |
 | Audit log: filters, chain check, CSV | `audit.test.tsx`; backend `test_audit_api.py` | 22 Dec (Admin view) | [ ] |
-| Network mode switch (Admin, System health) | `network.test.tsx`; backend `test_netmode*` | Stage 7 | [ ] |
+| Lab / Offline / Online switch (System health); lab data only in Lab mode | `network.test.tsx`; backend `test_netmode.py`, `test_labdata.py`, mutation `tools/mutate_labdata.sh` | 23 Dec: all three modes over the api | [ ] |
 | A screen that cannot load: sentence + Reload, never blank (new in Stage 8) | `ui.test.tsx` | not forced in the browser | [ ] |
 | UI files compressed for browsers that ask; same bytes after unpacking (new in Stage 8) | backend `test_static_and_headers.py`, mutation `tools/mutate_gzip.sh` | 22 Dec: 156,379 B on the wire for the 565,903 B file, same SHA-256 | [ ] |
 
