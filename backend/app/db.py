@@ -19,7 +19,7 @@ def connect(settings: Settings, application_name: str = "thadam-api") -> psycopg
 
 
 def hide_lab_data(conn: psycopg.Connection, start_mode: str) -> None:
-    """Outside Lab mode this connection does not see lab data (row-level security, migration 0028, DECISIONS C61). Commits, so a
+    """Outside Lab mode this connection does not see lab data (row-level security, migration 0028, DECISIONS C64). Commits, so a
     later rollback cannot bring the lab data back."""
     conn.execute("SELECT set_config('thadam.hide_lab', CASE WHEN coalesce((SELECT mode FROM app.network_switch "
                  "ORDER BY id DESC LIMIT 1), %s) = 'lab' THEN 'off' ELSE 'on' END, false)", (start_mode,))

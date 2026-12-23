@@ -121,6 +121,14 @@ describe('One file: progress', () => {
     expect(n).toBe(2)
   })
 
+  it('says when an officer decided cases before the AI was asked, and does not call them waiting', async () => {
+    start('/intake/7', { 'GET /api/v1/batches/7/progress': [PROGRESS(false, {
+      suggestions: { records: 60, done: 58, abstained: 3, decided_first: 2, waiting: 0 } }), 200] })
+    const line = (await screen.findByText(/An officer decided 2 before the AI was asked\./)).closest('li, tr')!
+    expect(line.textContent).toContain('Done')
+    expect(line.textContent).not.toContain('Waiting')
+  })
+
   it('offline says visits are not attempted, never safe', async () => {
     start('/intake/7', { 'GET /api/v1/batches/7/progress': [{ ...PROGRESS(false), network_mode: 'offline' }, 200] })
     expect(await screen.findByText(/websites are not visited and lookups wait.*never as safe/)).toBeTruthy()
@@ -173,6 +181,16 @@ describe('Complaint Intelligence layer', () => {
     expect(calls('GET', '/api/v1/revisions/1002/narrative')).toEqual([])
     expect(calls('GET', '/api/v1/revisions/1002/suspect-details')).toEqual([])
     expect(screen.getByRole('link', { name: 'Next' }).getAttribute('href')).toBe('/complaints/1003?batch=7')
+  })
+
+  it('Next goes on to the following page of the list, and keeps its place in the address', async () => {
+    const first = Array.from({ length: 50 }, (_, i) => CROW(953 + i)) // 1002 is the last of the page
+    const counts = { ...COUNTS, all: 51 }
+    start('/complaints/1002?batch=7', { ...routes(), [LIST_URL()]: [{ ...LIST, counts, complaints: first }, 200],
+      [LIST_URL('show=all&offset=50&limit=50')]: [{ ...LIST, counts, complaints: [CROW(1003)] }, 200] })
+    expect(await screen.findByText('50 of 51')).toBeTruthy()
+    expect((await screen.findByRole('link', { name: 'Next' })).getAttribute('href')).toBe('/complaints/1003?batch=7&offset=50')
+    expect(screen.getByRole('link', { name: 'Previous' }).getAttribute('href')).toBe('/complaints/1001?batch=7')
   })
 
   it('complaint text on request: identifiers highlighted, text never read as HTML', async () => {

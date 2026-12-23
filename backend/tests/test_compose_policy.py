@@ -178,7 +178,7 @@ def _nets(name: str) -> list:
     return list(nets) if isinstance(nets, (list, dict)) else [nets]
 
 
-def test_lab_always_runs_so_the_switch_in_the_app_can_reach_it():  # C61
+def test_lab_always_runs_so_the_switch_in_the_app_can_reach_it():  # C64
     for name in LAB_SERVICES:
         assert "profiles" not in SERVICES[name], name
 

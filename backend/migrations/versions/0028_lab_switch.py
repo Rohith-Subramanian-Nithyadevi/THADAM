@@ -1,4 +1,4 @@
-"""Lab / Offline / Online switch in the app, and lab data hidden outside Lab mode (DECISIONS C61, owner 22 Dec 2026).
+"""Lab / Offline / Online switch in the app, and lab data hidden outside Lab mode (DECISIONS C64, owner 22 Dec 2026).
 
 - app.network_switch also accepts 'lab'.
 - app.batch.is_lab marks a file as lab data. Only app.mark_lab_batches() sets it (see app/labdata.py); an upload is never

@@ -496,7 +496,7 @@ def test_by_default_the_whois_port_is_43():
     assert P.Proxy(FakeResolver({}), mode="online").whois_port == 43 and 43 not in P.ALLOWED_PORTS
 
 
-# ---------------------------------------------------------------- C61: the mode comes from a file and may change
+# ---------------------------------------------------------------- C64: the mode comes from a file and may change
 
 def test_mode_file_is_followed_and_anything_unreadable_is_offline(tmp_path):
     f = tmp_path / "mode"

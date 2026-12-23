@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import psycopg
 
-from app import extract, netmode, pii, roles
+from app import classifyflow, extract, netmode, pii, roles
 from app.audit import record_event
 from app.config import Settings
 
@@ -262,9 +262,13 @@ def batch_progress(conn: psycopg.Connection, settings: Settings, batch_id: int) 
                           (scored_ids,)).fetchone()[0]
     score_jobs = jobs("score_job", scored_ids)
     recs = conn.execute(
-        "SELECT count(*), count(p.record_id), count(*) FILTER (WHERE p.abstained) FROM app.record r "
+        # A case an officer decided first is never put to the model by itself (classifyflow.DUE), so it is not waiting.
+        "SELECT count(*), count(p.record_id), count(*) FILTER (WHERE p.abstained), count(*) FILTER (WHERE p.record_id IS NULL "
+        "AND app.record_state(r.id)::text <> ALL(%s) AND NOT EXISTS (SELECT 1 FROM app.classify_request q "
+        "WHERE q.record_id = r.id)) FROM app.record r "
         "LEFT JOIN LATERAL (SELECT record_id, abstained FROM app.classification_proposal WHERE record_id = r.id "
-        "ORDER BY id DESC LIMIT 1) p ON true WHERE r.batch_id = %s", (batch_id,)).fetchone()
+        "ORDER BY id DESC LIMIT 1) p ON true WHERE r.batch_id = %s",
+        (list(classifyflow.UNDECIDED), batch_id)).fetchone()
     n_rev = len(revs)
     labelled = sum(passes.values())
     steps = {
@@ -284,7 +288,8 @@ def batch_progress(conn: psycopg.Connection, settings: Settings, batch_id: int) 
         "lookups": {"domains": len(domains), **jobs("enrich_job", domains)},
         "scored": {"websites": len(scored_ids), "done": scored, "waiting": score_jobs["waiting"],
                    "failed": score_jobs["failed"]},
-        "suggestions": {"records": recs[0], "done": recs[1], "abstained": recs[2], "waiting": recs[0] - recs[1]},
+        "suggestions": {"records": recs[0], "done": recs[1], "abstained": recs[2], "decided_first": recs[3],
+                        "waiting": recs[0] - recs[1] - recs[3]},
     }
     open_batch = b[0] in ("received", "queued", "processing")
     open_stage = any(v in ("queued", "leased") for v in stages.values())
@@ -360,7 +365,7 @@ def add_identifier(conn: psycopg.Connection, settings: Settings, user_id, rev: i
     got = _rev_batch(conn, rev)
     if got is None:
         raise Refused(404, "not_found")
-    netmode.show_all(conn)  # the same value may exist as lab data; adding it here makes it ordinary data (C61)
+    netmode.show_all(conn)  # the same value may exist as lab data; adding it here makes it ordinary data (C64)
     batch_id, synthetic = got
     if type_ not in ADDABLE:
         raise Refused(422, "type_not_addable")

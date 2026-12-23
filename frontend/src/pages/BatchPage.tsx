@@ -108,7 +108,8 @@ function useLines() {
       st.suggestions.records === 0
         ? line('suggestions', 'neutral', 'none', t('ci.p.no_records'))
         : line('suggestions', ...wait(st.suggestions.waiting, ['ok', 'done']),
-          t('ci.p.suggestions', { done: n(st.suggestions.done), total: n(st.suggestions.records), abstained: n(st.suggestions.abstained) })),
+          t('ci.p.suggestions', { done: n(st.suggestions.done), total: n(st.suggestions.records), abstained: n(st.suggestions.abstained) }) +
+          (st.suggestions.decided_first ? ` ${t('ci.p.decided_first', { n: n(st.suggestions.decided_first) })}` : '')),
     ]
   }
 }

@@ -1,4 +1,4 @@
-// The Offline / Lab / Online switch on System health (C54, C61). Lab data is shown only in Lab mode.
+// The Offline / Lab / Online switch on System health (C54, C64). Lab data is shown only in Lab mode.
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { switchNetwork, type Me, type NetworkMode } from '../api'

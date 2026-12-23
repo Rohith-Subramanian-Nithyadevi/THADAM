@@ -2,9 +2,10 @@
 // Frontend upgrade, Stage 3 (DECISIONS C55): addresses come from one route table (src/app/routes.ts) through THADAM's
 // own small router; server data for new screens goes through TanStack Query. The screens built before the upgrade
 // are mounted here unchanged, at the same addresses, until each one is replaced in a later stage.
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fetchHealth, getMe, logout, type HealthResult, type Me, type NetworkMode } from './api'
+import { ROLE_REFUSED_EVENT, fetchHealth, getMe, logout, type HealthResult, type Me, type NetworkMode } from './api'
 import { makeQueryClient } from './api/query'
 import Shell from './app/Shell'
 import { navigate, useLocation } from './app/router'
@@ -47,13 +48,22 @@ interface HealthState {
 type Auth = { kind: 'checking' } | { kind: 'out'; notice: Notice } | { kind: 'in'; me: Me }
 
 export default function App() {
+  const { t } = useTranslation()
   const [health, setHealth] = useState<HealthState>({ loading: true, result: null })
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
   const { pathname, search } = useLocation()
   // The last queue list the officer looked at (its tab and filters), so a case can step through it and Back returns to it.
   const [lastQueue, setLastQueue] = useState('')
 
-  const sessionEnded = useCallback(() => setAuth({ kind: 'out', notice: 'session_ended' }), [])
+  // Set when the browser turned out to be signed in as another account (another tab); cleared on sign-in or sign-out.
+  const [changedTo, setChangedTo] = useState<Me | null>(null)
+  const authRef = useRef(auth)
+  authRef.current = auth
+
+  const sessionEnded = useCallback(() => {
+    setChangedTo(null)
+    setAuth({ kind: 'out', notice: 'session_ended' })
+  }, [])
   // One store of server answers per app; a signed-out answer from any new screen ends the session once.
   const [queryClient] = useState(() => makeQueryClient(sessionEnded))
 
@@ -83,8 +93,37 @@ export default function App() {
     )
   }, [check])
 
+  // All tabs share one sign-in cookie. On a role refusal (403) and when the officer comes back to this tab, ask who is
+  // signed in now. Another account: show its screens with a notice. Nobody: back to sign in. Same account: nothing.
+  useEffect(() => {
+    let busy = false
+    const recheck = async () => {
+      const before = authRef.current
+      if (busy || before.kind !== 'in' || document.visibilityState === 'hidden') return
+      busy = true
+      const r = await getMe()
+      busy = false
+      if (authRef.current !== before) return
+      if (r.kind === 'out') return sessionEnded()
+      if (r.kind === 'in' && (r.me.id !== before.me.id || r.me.role !== before.me.role)) {
+        queryClient.clear() // what the other account saw does not stay for this one
+        setLastQueue('')
+        setChangedTo(r.me)
+        setAuth({ kind: 'in', me: r.me })
+      }
+    }
+    const onRefused = () => void recheck()
+    window.addEventListener(ROLE_REFUSED_EVENT, onRefused)
+    document.addEventListener('visibilitychange', onRefused)
+    return () => {
+      window.removeEventListener(ROLE_REFUSED_EVENT, onRefused)
+      document.removeEventListener('visibilitychange', onRefused)
+    }
+  }, [queryClient, sessionEnded])
+
   const signOut = useCallback(async () => {
     await logout()
+    setChangedTo(null)
     setAuth({ kind: 'out', notice: null })
   }, [])
 
@@ -113,9 +152,14 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <Shell networkMode={networkMode} me={me} current={shown} onSignOut={() => void signOut()}>
         {auth.kind === 'checking' && null}
-        {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => setAuth({ kind: 'in', me: signedIn })} />}
+        {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => { setChangedTo(null); setAuth({ kind: 'in', me: signedIn }) }} />}
+        {me && changedTo && changedTo.id === me.id && (
+          <p className="warn" role="alert">
+            {t('auth.account_changed', { name: changedTo.display_name, role: t(`roles.${changedTo.role}`) })}
+          </p>
+        )}
         {me && (
-          <ScreenBoundary key={shown}>
+          <ScreenBoundary key={`${me.id} ${me.role} ${shown}`}>
             <Suspense fallback={<LoadingState lines={4} />}>
               {me && shown === 'health' && (
                 <HealthPage me={me} loading={health.loading} result={health.result} onCheck={() => void check()}
@@ -139,7 +183,7 @@ export default function App() {
               {me && shown === 'identifier' && paramId !== null && <IdentifierPage key={paramId} id={paramId} />}
               {me && shown === 'queue' && <QueuePage />}
               {me && shown === 'case' && caseId !== null && (
-                <CasePage key={caseId} id={caseId} me={me} queueSearch={lastQueue}
+                <CasePage key={caseId} id={caseId} me={me} queueSearch={lastQueue} onQueueSearch={setLastQueue}
                   onBack={() => navigate(href('queue') + (lastQueue ? `?${lastQueue}` : ''))} onSessionEnded={sessionEnded} />
               )}
               {me && shown === 'evidence' && <EvidencePage me={me} />}

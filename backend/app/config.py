@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", frozen=False)
 
     # offline: nothing goes to the internet; lab: only the local scam lab; online: switchable lookups allowed.
-    # The starting mode only: once the switch in the app is used, the switch decides (C61).
+    # The starting mode only: once the switch in the app is used, the switch decides (C64).
     network_mode: Literal["offline", "lab", "online"] = "offline"
     network_mode_file: str = ""  # where the api writes the mode for the egress-proxy; empty = not written
 

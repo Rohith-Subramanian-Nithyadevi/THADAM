@@ -1,4 +1,4 @@
-"""Lab data is shown only in Lab mode; an uploaded file is always shown (DECISIONS C61)."""
+"""Lab data is shown only in Lab mode; an uploaded file is always shown (DECISIONS C64)."""
 
 import psycopg
 import pytest

@@ -407,7 +407,7 @@ def _send(conn, settings: Settings, bus) -> int:
             "SELECT id, token, target_url, persona_id FROM app.capture_job WHERE state = 'queued' AND CASE WHEN %s "
             "THEN target_url ~* '^https?://[^/?#]*[.]test(:[0-9]+)?([/?#]|$)' "
             "ELSE indicator_id NOT IN (SELECT indicator_id FROM app.lab_indicator) END ORDER BY id LIMIT 500",
-            (settings.network_mode == "lab",)).fetchall():  # visits of the other mode wait for it (C61)
+            (settings.network_mode == "lab",)).fetchall():  # visits of the other mode wait for it (C64)
         if sent >= room:
             break
         host = _host(url)

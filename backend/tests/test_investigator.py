@@ -149,6 +149,18 @@ def test_unknown_website_and_missing_lookups_are_said_plainly(ready, client, set
     assert s[1]["result"]["registration"] is None  # never looked up: no row, not "safe"
 
 
+def test_the_campaign_tool_counts_the_other_websites_not_this_one(ready, db):  # noqa: F811
+    sites = [r[0] for r in q(db, "SELECT indicator_id FROM app.domain ORDER BY registrable = %s DESC, indicator_id LIMIT 3", SITE)]
+    with scratch_db.connect("thadam_owner", db) as c:
+        c.execute("DELETE FROM app.campaign_member")
+        cid = c.execute("INSERT INTO app.campaign DEFAULT VALUES RETURNING id").fetchone()[0]
+        for i in sites:
+            c.execute("INSERT INTO app.campaign_member (campaign_id, indicator_id) VALUES (%s, %s)", (cid, i))
+        got = investigator.t_campaign(c, SITE)["campaign"]
+        c.rollback()
+    assert got["other_websites_count"] == 2 == len(got["other_websites"]) and SITE not in got["other_websites"]
+
+
 def test_model_not_running_ends_as_failed(ready, client, settings, db):  # noqa: F811
     inv = ask(client, ready)
     out = investigator.tick(settings, llm.LlmClient("http://127.0.0.1:9", "m", timeout=1))

@@ -279,7 +279,7 @@ def receive(conn: psycopg.Connection, settings: Settings, user_id, file_name: st
     netmode.show_all(conn)  # the same file may be here already as lab data
     existing = conn.execute("SELECT id, state, is_lab FROM app.batch WHERE file_sha256 = %s", (sha,)).fetchone()
     if existing and existing[2] and not in_lab:
-        labdata.mark(conn, [existing[0]], False, user_id)  # an officer uploaded it, so it is shown from now on (C61)
+        labdata.mark(conn, [existing[0]], False, user_id)  # an officer uploaded it, so it is shown from now on (C64)
         conn.commit()
     if existing and existing[1] != "mapping_required":
         return Received(existing[0], 200, True)

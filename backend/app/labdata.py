@@ -1,4 +1,4 @@
-"""Mark files as lab practice data, shown only in Lab mode (DECISIONS C61). Only files with SYNTHETIC data are accepted.
+"""Mark files as lab practice data, shown only in Lab mode (DECISIONS C64). Only files with SYNTHETIC data are accepted.
 
     python -m app.labdata 1 2 3 4          these files are lab data
     python -m app.labdata --undo 1         file 1 is ordinary data again

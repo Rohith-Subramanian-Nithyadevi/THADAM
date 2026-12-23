@@ -1,11 +1,11 @@
 // F05 Intake screens (wireframe 02, approved 12 Dec). Every file, number and complaint here is SYNTHETIC.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, waitFor, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import i18n from '../i18n'
 import {
-  BATCHES, FIELDS, LIMITS, ME_ADMIN, ME_ANALYST, ME_AUDITOR, ME_REVIEWER, NARRATIVE, ROWS, batch, serve, HEALTHY,
+  BATCHES, FIELDS, LIMITS, ME_ADMIN, ME_ANALYST, ME_AUDITOR, ME_REVIEWER, NARRATIVE, ROWS, batch, jsonResponse, serve, HEALTHY,
   type Reply,
 } from './fixtures'
 
@@ -348,5 +348,86 @@ describe('Intake in Tamil', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'வரிசைகளும் திருத்தங்களும்' }))
     expect(await screen.findByText('Suspect_UPI_ID நெடுவரிசையில் உள்ள கலம் விரிதாள் சூத்திரம் போலத் தொடங்குகிறது')).toBeTruthy()
     expect(screen.getByText('Acknowledgement_No இல்லை')).toBeTruthy()
+  })
+})
+
+// 20 Dec: all tabs of one browser share one sign-in. Signing in as another account in a second tab left this tab on
+// Intake, and every request then failed with 403 "forbidden" (reason: http_403). The screen now re-checks who is signed in.
+describe('Intake: the browser is now signed in as another account', () => {
+  // The first answer is the Analyst; every later answer is the account that signed in in another tab.
+  function meThen(later: unknown): Reply {
+    let n = 0
+    return () => jsonResponse(n++ === 0 ? ME_ANALYST : later, 200)
+  }
+
+  it('a 403 on the list re-checks who is signed in and moves to that account, with a notice', async () => {
+    serve(fetchMock, {
+      'GET /api/v1/auth/me': meThen(ME_ADMIN),
+      [LIST]: [{ detail: 'forbidden' }, 403],
+      'GET /api/v1/health': [HEALTHY, 200],
+    })
+    render(<App />)
+    const notice = await screen.findByText(/^This browser is now signed in as SYNTHETIC Admin \(Admin\)/)
+    expect(notice.textContent).toBe('This browser is now signed in as SYNTHETIC Admin (Admin), for example from another tab. '
+      + 'The screens of the earlier account were closed. To work as another person, sign out and sign in again.')
+    const nav = screen.getByRole('navigation', { name: 'Main menu' })
+    expect(within(nav).queryByRole('link', { name: 'Intake' })).toBeNull()
+    await waitFor(() => expect(window.location.pathname).toBe('/')) // the address follows just after the screen
+  })
+
+  it('a 403 on upload does the same', async () => {
+    serve(fetchMock, {
+      'GET /api/v1/auth/me': meThen(ME_AUDITOR),
+      [LIST]: [{ batches: BATCHES, limits: LIMITS }, 200],
+      'POST /api/v1/batches': [{ detail: 'forbidden' }, 403],
+      'GET /api/v1/health': [HEALTHY, 200],
+    })
+    render(<App />)
+    await screen.findByRole('table', { name: 'Recent files' })
+    await userEvent.upload(screen.getByLabelText('Daily NCRP file (CSV or Excel)'), csv())
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }))
+    expect(await screen.findByText(/^This browser is now signed in as SYNTHETIC Auditor \(Auditor\)/)).toBeTruthy()
+    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).queryByRole('link', { name: 'Intake' })).toBeNull()
+  })
+
+  it('coming back to the tab re-checks, so the stale screen is never used', async () => {
+    serve(fetchMock, {
+      'GET /api/v1/auth/me': meThen(ME_ADMIN),
+      [LIST]: [{ batches: BATCHES, limits: LIMITS }, 200],
+      'GET /api/v1/health': [HEALTHY, 200],
+    })
+    render(<App />)
+    await screen.findByRole('table', { name: 'Recent files' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText(/^This browser is now signed in as SYNTHETIC Admin \(Admin\)/)).toBeTruthy()
+  })
+
+  it('the same account answering again changes nothing', async () => {
+    await openIntake()
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await screen.findByRole('table', { name: 'Recent files' })
+    expect(calls('GET', '/api/v1/auth/me').length).toBe(2)
+    expect(screen.queryByText(/This browser is now signed in as/)).toBeNull()
+  })
+
+  it('signed out in another tab: back to sign in, with the session-ended notice', async () => {
+    let n = 0
+    serve(fetchMock, {
+      'GET /api/v1/auth/me': () => (n++ === 0 ? jsonResponse(ME_ANALYST, 200) : jsonResponse({ detail: 'login_required' }, 401)),
+      [LIST]: [{ batches: BATCHES, limits: LIMITS }, 200],
+      'GET /api/v1/health': [HEALTHY, 200],
+    })
+    render(<App />)
+    await screen.findByRole('table', { name: 'Recent files' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText('Your session has ended. Please sign in again.')).toBeTruthy()
+  })
+
+  it('a refused request header gets a plain sentence, not a code', async () => {
+    await openIntake({ 'POST /api/v1/batches': [{ detail: 'request_not_allowed' }, 403] })
+    await userEvent.upload(screen.getByLabelText('Daily NCRP file (CSV or Excel)'), csv())
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'THADAM did not accept this request from this page. Open THADAM at http://127.0.0.1:8080, sign in and try again.')
   })
 })

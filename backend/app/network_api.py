@@ -1,4 +1,4 @@
-"""The Lab / Offline / Online switch (DECISIONS C54, C61). Analyst, Reviewer and Admin; the Auditor only sees it."""
+"""The Lab / Offline / Online switch (DECISIONS C54, C64). Analyst, Reviewer and Admin; the Auditor only sees it."""
 
 from typing import Literal
 

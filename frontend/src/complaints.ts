@@ -23,7 +23,7 @@ export interface Progress {
     visits: { websites: number; planned: number; waiting: number; done: number; failed: number; outcomes: Record<string, number> }
     lookups: { domains: number; planned: number; waiting: number; done: number; failed: number }
     scored: { websites: number; done: number; waiting: number; failed: number }
-    suggestions: { records: number; done: number; abstained: number; waiting: number }
+    suggestions: { records: number; done: number; abstained: number; waiting: number; decided_first?: number }
   }
 }
 

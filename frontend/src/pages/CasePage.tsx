@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { readNarrative, type Call, type Me, type Narrative } from '../api'
 import {
   approveRecord, askCapture, askIntel, decide, getCapture, getCaptures, getCorrelation,
-  getFraudTypes, getIndicators, getIntel, getRecord, getScore, getWebsiteTypes, type Capture, type CaptureRow,
+  getFraudTypes, getIndicators, getIntel, getRecord, getScore, getWebsiteTypes, QUEUE_PAGE, type Capture, type CaptureRow,
   type CaseRecord, type Correlation, type EvidenceFile, type Flag, type FraudTypes, type IndicatorRow, type Intel, type Score,
   type WebsiteType, uploadEvidence,
 } from '../cases'
@@ -26,7 +26,8 @@ import { SideBySide } from '../ui/SideBySide'
 import { Hash } from '../ui/Hash'
 import { navigate, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
-import { filterOf, useQueue } from './QueuePage'
+import { filterOf, searchOf, useQueue, useQueuePage } from './QueuePage'
+import { neighbours, pagesNeeded, type Neighbour } from '../app/neighbours'
 import { WithInfo } from '../ui/Info'
 
 // Side by side only where the names are spelled alike (Stage 5). A brand lure or a picture/page match has nothing to
@@ -48,11 +49,13 @@ export function typing(target: EventTarget | null): boolean {
   return target.tagName === 'INPUT' && !['radio', 'checkbox', 'button', 'submit', 'reset'].includes((target as HTMLInputElement).type)
 }
 
-export default function CasePage({ id, me, queueSearch = '', onBack, onSessionEnded }: {
+export default function CasePage({ id, me, queueSearch = '', onQueueSearch, onBack, onSessionEnded }: {
   id: number
   me: Me
   /** The queue list the officer came from (its address query), for "Case 3 of 14" and Previous / Next. */
   queueSearch?: string
+  /** Told when Previous / Next goes to another page of that list. */
+  onQueueSearch?: (search: string) => void
   onBack: () => void
   onSessionEnded: () => void
 }) {
@@ -70,11 +73,23 @@ export default function CasePage({ id, me, queueSearch = '', onBack, onSessionEn
   const filter = filterOf(new URLSearchParams(queueSearch))
   const list = useQueue(filter)
   const rows = list.data?.records ?? []
-  const at = rows.findIndex((r) => r.id === id)
-  const prev = at > 0 ? rows[at - 1].id : null
-  const next = at >= 0 && at < rows.length - 1 ? rows[at + 1].id : null
+  const ids = rows.map((r) => r.id)
+  const need = pagesNeeded(id, ids, filter.offset, QUEUE_PAGE)
+  const ready = !!list.data && !list.isPlaceholderData
+  const before = useQueuePage({ ...filter, offset: Math.max(0, filter.offset - QUEUE_PAGE) }, ready && need.before)
+  const after = useQueuePage({ ...filter, offset: filter.offset + QUEUE_PAGE }, ready && need.after)
+  const place = neighbours(id, filter.offset, QUEUE_PAGE, need.before ? before : [], ids, need.after ? after : [])
+  const prev = place?.prev ?? null
+  const next = place?.next ?? null
   const total = list.data ? list.data.counts[filter.step as keyof typeof list.data.counts] : undefined
-  const go = useCallback((rid: number) => navigate(href('case', { id: rid })), [])
+  const go = (to: Neighbour) => {
+    if (to.offset !== filter.offset) onQueueSearch?.(searchOf({ ...filter, offset: to.offset }))
+    navigate(href('case', { id: to.id }))
+  }
+  const goRef = useRef(go)
+  goRef.current = go
+  const nav = useRef({ prev, next })
+  nav.current = { prev, next }
   const [help, setHelp] = useState(false)
 
   // J next, K previous, G then a letter opens a tab, ? lists the keys. Never while typing; every key has a button too.
@@ -91,13 +106,13 @@ export default function CasePage({ id, me, queueSearch = '', onBack, onSessionEn
         return
       }
       if (k === 'g') { afterG = true; clearTimeout(timer); timer = setTimeout(() => { afterG = false }, 1500); return }
-      if (k === 'j' && next !== null) { e.preventDefault(); go(next) }
-      else if (k === 'k' && prev !== null) { e.preventDefault(); go(prev) }
+      if (k === 'j' && nav.current.next) { e.preventDefault(); goRef.current(nav.current.next) }
+      else if (k === 'k' && nav.current.prev) { e.preventDefault(); goRef.current(nav.current.prev) }
       else if (e.key === '?') { e.preventDefault(); setHelp((h) => !h) }
     }
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('keydown', onKey); clearTimeout(timer) }
-  }, [next, prev, go, setTab])
+  }, [setTab])
 
   return (
     <div className="case">
@@ -108,9 +123,9 @@ export default function CasePage({ id, me, queueSearch = '', onBack, onSessionEn
         </ol>
       </nav>
       <div className="casenav" role="group" aria-label={t('case.nav.label')}>
-        {at >= 0 && (
+        {place && (
           <>
-            <span>{t('case.nav.position', { n: (filter.offset + at + 1).toLocaleString('en-US'),
+            <span>{t('case.nav.position', { n: place.position.toLocaleString('en-US'),
               total: (total ?? rows.length).toLocaleString('en-US'), list: t(`queue.step.${filter.step}`) })}</span>
             <button type="button" className="plain" disabled={prev === null} onClick={() => prev !== null && go(prev)}>
               {t('case.nav.prev')} <kbd>K</kbd></button>
@@ -519,8 +534,8 @@ export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, sen
   send?: (body: Record<string, unknown>) => Promise<Call<unknown>>
   record: CaseRecord
   /** The next case in the officer's list, for "Save and open next". */
-  next: number | null
-  onNext: (id: number) => void
+  next: Neighbour | null
+  onNext: (to: Neighbour) => void
   onDone: () => void
   onSessionEnded: () => void
 }) {

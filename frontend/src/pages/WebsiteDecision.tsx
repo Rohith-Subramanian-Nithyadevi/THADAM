@@ -130,8 +130,8 @@ function Decide({ complaint, batch, site, last, me, onSessionEnded }: {
       )}
       <SuggestionBox record={record.id} me={me} onSessionEnded={onSessionEnded} />
       {me.role !== 'auditor' && (site.step === 'to_decide' || again ? (
-        <DecisionForm key={record.decisions.length} record={record} next={last ? following : null}
-          onNext={(rev) => { done(); navigate(href('complaint', { id: rev })) }} onDone={done} onSessionEnded={onSessionEnded}
+        <DecisionForm key={record.decisions.length} record={record} next={last && following !== null ? { id: following, offset: 0 } : null}
+          onNext={(to) => { done(); navigate(href('complaint', { id: to.id })) }} onDone={done} onSessionEnded={onSessionEnded}
           send={(body) => decideSite(complaint, record.id, body)} />
       ) : <button type="button" className="plain" onClick={() => setAgain(true)}>{t('steps.again')}</button>)}
       {record.decisions.length + record.approvals.length > 0 && <History record={record} />}

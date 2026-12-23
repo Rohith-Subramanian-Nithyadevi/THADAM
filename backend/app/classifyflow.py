@@ -57,7 +57,7 @@ def tick(settings: Settings, client: llm.LlmClient | None = None) -> dict:
             return {**out, "busy": 1}
         conn.commit()
         try:
-            netmode.scope(conn, settings)  # lab records wait for Lab mode, so they never delay an uploaded file (C61)
+            netmode.scope(conn, settings)  # lab records wait for Lab mode, so they never delay an uploaded file (C64)
             rows = conn.execute(DUE, (list(UNDECIDED), PER_TICK)).fetchall()
             conn.commit()
             for (rid,) in rows:

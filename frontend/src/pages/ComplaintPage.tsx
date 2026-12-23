@@ -13,8 +13,9 @@ import { readNarrative, type Me, type Narrative } from '../api'
 import { unwrap } from '../api/query'
 import { Link, useLocation } from '../app/router'
 import { href } from '../app/routes'
+import { neighbours, pagesNeeded, type Neighbour } from '../app/neighbours'
 import {
-  ADDABLE, addIdentifier, askReading, getComplaints, getDetails, getIdentifiers, getReading, getSuspect, markIdentifier,
+  ADDABLE, addIdentifier, askReading, COMPLAINTS_PAGE, getComplaints, getDetails, getIdentifiers, getReading, getSuspect, markIdentifier,
   ROLES, SHOWS, type Identifier, type IdRole, type Reading, type Show, type SuspectDetails,
 } from '../complaints'
 import { Badge } from '../ui/Badge'
@@ -124,17 +125,28 @@ function PrevNext({ id, batchId }: { id: number; batchId: number }) {
   const show: Show = (SHOWS as readonly string[]).includes(search.get('show') ?? '') ? search.get('show') as Show : 'all'
   const find = search.get('find') ?? ''
   const offset = Math.max(0, Number(search.get('offset')) || 0)
-  const q = useQuery({ queryKey: ['batch-complaints', from, show, find, offset], queryFn: () => unwrap(getComplaints(from, show, find, offset)) })
-  const list = q.data?.complaints ?? []
-  const at = list.findIndex((r) => r.revision_id === id)
-  const keep = search.toString()
-  const link = (rev: number) => href('complaint', { id: rev }) + (keep ? `?${keep}` : '')
-  if (at < 0) return null
+  const page = (o: number, enabled = true) => ({
+    queryKey: ['batch-complaints', from, show, find, o], queryFn: () => unwrap(getComplaints(from, show, find, o)), enabled,
+  })
+  const q = useQuery(page(offset))
+  const ids = q.data?.complaints.map((r) => r.revision_id) ?? []
+  const need = q.data ? pagesNeeded(id, ids, offset, COMPLAINTS_PAGE) : { before: false, after: false }
+  const before = useQuery(page(Math.max(0, offset - COMPLAINTS_PAGE), need.before))
+  const after = useQuery(page(offset + COMPLAINTS_PAGE, need.after))
+  const revs = (x: typeof q, on: boolean) => (on ? x.data?.complaints.map((r) => r.revision_id) ?? [] : [])
+  const place = neighbours(id, offset, COMPLAINTS_PAGE, revs(before, need.before), ids, revs(after, need.after))
+  const link = (to: Neighbour) => {
+    const keep = new URLSearchParams(search)
+    if (to.offset) keep.set('offset', String(to.offset))
+    else keep.delete('offset')
+    return href('complaint', { id: to.id }) + (keep.toString() ? `?${keep}` : '')
+  }
+  if (!place) return null
   return (
     <div role="navigation" aria-label={t('ci.pn.label')} className={s.pn}>
-      {at > 0 ? <Link to={link(list[at - 1].revision_id)}>{t('ci.pn.prev')}</Link> : <span className={s.off}>{t('ci.pn.prev')}</span>}
-      <span className="small">{t('ci.pn.at', { n: n(offset + at + 1), of: n(q.data?.counts[show] ?? list.length) })}</span>
-      {at < list.length - 1 ? <Link to={link(list[at + 1].revision_id)}>{t('ci.pn.next')}</Link> : <span className={s.off}>{t('ci.pn.next')}</span>}
+      {place.prev ? <Link to={link(place.prev)}>{t('ci.pn.prev')}</Link> : <span className={s.off}>{t('ci.pn.prev')}</span>}
+      <span className="small">{t('ci.pn.at', { n: n(place.position), of: n(q.data?.counts[show] ?? ids.length) })}</span>
+      {place.next ? <Link to={link(place.next)}>{t('ci.pn.next')}</Link> : <span className={s.off}>{t('ci.pn.next')}</span>}
     </div>
   )
 }

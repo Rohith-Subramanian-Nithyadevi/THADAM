@@ -1,4 +1,4 @@
-"""The Lab / Offline / Online switch (DECISIONS C54, C61): it decides visits and lookups at once, and is audited."""
+"""The Lab / Offline / Online switch (DECISIONS C54, C64): it decides visits and lookups at once, and is audited."""
 
 import psycopg
 import pytest

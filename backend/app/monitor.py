@@ -265,7 +265,7 @@ def tick(settings: Settings, now: datetime | None = None) -> dict:
         conn.commit()
         try:
             at = now or datetime.now(timezone.utc)
-            netmode.scope(conn, settings)  # lab websites are checked only in Lab mode (C61)
+            netmode.scope(conn, settings)  # lab websites are checked only in Lab mode (C64)
             due = conn.execute("SELECT t.id, t.tier FROM app.monitor_target t WHERE t.active AND t.next_due_at <= %s "
                                "AND NOT EXISTS (SELECT 1 FROM app.monitor_run r WHERE r.target_id = t.id AND "
                                "r.status = 'collecting') ORDER BY t.next_due_at LIMIT 20", (at,)).fetchall()

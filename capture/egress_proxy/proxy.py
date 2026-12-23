@@ -13,7 +13,7 @@ For every connection the browser asks for it:
 A redirect is a new request from the browser, so it goes through all of the above again.
 
 Network modes: offline = refuse everything; lab = resolve through the lab DNS and allow only the lab network
-(DECISIONS C11); online = system resolver, public addresses only. Since C61 the mode is read, per connection, from the
+(DECISIONS C11); online = system resolver, public addresses only. Since C64 the mode is read, per connection, from the
 file NETWORK_MODE_FILE that the backend writes when the in-app switch moves (read-only here); a missing or unreadable
 file counts as offline. Without NETWORK_MODE_FILE the NETWORK_MODE variable is used, as before.
 
@@ -271,7 +271,7 @@ class Proxy:
         if mode not in ("offline", "lab", "online"):
             raise ValueError(mode)
         self.resolver, self.mode, self.lab_net = resolver, mode, lab_net if mode == "lab" else None
-        # C61: with a mode file the mode can change while running; both resolvers are kept ready.
+        # C64: with a mode file the mode can change while running; both resolvers are kept ready.
         self.lab_resolver, self.lab_cidr, self.mode_file = lab_resolver, lab_cidr, mode_file
         self._file_seen: tuple[float, str] = (0.0, "offline")
         self.allowed_ports, self.max_bytes = allowed_ports, max_bytes
@@ -521,7 +521,7 @@ def main() -> None:
     lab_resolver = LabResolver(os.environ.get("LAB_DNS", "10.231.203.53"))
     lab_cidr = ipaddress.ip_network(os.environ.get("LAB_CIDR", "10.231.203.0/24"))
     mode_file = os.environ.get("NETWORK_MODE_FILE", "none")
-    if mode_file != "none":  # C61: the in-app switch decides, through the file the backend writes
+    if mode_file != "none":  # C64: the in-app switch decides, through the file the backend writes
         proxy = Proxy(SystemResolver(), mode="offline", lab_resolver=lab_resolver, lab_cidr=lab_cidr, mode_file=mode_file)
     else:
         mode = os.environ.get("NETWORK_MODE", "offline")

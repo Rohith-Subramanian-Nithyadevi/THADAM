@@ -1,4 +1,4 @@
-"""The Lab / Offline / Online switch (DECISIONS C54, C61).
+"""The Lab / Offline / Online switch (DECISIONS C54, C64).
 
 The newest row of app.network_switch decides; before the first press NETWORK_MODE from .env is the starting mode (owner,
 22 Dec: the app decides, .env is no upper limit). Everything that is about to use the network asks effective() first.
