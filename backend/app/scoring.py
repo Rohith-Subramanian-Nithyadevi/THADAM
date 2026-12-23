@@ -41,7 +41,8 @@ def shown_level(level: str | None, coverage_pct) -> str | None:
     Medium and above come from red flags that were found, so they always stand. The stored level never changes."""
     return None if level == "low" and (coverage_pct is None or coverage_pct < MIN_COVERAGE) else level
 NOT_ENOUGH_DATA = "Not enough data"
-SUSPICIOUS = ("blacklisted", "previously_reported", "previously_actioned", "under_monitoring")
+# "under_monitoring" is not here: an officer watching a site is our own action, not a sign against it (DECISIONS C65).
+SUSPICIOUS = ("blacklisted", "previously_reported", "previously_actioned")
 CONFIG_KEYS = {"schema", "note", "levels", "params", "rules", "hard_rules"}
 RULE_KEYS = {"code", "family", "ps_reference", "title_en", "title_ta", "weight", "detector", "applies_to", "needs"}
 PCT_RE = re.compile(r"^\d{1,3}(\.\d{1,4})?$")
@@ -332,7 +333,7 @@ def prior_complaints(inputs, params) -> Outcome:
 
 
 def internal_reports(inputs, params) -> Outcome:
-    hits = [s for s in _statuses(inputs) if s["status"] in ("previously_reported", "under_monitoring")
+    hits = [s for s in _statuses(inputs) if s["status"] == "previously_reported"  # watching is not a report (C65)
             and not str(s.get("source", "")).startswith("internal_complaints")]
     if hits:
         return Outcome(True, f"Reported internally ({hits[0]['status']}, source {hits[0].get('source')}).",

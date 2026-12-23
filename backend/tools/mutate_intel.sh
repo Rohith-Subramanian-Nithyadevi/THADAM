@@ -18,6 +18,7 @@ PY
 M=migrations/versions/0016_intel.py
 I=app/intel.py
 run "I1 stale copy counts as current" $I "now - good <= timedelta(hours=r[5])" "True" "out_of_date"
+run "I1b watching counts as reported" $I "status IN ('previously_reported', 'previously_actioned')" "status IN ('previously_reported', 'under_monitoring', 'previously_actioned')" "watching"
 run "I2 stale means Not Found" $I "    elif stale:" "    elif False:" "out_of_date or never_refreshed"
 run "I3 no source means Not Found" $I "    elif not srcs:" "    elif False:" "outside_the_lab"
 run "I4 lab feed used outside the lab" $I 'if r[6] and settings.network_mode != "lab":' "if False:" "outside_the_lab"

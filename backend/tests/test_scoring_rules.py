@@ -388,6 +388,7 @@ def test_d09_ip_changes_and_d03_infrastructure_changes(history, d09, d03):
     ([], "none", False, False),
     ([{"domain": "a.test", "statuses": ["new"]}], "none", False, False),
     ([{"domain": "a.test", "statuses": ["previously_reported"]}], "none", True, False),
+    ([{"domain": "a.test", "statuses": ["under_monitoring"]}], "none", False, False),   # C65
     ([{"domain": "a.test", "statuses": ["blacklisted"]}], "none", True, True),
     ([{"domain": "a.test", "statuses": ["blacklisted"]}], "yes", None, None),   # a shared CDN address means nothing
     (None, "unknown", None, None),                                               # no answered DNS
@@ -457,7 +458,8 @@ def test_i01_previous_complaints(n, expected):
 @pytest.mark.parametrize("statuses,i02,i03", [
     ([], False, False),
     ([{"status": "previously_reported", "source": "internal_complaints"}], False, False),  # that is I01
-    ([{"status": "under_monitoring", "source": "analyst"}], True, False),
+    ([{"status": "under_monitoring", "source": "monitoring"}], False, False),              # C65: our own watching
+    ([{"status": "under_monitoring", "source": "analyst"}], False, False),
     ([{"status": "previously_reported", "source": "analyst:case-7"}], True, False),
     ([{"status": "previously_actioned", "source": "analyst"}], False, True),
 ])

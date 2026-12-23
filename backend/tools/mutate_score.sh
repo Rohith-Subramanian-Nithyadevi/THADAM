@@ -37,6 +37,8 @@ run "S10 true accepted as weight" $R $S 'if type(w) is not int or not 1 <= w <= 
 run "S11 recent registration boundary" $R $S '    if days < limit:' '    if days <= limit:'
 run "S12 failed registry read as hidden" $R $S '    if "ok" not in (reg.get("rdap_status"), reg.get("whois_status")):' '    if False:'
 run "S13 CDN neighbours counted" $R $S '    if inputs.get("cdn") == "yes":' '    if False:'
+run "S13b watching counts as a report" $R $S 'if s["status"] == "previously_reported"  #' 'if s["status"] in ("previously_reported", "under_monitoring")  #'
+run "S13c watched neighbour is suspicious" $R $S '"previously_reported", "previously_actioned")' '"previously_reported", "previously_actioned", "under_monitoring")'
 run "S14 not blacklisted claimed" $R $S 'return _unknown("No blacklist source' 'return Outcome(False, "No blacklist source'
 run "S15 unchecked certificate judged" $R $S '    if tls.get("checked") is not True:' '    if False:'
 run "S16 failed DNS lookups compared" $R $S 'isinstance(d, dict) and d.get("status") == "ok" and' 'isinstance(d, dict) and'

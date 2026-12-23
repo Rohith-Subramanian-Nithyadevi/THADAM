@@ -305,9 +305,10 @@ def evaluate(conn: psycopg.Connection, settings: Settings, domain_id: int, now: 
     asked = [{"source": s["code"], "name": s["name"], "reliability": str(s["reliability"]), "current": s["current"],
               "refreshed_at": _iso(s["refreshed_at"]), "last_status": s["last_status"], "last_detail": s["last_detail"],
               "listed": s["code"] in listed_by} for s in srcs]
+    # Being watched is not in this list: it is our own action, not a report about the site (DECISIONS C65).
     facts = conn.execute("SELECT status::text, source, reason FROM app.indicator_status_fact WHERE indicator_id = %s "
-                         "AND valid_to IS NULL AND status IN ('previously_reported', 'under_monitoring', "
-                         "'previously_actioned') ORDER BY id", (domain_id,)).fetchall()
+                         "AND valid_to IS NULL AND status IN ('previously_reported', 'previously_actioned') "
+                         "ORDER BY id", (domain_id,)).fetchall()
     complaints = conn.execute(
         "SELECT count(DISTINCT cr.complaint_id) FROM app.sighting s JOIN app.complaint_revision cr ON cr.id = "
         "s.complaint_revision_id WHERE s.indicator_id = %(d)s OR s.indicator_id IN (SELECT indicator_id FROM app.url "

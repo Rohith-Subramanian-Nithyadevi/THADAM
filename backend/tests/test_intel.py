@@ -190,6 +190,24 @@ def test_a_domain_from_an_earlier_batch_is_reported(cases, client, settings, db,
     assert v["state"] == "reported" and v["items"]["previous_complaints"] == 2 and v["blacklist_status"] == "Unknown"
 
 
+def test_watching_a_website_is_not_a_report(cases, settings, db, store):
+    """C65: our own watching changes nothing in the answer; a real report beside it still counts."""
+    did = ind_id(db, "green-garden-tips.test")
+    intel.tick(settings, store, feed(), NOW)
+    with scratch_db.connect("thadam_app", db) as c:
+        before = intel.view(c, settings, did, NOW)["state"]
+    assert before != "reported"
+    run(db, "INSERT INTO app.indicator_status_fact (indicator_id, status, source, reason) VALUES "
+            "(%s, 'under_monitoring', 'monitoring', 'SYNTHETIC: watched')", did)
+    with scratch_db.connect("thadam_app", db) as c:
+        assert intel.view(c, settings, did, NOW)["state"] == before
+    run(db, "INSERT INTO app.indicator_status_fact (indicator_id, status, source, reason) VALUES "
+            "(%s, 'previously_reported', 'test', 'SYNTHETIC: a report')", did)
+    with scratch_db.connect("thadam_app", db) as c:
+        v = intel.view(c, settings, did, NOW)
+    assert v["state"] == "reported" and "SYNTHETIC: a report" in v["reason"]["en"]
+
+
 def test_previous_action_is_counted(cases, settings, db, store):
     run(db, "INSERT INTO app.indicator_status_fact (indicator_id, status, source, reason) VALUES "
             "(%s, 'previously_actioned', 'test', 'SYNTHETIC block')", ind_id(db, "green-garden-tips.test"))
