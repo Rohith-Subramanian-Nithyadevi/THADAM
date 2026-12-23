@@ -26,3 +26,13 @@ export function shown(v: unknown, none: string): string {
   if (v && typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}: ${shown(x, none)}`).join('; ')
   return String(v)
 }
+
+/** Two lists read as what went and what came, so an officer does not compare them by eye. Null when they are not lists. */
+export function listChange(before: unknown, after: unknown): { gone: unknown[]; came: unknown[]; same: number } | null {
+  if (!Array.isArray(before) || !Array.isArray(after)) return null
+  const key = (x: unknown) => JSON.stringify(x)
+  const was = new Set(before.map(key))
+  const is = new Set(after.map(key))
+  const gone = before.filter((x) => !is.has(key(x)))
+  return { gone, came: after.filter((x) => !was.has(key(x))), same: before.length - gone.length }
+}

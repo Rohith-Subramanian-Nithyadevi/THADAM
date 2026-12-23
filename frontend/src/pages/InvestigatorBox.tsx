@@ -26,7 +26,7 @@ export default function InvestigatorBox({ site, me, onSessionEnded, level = 3 }:
     void state.reload()
   }
   return (
-    <div className="box">
+    <div className="box inset">
       <Heading>{t('inv.title')}</Heading>
       <p className="small">{t('inv.what')}</p>
       {officer && !open && <p><button type="button" className="plain" onClick={() => void ask()}>{t('inv.ask')}</button></p>}

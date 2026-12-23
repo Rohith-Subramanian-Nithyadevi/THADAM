@@ -162,7 +162,7 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
   const linkedNames = linked.slice(0, 3).join(', ') + (linked.length > 3 ? ` ${t('site.story.and_more', { count: linked.length - 3 })}` : '')
   return (
     <div className={s.grid}>
-      <div>
+      <div className={s.stack}>
         <section className="box panel" aria-labelledby="story-title">
           <WithInfo about={t('site.story.title')} info={t('site.story.note')}><h2 id="story-title">{t('site.story.title')}</h2></WithInfo>
           <div className="body">
@@ -193,7 +193,7 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
         </section>
         <Shot sel={sel} />
       </div>
-      <div>
+      <div className={s.stack}>
         {site.ai ? (
           <AiBlock title={t('site.ai.title')}
             meta={t('site.ai.meta', { model: site.ai.model ?? '–', when: when(site.ai.at), version: site.ai.prompt_version ?? '–' })}>
@@ -236,9 +236,14 @@ function Shot({ sel }: { sel: number }) {
   if (list.isPending || (best !== null && cap.isPending)) return <LoadingState lines={2} />
   if (best === null || !cap.data?.screenshot_sha256) return <p className="box body pad small">{t('site.shot.none')}</p>
   const c = cap.data
+  // A full-page picture this small holds one flat colour. With no title either, an empty frame would look like a fault,
+  // so it is said in words; the picture itself stays one press away.
+  const size = c.files.find((f) => f.sha256 === c.screenshot_sha256)?.size ?? Infinity
+  const blank = !c.page_title && size < 6000
   return (
     <figure className={`box ${s.shot}`}>
-      <img src={`/api/v1/blobs/${c.screenshot_sha256}`} alt={t('case.visit.shot_alt', { url: c.final_url ?? c.input_url })} loading="lazy" />
+      {blank ? <p>{t('site.shot.blank')}</p>
+        : <img src={`/api/v1/blobs/${c.screenshot_sha256}`} alt={t('case.visit.shot_alt', { url: c.final_url ?? c.input_url })} loading="lazy" />}
       <figcaption className="small">
         {t('site.shot.caption', { when: when(c.finished_at) })} <Hash value={c.screenshot_sha256!} />
         <a href={`/api/v1/blobs/${c.screenshot_sha256}`} target="_blank" rel="noreferrer">{t('site.shot.full')}</a>

@@ -196,3 +196,48 @@ details[open] > summary::after { transform: rotate(180deg); }
 
 /* Long Tamil labels wrap on a phone instead of pushing the page wider. */
 @media (max-width: 600px) { .badge { max-width: 100%; white-space: normal; } }
+
+/* ---------------------------------------------------------------- Part 4: records and settings */
+/* A page's one main action when it is a link, and a file to download: both look like what they are, not like loose words. */
+main a.go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--r-ctl); background: var(--press); color: #fff; text-decoration: none; }
+main a.go:hover { background: var(--press-2); }
+main a.file, main button.mini.file { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--press); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+main a.file:hover { background: var(--sand-2); }
+.rowacts:has(> .file) { gap: 8px; } .rowacts:has(> .file) button.mini { margin: 0; min-height: 36px; padding: 0 14px; font-size: 14px; }
+.rowacts.end { justify-content: flex-end; }
+.partline .tools { gap: 8px 12px; }
+.plainlist { list-style: none; margin: 0; padding: 0; } .plainlist li + li { margin-top: 6px; }
+.seen { display: grid; gap: 6px; justify-items: start; min-width: 150px; } .seen .field { width: 100%; height: 44px; } .seen button.linkish { min-height: 32px; }
+/* Choosing a file: the button looks like THADAM's own buttons. */
+main input[type='file'] { font: inherit; font-size: 15px; max-width: 100%; color: var(--ink-2); }
+main input[type='file']::file-selector-button { font: inherit; font-weight: 600; min-height: 44px; margin-right: 14px; padding: 0 18px; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--press); cursor: pointer; }
+main input[type='file']::file-selector-button:hover { background: var(--sand-2); }
+@media (pointer: coarse), (max-width: 600px) { main a.file, .rowacts:has(> .file) button.mini, .seen button.linkish { min-height: 44px; } .rowacts.end { justify-content: flex-start; } }
+/* Activity log: one line an entry; its stored details fold open under it. */
+.filters.logf { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) auto; }
+table.audit td { vertical-align: top; } table.audit td.num { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+table.audit details.more > summary { min-height: 0; }
+.facts { margin: 10px 0 4px; display: grid; gap: 6px; } .facts > div { display: grid; grid-template-columns: minmax(90px, 150px) minmax(0, 1fr); gap: 12px; }
+.facts dt { color: var(--ink-2); font-size: 14px; } .facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+/* Users: the row being changed and its fields read as one block. */
+.users tr.openrow > td { border-bottom: 0; background: var(--sand-1); } .users tr.editrow > td { background: var(--sand-1); padding: 4px 20px 20px; }
+.users .otp { font-size: 18px; letter-spacing: .02em; overflow-wrap: anywhere; } .users td.acts button.mini + button.mini { margin-left: 8px; }
+/* Rules */
+.partline.rc { margin-top: 28px; } .partline.rc h2 { margin: 0; }
+.levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .levels > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 20px; min-height: 64px; } .levels > div + div { border-left: 1px solid var(--line); }
+.levels .field { width: 76px; display: inline-block; } .field.weight { width: 84px; } .rcwhy { padding: 16px 20px 20px; } .rcwhy .field { height: auto; width: 100%; } .rcwhy .rowacts { margin-top: 12px; }
+.code { display: inline-block; min-width: 36px; }
+@media (max-width: 900px) { .filters.logf { grid-template-columns: repeat(2, minmax(0, 1fr)); } .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .levels > div { border: 0 !important; } }
+@media (max-width: 600px) { .filters.logf { grid-template-columns: minmax(0, 1fr); } .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+/* Watch box: how often and the button share one row and one height. */
+.watchrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px; } .watchrow > div { flex: 1 1 170px; } .watchrow label { margin: 0 0 6px; } .watchrow .field { width: 100%; }
+.panel .body > :first-child { margin-top: 0; } .panel .body > :last-child { margin-bottom: 0; }
+.box.inset { padding: 20px 24px 24px; } .box.inset > :first-child { margin-top: 0; } .box.inset > :last-child { margin-bottom: 0; }
+.tabs.sub button.mini { margin: 0; } main .box.up { padding: 18px 24px 20px; } .rcwhy label { margin-top: 0; }
+/* Lists whose columns must not break an ID or stack their buttons. */
+table.changes { table-layout: fixed; min-width: 900px; } table.changes th:nth-child(1) { width: 11%; } table.changes th:nth-child(2) { width: 16%; } table.changes th:nth-child(3) { width: 17%; } table.changes th:nth-child(4), table.changes th:nth-child(5) { width: 20.5%; }
+.idv { display: block; font-size: 14px; overflow-wrap: anywhere; } table.changes .seen { min-width: 0; }
+table.notes .rowacts { flex-wrap: nowrap; }
+.seen button.plain { white-space: nowrap; padding: 0 12px; } .levels .field { width: 64px; } .levels > div { padding: 14px 16px; }
+@media (max-width: 600px) { .tabs.sub button.mini { min-height: 44px; } table.audit details.more > summary { min-height: 44px; } }
+@media (max-width: 600px) { main .lang { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; } main .lang button { padding: 4px 6px; white-space: normal; } }

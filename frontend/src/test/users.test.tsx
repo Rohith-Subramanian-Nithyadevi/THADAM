@@ -55,6 +55,7 @@ describe('Users screen', () => {
     const created = { ...USERS[1], id: 'a0000000-0000-0000-0000-000000000009', username: 'new.analyst',
       display_name: 'SYNTHETIC New', totp_enrolled: false, temporary_password: 'TEMP-pass-1234567890' }
     await openUsers({ 'POST /api/v1/users': [created, 201] })
+    await userEvent.click(screen.getByRole('button', { name: 'Add a user' }))
     await userEvent.type(screen.getByLabelText('Name shown on screens'), 'SYNTHETIC New')
     await userEvent.type(screen.getByLabelText('User name'), 'new.analyst')
     await userEvent.selectOptions(screen.getByLabelText('Role'), 'reviewer')
@@ -65,12 +66,15 @@ describe('Users screen', () => {
     expect(done.textContent).toContain('new.analyst')
     expect(done.textContent).toContain('TEMP-pass-1234567890')
     expect(done.textContent).toContain('Shown only now')
-    // The form is emptied for the next one.
+    // The form is emptied for the next one; the password stays when the form is closed.
     expect((screen.getByLabelText('User name') as HTMLInputElement).value).toBe('')
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('status', { name: 'Result' }).textContent).toContain('TEMP-pass-1234567890')
   })
 
   it('a taken user name says so', async () => {
     await openUsers({ 'POST /api/v1/users': [{ detail: 'username_taken' }, 409] })
+    await userEvent.click(screen.getByRole('button', { name: 'Add a user' }))
     await userEvent.type(screen.getByLabelText('Name shown on screens'), 'X')
     await userEvent.type(screen.getByLabelText('User name'), 'demo.admin')
     await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
@@ -79,6 +83,7 @@ describe('Users screen', () => {
 
   it('a user name with spaces is refused before sending', async () => {
     await openUsers()
+    await userEvent.click(screen.getByRole('button', { name: 'Add a user' }))
     await userEvent.type(screen.getByLabelText('Name shown on screens'), 'X')
     await userEvent.type(screen.getByLabelText('User name'), 'has space')
     await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
@@ -135,14 +140,16 @@ describe('Users screen', () => {
     expect((within(panel).getByLabelText('Role') as HTMLSelectElement).disabled).toBe(true)
   })
 
-  it('Change replaces Add a user while open, and puts the cursor in the name box', async () => {
+  it('one panel at a time: Change closes Add a user, and puts the cursor in the name box', async () => {
     const table = await openUsers()
+    await userEvent.click(screen.getByRole('button', { name: 'Add a user' }))
     expect(screen.getByRole('region', { name: 'Add a user' })).toBeTruthy()
     await userEvent.click(within(rowOf(table, 'demo.analyst1')).getByRole('button', { name: 'Change' }))
     expect(screen.queryByRole('region', { name: 'Add a user' })).toBeNull()
     expect(document.activeElement).toBe(screen.getByLabelText('Name shown on screens'))
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.getByRole('region', { name: 'Add a user' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Change SYNTHETIC Analyst One' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add a user' })).toBeTruthy()
   })
 
   it('an Analyst who opens /users sees the Dashboard instead', async () => {

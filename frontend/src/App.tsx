@@ -143,7 +143,6 @@ export default function App() {
 
   const caseId = shown === 'case' && hit ? Number(hit.params.id) : null
   const paramId = hit && shown === asked && hit.params.id ? Number(hit.params.id) : null
-  const openCase = useCallback((id: number) => navigate(href('case', { id })), [])
   const queueQuery = search.toString()
   useEffect(() => {
     if (shown === 'queue') setLastQueue(queueQuery)
@@ -169,7 +168,7 @@ export default function App() {
               {me && shown === 'users' && <UsersPage me={me} onSessionEnded={sessionEnded} />}
               {me && shown === 'blacklists' && <BlacklistsPage onSessionEnded={sessionEnded} />}
               {me && shown === 'campaigns' && <CampaignsPage me={me} onSessionEnded={sessionEnded} />}
-              {me && shown === 'notices' && <NoticesPage onOpenCase={openCase} onSessionEnded={sessionEnded} />}
+              {me && shown === 'notices' && <NoticesPage onSessionEnded={sessionEnded} />}
               {me && shown === 'audit' && <AuditPage onSessionEnded={sessionEnded} />}
               {me && shown === 'rules' && <RulesPage me={me} onSessionEnded={sessionEnded} />}
               {me && shown === 'verify' && <VerifyPage onSessionEnded={sessionEnded} />}

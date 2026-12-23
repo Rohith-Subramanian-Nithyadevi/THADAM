@@ -308,7 +308,7 @@ describe('Intake: one file', () => {
     expect(panel.querySelector('b')).toBeNull() // "<b>" in complaint text stays text
     expect(within(panel).getByText(/<b>bold\?<\/b>/)).toBeTruthy()
     expect(within(panel).getByText('Language: English · replaced: mobile 2, e-mail 1, name 1')).toBeTruthy()
-    expect(within(panel).getByText('Opening this text is recorded in the audit log with your name.')).toBeTruthy()
+    expect(within(panel).getByText('Opening this text is recorded in the activity log with your name.')).toBeTruthy()
     expect(document.activeElement).toBe(within(panel).getByRole('heading', { level: 2 }))
     await userEvent.click(within(panel).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('region', { name: /Complaint text/ })).toBeNull()

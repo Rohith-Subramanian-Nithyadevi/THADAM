@@ -15,8 +15,13 @@
 .nums { padding: 20px 24px; margin: 16px 0 12px; }
 .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-4, 16px); align-items: start; }
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+/* Both columns: the same gap between boxes, and the first box of each starts on the same line. */
+.stack { display: grid; gap: var(--s-4, 16px); min-width: 0; }
+.stack > * { margin: 0 !important; }
+.stack > :global(.pad) { padding: 16px 24px; }
+.shot > p { margin: 0 0 12px; }
 .story { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.shot { margin: 0 0 var(--s-3, 12px); padding: var(--s-3, 12px); }
+.shot { margin: 0 0 var(--s-3, 12px); padding: 20px 24px; }
 .shot img { display: block; width: 100%; max-height: 380px; object-fit: contain; object-position: top; border: 1px solid var(--line); background: var(--sand-1); }
 .shot figcaption { display: flex; flex-wrap: wrap; gap: 4px var(--s-3, 12px); align-items: center; margin-top: var(--s-2, 8px); }
 .aiList { margin: 0 0 var(--s-2, 8px); padding-left: 1.4em; }
@@ -32,4 +37,6 @@
 @media (max-width: 760px) {
   .facts a, .shot figcaption a, .cases a { display: inline-flex; align-items: center; min-height: 44px; }
 }
-.cases li { overflow-wrap: anywhere; }
+.cases { list-style: none; padding: 0; margin: 12px 0 0; }
+.cases li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.cases li:last-child { padding-bottom: 0; }

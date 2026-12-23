@@ -125,7 +125,7 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
           </dl>
           <p>{t('campaigns.lead')}</p>
           {(c.leads ?? []).length > 0 && (
-            <div className="box" role="region" aria-label={t('campaigns.reemerged_title')}>
+            <div className="box inset" role="region" aria-label={t('campaigns.reemerged_title')}>
               <WithInfo about={t('campaigns.reemerged_title')} info={t('campaigns.reemerged_what')}><h2>{t('campaigns.reemerged_title')}</h2></WithInfo>
               <ul>{c.leads.map((l) => (
                 <li key={l.id}>

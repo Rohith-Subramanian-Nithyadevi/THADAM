@@ -4,7 +4,8 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { allNotices, type NoticeListRow } from '../audit'
-import { setSearch, useLocation } from '../app/router'
+import { Link, setSearch, useLocation } from '../app/router'
+import { href } from '../app/routes'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad } from '../components/load'
 import { Badge, type Tone } from '../ui/Badge'
@@ -14,7 +15,7 @@ const STATES = ['', 'awaiting_approval', 'preparing', 'approved', 'returned', 'f
 type State = (typeof STATES)[number]
 const TONE: Record<string, Tone> = { approved: 'ok', awaiting_approval: 'wait', preparing: 'wait', returned: 'warn', failed: 'bad' }
 
-export default function NoticesPage({ onOpenCase, onSessionEnded }: { onOpenCase: (id: number) => void; onSessionEnded: () => void }) {
+export default function NoticesPage({ onSessionEnded }: { onSessionEnded: () => void }) {
   const { t } = useTranslation()
   const { search } = useLocation()
   const asked = (search.get('state') ?? '') as State
@@ -22,37 +23,40 @@ export default function NoticesPage({ onOpenCase, onSessionEnded }: { onOpenCase
   const list = useLoad(useCallback(() => allNotices(), []), onSessionEnded)
   const all: NoticeListRow[] = list.data?.notices ?? []
   const rows = all.filter((n) => !state || n.state === state)
-  const waiting = all.filter((n) => n.state === 'awaiting_approval').length
+  // Only the states that hold a notice are offered, with their number; the one asked for stays even when empty.
+  const count = (x: State) => (x ? all.filter((n) => n.state === x).length : all.length)
+  const offered = STATES.filter((x) => !x || x === state || count(x) > 0)
   const ready = (s: string) => s === 'awaiting_approval' || s === 'approved' || s === 'returned'
   return (
     <>
       <PageHead title={t('notices.title')} info={[t('notices.what'), t('notices.note')]} />
-      {list.data && waiting > 0 && <p className="next">{t('notices.waiting', { count: waiting })}</p>}
-      <div className="toolbar"><div>
-        <label htmlFor="nt-state">{t('notices.filter')}</label>
-        <select id="nt-state" className="field narrow" value={state}
-          onChange={(e) => setSearch({ state: e.target.value || null }, { push: true })}>
-          {STATES.map((s) => <option key={s} value={s}>{s ? t(`case.o.state.${s}`) : t('notices.all')}</option>)}
-        </select>
-      </div></div>
+      {all.length > 0 && (
+        <div className="tabs sub" role="group" aria-label={t('notices.filter')}>
+          {offered.map((x) => (
+            <button key={x} type="button" className="mini" aria-pressed={x === state} onClick={() => setSearch({ state: x || null }, { push: true })}>
+              {x ? t(`case.o.state.${x}`) : t('notices.all')} ({count(x)})</button>
+          ))}
+        </div>
+      )}
       <Loading state={list}>
         {rows.length === 0 ? <p className="box body pad">{t(state ? 'notices.none_state' : 'notices.none')}</p> : (
           <div className="box list">
-            <table aria-label={t('notices.table')}>
-              <thead><tr>{(['ref', 'state', 'by', 'records', 'files'] as const).map((c) => <th key={c} scope="col">{t(`notices.col.${c}`)}</th>)}</tr></thead>
+            <table aria-label={t('notices.table')} className="notes">
+              <thead><tr>{(['ref', 'records', 'state', 'by', 'files'] as const).map((c) => <th key={c} scope="col">{t(`notices.col.${c}`)}</th>)}</tr></thead>
               <tbody>{rows.map((n) => (
                 <tr key={n.id}>
-                  <td className="mono">{n.ref_no}<div className="small">{t('notices.template', { code: n.template })}</div></td>
+                  <td><b>{n.ref_no}</b></td>
+                  <td><ul className="plainlist">{n.records.map((r) => (
+                    <li key={r.record_id}>
+                      <Link to={`${href('case', { id: r.record_id })}?tab=evidence`}>{r.website ?? t('notices.record', { id: r.record_id })}</Link>
+                      {r.ack_no && <div className="small">{r.ack_no}</div>}
+                      {!r.still_current && <div className="warn2">{t('notices.newer')}</div>}
+                    </li>))}</ul></td>
                   <td><Badge tone={TONE[n.state] ?? 'unknown'} family="review">{t(`case.o.state.${n.state}`, { defaultValue: n.state })}</Badge></td>
                   <td>{n.created_by}<div className="small nw">{when(n.created_at)}</div></td>
-                  <td>{n.records.map((r) => (
-                    <span key={r.record_id}>
-                      <button type="button" className="linkish" onClick={() => onOpenCase(r.record_id)}>{t('notices.record', { id: r.record_id })}</button>
-                      {!r.still_current && <> ({t('notices.newer')})</>}{' '}
-                    </span>))}</td>
                   <td>{ready(n.state)
-                    ? <span className="rowacts"><a href={`/api/v1/notices/${n.id}/docx`} download>DOCX</a><a href={`/api/v1/notices/${n.id}/pdf`} download>PDF</a></span>
-                    : '–'}</td>
+                    ? <span className="rowacts"><a className="file" href={`/api/v1/notices/${n.id}/docx`} download aria-label={t('notices.word_one', { ref: n.ref_no })}>Word</a><a className="file" href={`/api/v1/notices/${n.id}/pdf`} download aria-label={t('notices.pdf_one', { ref: n.ref_no })}>PDF</a></span>
+                    : <span className="small">{t('notices.no_files')}</span>}</td>
                 </tr>))}</tbody>
             </table>
           </div>

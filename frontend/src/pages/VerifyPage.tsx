@@ -2,6 +2,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { verifyFile, type Checked } from '../cases'
+import { Link } from '../app/router'
+import { href } from '../app/routes'
 import { useRefusal } from '../components/load'
 import { PageHead } from '../ui/Info'
 
@@ -27,12 +29,15 @@ export default function VerifyPage({ onSessionEnded }: { onSessionEnded: () => v
 
   return (
     <>
+      <p className="back"><Link to={href('evidence')}>{t('evidence.title')}</Link></p>
       <PageHead title={t('verify.title')} info={[t('verify.what'), t('verify.next'), t('verify.not_stored')]} />
-      <p>
-        <label htmlFor="vf-file">{t('verify.file')}</label>{' '}
-        <input id="vf-file" type="file" accept=".zip,application/zip" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null) }} />{' '}
-        <button type="button" className="act" aria-disabled={busy} onClick={() => void (busy ? undefined : check())}>{busy ? t('verify.checking') : t('verify.check')}</button>
-      </p>
+      <form className="box up" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) void check() }}>
+        <div className="grow">
+          <label htmlFor="vf-file">{t('verify.file')}</label>
+          <input id="vf-file" type="file" accept=".zip,application/zip" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null) }} />
+        </div>
+        <button type="submit" className="act" aria-disabled={busy}>{busy ? t('verify.checking') : t('verify.check')}</button>
+      </form>
       {error && <p className="err" role="alert">{error}</p>}
       {result && (result.valid
         ? <p className="done" role="status">{t('verify.valid', { n: result.files_checked, id: result.bundle_id ?? '?' })}</p>
@@ -42,7 +47,7 @@ export default function VerifyPage({ onSessionEnded }: { onSessionEnded: () => v
             <ul className="vals">{result.problems.map((p, i) => <li key={i}><span className="mono">{p.file}</span>: {p.problem}</li>)}</ul>
           </div>
         ))}
-      {result?.manifest_sha256 && <p className="small mono wrap">manifest.json SHA-256 {result.manifest_sha256}</p>}
+      {result?.manifest_sha256 && <p className="small wrap">manifest.json SHA-256 <code>{result.manifest_sha256}</code></p>}
     </>
   )
 }

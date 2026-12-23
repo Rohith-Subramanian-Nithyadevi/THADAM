@@ -27,8 +27,8 @@ it('a reviewer sees what a draft changes, and why it cannot be turned on', async
   })
   render(<RulesPage me={me('reviewer')} onSessionEnded={() => undefined} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Open version 2' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Back-test against the active rules' }))
-  const table = await screen.findByRole('table', { name: 'Rank and level of each website' })
+  fireEvent.click(await screen.findByRole('button', { name: 'See what it changes' }))
+  const table = await screen.findByRole('table', { name: 'Place and level of each website' })
   expect(within(table).getByText('up 1')).toBeTruthy()
   expect(within(table).getAllByRole('row')[1].textContent).toContain('b.test') // the website whose level changes comes first
   expect(within(table).getByText(/Critical/)).toBeTruthy()
@@ -63,5 +63,5 @@ it('an admin edits a weight and saves a draft with a reason', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
   await vi.waitFor(() => expect(sent?.config.rules[0].weight).toBe(9))
   expect(sent!.note).toBe('SYNTHETIC test')
-  expect((await screen.findByRole('status')).textContent).toBe('Draft version 3 saved. Run the back-test to see what it changes.')
+  expect((await screen.findByRole('status')).textContent).toBe('Draft version 3 saved. See what it changes before it is turned on.')
 })

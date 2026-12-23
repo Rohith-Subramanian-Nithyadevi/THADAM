@@ -21,6 +21,6 @@ export const checkChain = async (): Promise<Call<ChainCheck>> =>
   toCall(await request('POST', '/api/v1/audit/verify'), 200, (x: unknown): x is ChainCheck => obj(x) && typeof x.valid === 'boolean')
 export const auditCsvUrl = (f: Filter) => `/api/v1/audit/events.csv${query(f)}`
 
-export type NoticeListRow = NoticeRow & { template: string; records: { record_id: number; bundle_id: number; still_current: boolean }[] }
+export type NoticeListRow = NoticeRow & { template: string; records: { record_id: number; bundle_id: number; still_current: boolean; ack_no?: string; website?: string }[] }
 export const allNotices = async (): Promise<Call<{ notices: NoticeListRow[] }>> =>
   toCall(await request('GET', '/api/v1/notices'), 200, (x: unknown): x is { notices: NoticeListRow[] } => obj(x) && Array.isArray(x.notices))

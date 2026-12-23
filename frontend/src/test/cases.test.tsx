@@ -317,7 +317,7 @@ describe('Case view: complaint, evidence and notice', () => {
       problems: [{ file: 'files/screenshot.png', problem: 'was changed' }] }, 200] })
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Evidence and notice' }))
-    await user.click(await screen.findByRole('button', { name: 'Check the seal' }))
+    await user.click(await screen.findByRole('button', { name: 'Check the file' }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('FAILED')
     expect(alert.textContent).toContain('files/screenshot.png')

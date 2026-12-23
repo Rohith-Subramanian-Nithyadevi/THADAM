@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createUser, listUsers, resetTotp, updateUser, ROLES, type Call, type Me, type Role, type UserPatch, type UserRow,
@@ -36,6 +36,8 @@ export default function UsersPage({ me, onSessionEnded }: Props) {
   const [loadFailed, setLoadFailed] = useState(false)
   const [flash, setFlash] = useState<Flash>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  // The one-time password stays on the page until the Admin leaves it, whatever else is opened.
   const [added, setAdded] = useState<Added>(null)
 
   useEffect(() => {
@@ -62,11 +64,11 @@ export default function UsersPage({ me, onSessionEnded }: Props) {
   const patch = async (id: string, change: UserPatch) =>
     handle(await updateUser(id, change), replace, { cannot_lock_yourself_out: 'users.err_self' })
 
-  const editingUser = users?.find((u) => u.id === editing) ?? null
-
   return (
     <>
-      <PageHead title={t('users.title')} info={[t('users.what'), t('users.next')]} />
+      <PageHead title={t('users.title')} info={[t('users.what'), t('users.next'), t('users.change_hint')]}>
+        {users && !adding && <button type="button" className="act" onClick={() => { setAdding(true); setEditing(null) }}>{t('users.add_title')}</button>}
+      </PageHead>
 
       {flash && <p className="err" role="alert">{t(flash.key)}</p>}
       {users === null && !loadFailed && <p>{t('users.loading')}</p>}
@@ -74,6 +76,26 @@ export default function UsersPage({ me, onSessionEnded }: Props) {
 
       {users && (
         <div className="users">
+          {added && (
+            <div className="done" role="status" aria-label={t('users.result_label')}>
+              {t('users.added', { name: added.name, username: added.username })}{' '}
+              <b className="otp">{added.password}</b> {t('users.added_after')}
+            </div>
+          )}
+          {adding && <AddPanel
+            onClose={() => setAdding(false)}
+            onAdd={async (input) => {
+              let ok = false
+              handle(await createUser(input), (created) => {
+                ok = true
+                const { temporary_password, ...row } = created
+                setUsers((list) => [...(list ?? []), row].sort((a, b) => a.username.localeCompare(b.username)))
+                setAdded({ name: row.display_name, username: row.username, password: temporary_password })
+              }, { username_taken: 'users.err_taken' })
+              return ok
+            }}
+            onInvalid={(key) => setFlash({ kind: 'error', key })}
+          />}
           <div className="box list">
             <table>
               <thead>
@@ -88,56 +110,37 @@ export default function UsersPage({ me, onSessionEnded }: Props) {
               </thead>
               <tbody>
                 {users.map((u) => (
-                  <tr key={u.id}>
+                  <Fragment key={u.id}>
+                  <tr className={editing === u.id ? 'openrow' : undefined}>
                     <td className="nm">{u.display_name}</td>
-                    <td className="mono">{u.username}</td>
+                    <td>{u.username}</td>
                     <td>{t(`roles.${u.role}`)}</td>
                     <td><AccountBadge user={u} /></td>
                     <td>{u.totp_enrolled ? t('users.set') : t('users.notset')}</td>
                     <td className="acts">
                       {u.locked && u.is_active && (
-                        <button type="button" className="linkish" onClick={() => void patch(u.id, { unlock: true })}>
+                        <button type="button" className="mini" onClick={() => void patch(u.id, { unlock: true })}>
                           {t('users.unlock')}
                         </button>
                       )}
-                      <button type="button" className="linkish" aria-expanded={editing === u.id}
-                        onClick={() => setEditing(editing === u.id ? null : u.id)}>
+                      <button type="button" className="mini" aria-expanded={editing === u.id}
+                        onClick={() => { setEditing(editing === u.id ? null : u.id); setAdding(false) }}>
                         {t('users.change')}
                       </button>
                     </td>
                   </tr>
+                  {editing === u.id && (
+                    <tr className="editrow"><td colSpan={6}>
+                      <EditPanel user={u} isSelf={u.id === me.id} onClose={() => setEditing(null)}
+                        onPatch={(change) => patch(u.id, change)}
+                        onReset={async () => handle(await resetTotp(u.id), replace)} />
+                    </td></tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
-
-          {editingUser && (
-            <EditPanel
-              key={editingUser.id}
-              user={editingUser}
-              isSelf={editingUser.id === me.id}
-              onClose={() => setEditing(null)}
-              onPatch={(change) => patch(editingUser.id, change)}
-              onReset={async () => handle(await resetTotp(editingUser.id), replace)}
-            />
-          )}
-
-          {/* One panel at a time keeps the screen within 1366x768. The one-time password stays in this page's
-              memory until the Admin leaves the page, so opening Change does not lose it. */}
-          {!editingUser && <AddPanel
-            added={added}
-            onAdd={async (input) => {
-              let ok = false
-              handle(await createUser(input), (created) => {
-                ok = true
-                const { temporary_password, ...row } = created
-                setUsers((list) => [...(list ?? []), row].sort((a, b) => a.username.localeCompare(b.username)))
-                setAdded({ name: row.display_name, username: row.username, password: temporary_password })
-              }, { username_taken: 'users.err_taken' })
-              return ok
-            }}
-            onInvalid={(key) => setFlash({ kind: 'error', key })}
-          />}
         </div>
       )}
     </>
@@ -168,9 +171,8 @@ function EditPanel({ user, isSelf, onClose, onPatch, onReset }: {
   }
 
   return (
-    <section className="box panel" aria-label={title}>
-      <h2>{title}</h2>
-      <form className="body" onSubmit={(e) => void save(e)} noValidate>
+    <section aria-label={title}>
+      <form onSubmit={(e) => void save(e)} noValidate>
         <div className="addrow edit">
           <div>
             <label htmlFor="ed-name">{t('users.name')}</label>
@@ -201,14 +203,13 @@ function EditPanel({ user, isSelf, onClose, onPatch, onReset }: {
           }}>{t('users.reset')}</button>
           <button type="button" className="linkish" onClick={onClose}>{t('users.close')}</button>
         </div>
-        <p className="hint">{t('users.change_hint')}</p>
       </form>
     </section>
   )
 }
 
-function AddPanel({ added, onAdd, onInvalid }: {
-  added: Added
+function AddPanel({ onAdd, onInvalid, onClose }: {
+  onClose: () => void
   onAdd: (input: { display_name: string; username: string; role: Role }) => Promise<boolean>
   onInvalid: (key: string) => void
 }) {
@@ -237,16 +238,10 @@ function AddPanel({ added, onAdd, onInvalid }: {
     <section className="box panel" aria-labelledby="add-title">
       <h2 id="add-title">{t('users.add_title')}</h2>
       <form className="body" onSubmit={(e) => void submit(e)} noValidate>
-        {added && (
-          <div className="done" role="status" aria-label={t('users.result_label')}>
-            {t('users.added', { name: added.name, username: added.username })}{' '}
-            <span className="mono">{added.password}</span>. {t('users.added_after')}
-          </div>
-        )}
         <div className="addrow">
           <div>
             <label htmlFor="add-name">{t('users.name')}</label>
-            <input id="add-name" className="field" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+            <input id="add-name" className="field" autoFocus value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <label htmlFor="add-user">{t('auth.username')}</label>
@@ -259,7 +254,10 @@ function AddPanel({ added, onAdd, onInvalid }: {
               {ROLES.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
             </select>
           </div>
-          <button className="act" type="submit" aria-disabled={busy}>{t('users.add_button')}</button>
+          <span className="rowacts">
+            <button className="act" type="submit" aria-disabled={busy}>{t('users.add_button')}</button>
+            <button type="button" className="linkish" onClick={onClose}>{t('users.close')}</button>
+          </span>
         </div>
       </form>
     </section>

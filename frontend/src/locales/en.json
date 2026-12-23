@@ -21,7 +21,7 @@
     "blacklists": "Blacklists",
     "campaigns": "Linked scams",
     "monitoring": "Watchlist",
-    "verify": "Verify a bundle",
+    "verify": "Check an evidence file",
     "rules": "Rules",
     "notices": "Notices",
     "audit": "Activity log",
@@ -198,7 +198,7 @@
     "turn_on": "Turn on",
     "reset": "Reset code app",
     "close": "Close",
-    "change_hint": "There is no delete: the audit log must always be able to name who did what.",
+    "change_hint": "An account cannot be deleted: the activity log must always be able to say who did what.",
     "confirm_role": "Change this officer's role? They will be signed out at once.",
     "confirm_off": "Turn this account off? The officer will be signed out at once and cannot sign in until it is turned on again.",
     "confirm_reset": "Reset this officer's code app? They will be signed out and must set up the code app again at the next sign-in.",
@@ -327,7 +327,7 @@
         "COMPLAINANT_EMAIL": "e-mail {{n}}",
         "COMPLAINANT_NAME": "name {{n}}"
       },
-      "audit": "Opening this text is recorded in the audit log with your name.",
+      "audit": "Opening this text is recorded in the activity log with your name.",
       "close": "Close",
       "none": "This row has no complaint text.",
       "cleared": "The complaint text was removed after the retention period.",
@@ -584,18 +584,18 @@
       "returned": "Returned"
     },
     "b": {
-      "title": "Evidence bundles",
-      "what": "A sealed ZIP of everything THADAM stored about this website. Any later change to a file is found when it is checked.",
-      "make": "Make a bundle now",
-      "none": "No bundle has been made yet.",
-      "one": "Bundle {{id}}",
+      "title": "Evidence files",
+      "what": "A locked ZIP of everything THADAM stored about this website. Any later change to it is found when it is checked.",
+      "make": "Create evidence file",
+      "none": "No evidence file has been created yet.",
+      "one": "Evidence file {{id}}",
       "items": "What it holds",
-      "verify": "Check the seal",
+      "verify": "Check the file",
       "download": "Download ZIP",
-      "valid": "Unchanged: {{n}} files match the seal.",
-      "invalid": "The check FAILED. Do not use this bundle:",
+      "valid": "Unchanged: all {{n}} files match.",
+      "invalid": "The check FAILED. Do not use this evidence file:",
       "not_available": "Not available",
-      "certificate": "Certificate draft (DOCX)"
+      "certificate": "Certificate draft (Word)"
     },
     "o": {
       "title": "Draft notice, Section 79(3)(b)",
@@ -638,8 +638,8 @@
         "approved": "Decision approved by a second person",
         "approved_yes": "Approved by {{by}}, {{when}}.",
         "approved_no": "Not yet: an officer decides, then a different Reviewer approves.",
-        "sealed": "Evidence sealed",
-        "sealed_how": "A new evidence bundle of this website is sealed when the draft is written; its file hashes go into the draft.",
+        "sealed": "Evidence file created",
+        "sealed_how": "A new evidence file of this website is created when the draft is written; its file codes go into the draft.",
         "details": "Details",
         "details_how": "Who it goes to, the authorised officer, the order, and the legal provisions counsel confirmed.",
         "check": "Check",
@@ -664,7 +664,7 @@
         "category_server": "From the approved decision",
         "case": "Case",
         "evidence": "Evidence",
-        "evidence_how": "A new sealed bundle of this website, sealed when the draft is written. Its file hashes are listed in the draft.",
+        "evidence_how": "A new evidence file of this website, created when the draft is written. Its file codes are listed in the draft.",
         "note": "Nothing is sent. The draft gets a reference number and waits for a third person's approval.",
         "create": "Write the draft",
         "back": "Back to the details"
@@ -698,7 +698,7 @@
         "pending": "Waiting for a different Reviewer to approve the decision. A draft notice comes after that.",
         "returned": "The Reviewer returned the decision. Decide again first."
       },
-      "seal": "Seal evidence",
+      "seal": "Create evidence file",
       "notice": "Notice steps",
       "watch": "Watch this website"
     },
@@ -867,7 +867,8 @@
     "refused": "The list was not loaded: {{why}}. The old copy is kept.",
     "loading": "Loading the lists…",
     "err": "The lists could not be loaded.",
-    "save_failed": "That did not work. Nothing was changed."
+    "save_failed": "That did not work. Nothing was changed.",
+    "idle": "Loaded, not used now"
   },
   "payment": {
     "title": "Payment risk",
@@ -1074,8 +1075,8 @@
   },
   "monitoring": {
     "title": "Watchlist",
-    "what": "Watched websites are visited and looked up again on a schedule. A change between two checks raises an alert.",
-    "next": "Read new alerts and acknowledge them. Start watching a website from its case view (Domain part).",
+    "what": "Websites on this list are visited and looked up again on a schedule. A difference between two checks is listed here as a change.",
+    "next": "Read each new change and mark it as seen. To add a website, open it from Websites and choose Start watching.",
     "watched": "Watched websites",
     "no_targets": "No website is watched yet.",
     "stopped": "Stopped",
@@ -1089,33 +1090,33 @@
     "stop_one": "Stop watching {{site}}",
     "stopped_msg": "Stopped. It no longer shows Under Monitoring.",
     "tier_of": "How often to check {{site}}",
-    "alerts": "Alerts",
+    "alerts": "Changes",
     "show": "Show",
     "download_csv": "Download CSV",
     "download_xlsx": "Download Excel",
-    "levels": "Alert levels are THADAM starting values (PLACEHOLDER - NOT THE OFFICIAL SCHEMA). A value that could not be read is Unknown and is never reported as a change.",
-    "no_alerts": "No alert to show.",
+    "levels": "The levels High, Medium and Low are THADAM starting values (PLACEHOLDER - NOT THE OFFICIAL SCHEMA). A value that could not be read is Unknown and is never listed as a change.",
+    "no_alerts": "No change to show.",
     "none_found": "none found",
-    "note_for": "Note for alert {{n}}",
-    "ack": "Acknowledge",
-    "acked": "Acknowledged.",
-    "acked_by": "Acknowledged by {{who}} on {{at}}",
-    "box_title": "Monitoring",
+    "note_for": "Note about {{site}}",
+    "ack": "Mark as seen",
+    "acked": "Marked as seen.",
+    "acked_by": "Seen by {{who}} on {{at}}",
+    "box_title": "Watchlist",
     "box_watched": "Watched ({{tier}}). Next check: {{next}}.",
-    "box_not": "This website is not watched.",
+    "box_not": "This website is not on the watchlist.",
     "watch": "Start watching",
     "col": {
       "website": "Website",
       "tier": "How often",
       "last": "Last check",
       "next": "Next check",
-      "open": "Open alerts",
+      "open": "New changes",
       "actions": "Actions",
       "when": "When",
       "change": "Change",
       "before": "Before",
       "after": "After",
-      "state": "State"
+      "state": "Seen"
     },
     "tier": {
       "hourly": "Every hour",
@@ -1123,8 +1124,8 @@
       "weekly": "Every week"
     },
     "state": {
-      "open": "Open",
-      "acknowledged": "Acknowledged",
+      "open": "New",
+      "acknowledged": "Seen",
       "all": "All"
     },
     "level": {
@@ -1132,29 +1133,36 @@
       "medium": "Medium",
       "low": "Low"
     },
-    "parts": "Parts of Monitoring",
-    "note": "Note (optional)"
+    "parts": "Parts of the watchlist",
+    "note": "Note (optional)",
+    "add_note": "Add a note",
+    "version": "Page version {{code}}",
+    "gone_none": "Nothing removed",
+    "came_none": "Nothing new",
+    "same_one": "{{count}} other unchanged",
+    "same_other": "{{count}} others unchanged",
+    "box_how": "How often to check"
   },
   "verify": {
-    "title": "Verify an evidence bundle",
-    "what": "Choose a bundle ZIP that THADAM made. Every file is hashed again and compared with the sealed list and the audit log.",
+    "title": "Check an evidence file",
+    "what": "Choose an evidence ZIP that THADAM made. Every file inside is compared with the list locked when it was created and with the activity log.",
     "next": "If anything was changed, added or removed, the file is named below.",
-    "file": "Bundle file",
+    "file": "Evidence file (ZIP)",
     "check": "Check this file",
     "checking": "Checking…",
-    "pick": "Choose a bundle file first.",
-    "valid": "Not changed: all {{n}} files match bundle {{id}} and its seal in the audit log.",
-    "invalid": "Changed: {{n}} problems found.",
-    "not_stored": "The file is checked and thrown away; it is not stored. Each check is written to the audit log."
+    "pick": "Choose an evidence file first.",
+    "valid": "Not changed: all {{n}} files match evidence file {{id}} and the activity log.",
+    "invalid": "Changed. Problems found: {{n}}.",
+    "not_stored": "The file is checked and thrown away; it is not stored. Each check is written to the activity log."
   },
   "rules": {
-    "title": "Rule configurations",
-    "what": "The red-flag rules, their weights and the level thresholds. A change is a new draft: see what it would change over the stored cases, then a Reviewer who did not write it turns it on.",
+    "title": "Rules",
+    "what": "The red-flag rules, how much each counts (its weight) and where each risk level starts. To change them, an Admin saves a draft. After looking at what it changes, a Reviewer who did not write it turns it on.",
     "placeholder": "Weights and thresholds are PLACEHOLDER starting values (PLACEHOLDER - NOT THE OFFICIAL SCHEMA) for the Cyber Crime Wing to set.",
     "refused": "Not saved or not turned on:",
-    "saved": "Draft version {{v}} saved. Run the back-test to see what it changes.",
+    "saved": "Draft version {{v}} saved. See what it changes before it is turned on.",
     "activated": "Turned on. {{n}} websites will be scored again.",
-    "list": "Rule configuration versions",
+    "list": "Versions of the rules",
     "col": {
       "version": "Version",
       "state": "State",
@@ -1163,9 +1171,9 @@
       "open": "Open",
       "rule": "Rule",
       "weight": "Weight (1-10)",
-      "built": "Detector",
+      "built": "Checked by THADAM",
       "website": "Website",
-      "now": "Now (active rules)",
+      "now": "Now",
       "draft": "With this draft",
       "move": "Change"
     },
@@ -1174,29 +1182,29 @@
       "active": "Active",
       "retired": "Retired"
     },
-    "shipped": "shipped with THADAM",
-    "activated_by": "turned on by {{who}} on {{at}}",
+    "shipped": "Came with THADAM",
+    "activated_by": "Turned on by {{who}} on {{at}}",
     "open_v": "Open version {{v}}",
     "new_draft": "New draft from version {{v}}",
     "version": "Version {{v}} ({{state}})",
     "copy": "Make a draft from this",
-    "back_test": "Back-test against the active rules",
+    "back_test": "See what it changes",
     "activate": "Turn on",
-    "levels": "Levels (red-flag % from)",
+    "levels": "Where each risk level starts",
     "starts": "from",
     "min_of": "Lowest % for {{level}}",
     "rules": "Rules",
     "weight_of": "Weight of {{code}}",
-    "not_built": "not built (counted as unknown)",
-    "built": "built",
+    "not_built": "Not yet, counted as Unknown",
+    "built": "Yes",
     "note": "Why the rules change (required)",
     "save": "Save draft",
     "cancel": "Cancel",
-    "bt_title": "Back-test: draft {{d}} against active {{a}}",
+    "bt_title": "What draft {{d}} changes from version {{a}}",
     "bt_sum": "{{n}} websites: {{up}} move up, {{down}} move down, {{lv}} change level.",
-    "bt_note": "Each website's latest stored inputs are scored again with both rule sets by the same scorer. Rank 1 is the highest red-flag %. Nothing is changed.",
+    "bt_note": "Each website is scored again with both sets of rules, from what is already stored. Place 1 is the highest risk. Nothing is changed by looking.",
     "bt_unreachable": "This draft cannot be turned on:",
-    "bt_table": "Rank and level of each website",
+    "bt_table": "Place and level of each website",
     "no_level": "no level",
     "up": "up {{n}}",
     "down": "down {{n}}",
@@ -1207,7 +1215,8 @@
       "medium": "Medium",
       "high": "High",
       "critical": "Critical"
-    }
+    },
+    "place": "Place {{rank}}, {{pct}} %"
   },
   "inv": {
     "title": "AI investigator",
@@ -1240,7 +1249,7 @@
   },
   "notices": {
     "title": "Notices",
-    "what": "Every draft notice under Section 79(3)(b), newest first. A notice is written and approved on the case view; here you find it again. A draft is never sent from THADAM.",
+    "what": "Every draft notice under Section 79(3)(b), newest first. A notice is written from a decided website and approved in Approvals; here you find it again.",
     "filter": "Show",
     "all": "All",
     "none": "No notices yet.",
@@ -1249,31 +1258,31 @@
       "ref": "Reference",
       "state": "Status",
       "by": "Written by",
-      "records": "Cases",
+      "records": "Website and complaint",
       "files": "Files"
     },
-    "record": "Case {{id}}",
-    "newer": "case changed since",
-    "waiting_one": "{{count}} draft waits for approval by a third person.",
-    "waiting_other": "{{count}} drafts wait for approval by a third person.",
+    "record": "Website {{id}}",
+    "newer": "The decision changed after this draft",
     "none_state": "No notice in this state.",
-    "template": "Template {{code}}",
-    "note": "THADAM writes drafts only. It sends nothing to anybody."
+    "note": "THADAM writes drafts only. It sends nothing to anybody.",
+    "no_files": "Not ready",
+    "word_one": "Word file of {{ref}}",
+    "pdf_one": "PDF file of {{ref}}"
   },
   "audit": {
     "title": "Activity log",
-    "what": "Every action recorded by THADAM, newest first. Each entry is linked to the one before by a hash, so a changed or removed entry is found by the chain check. Nothing can be changed here.",
-    "verify": "Check the chain",
+    "what": "Everything done in THADAM, newest first. Nothing can be changed here. Press an action to see what was stored with it.",
+    "verify": "Check the log",
     "csv": "Download CSV",
-    "valid": "The chain is whole: {{n}} entries checked.",
-    "broken": "The chain is broken at entry {{seq}}: {{problem}}",
+    "valid": "The log is whole: {{n}} entries checked, none changed or removed.",
+    "broken": "The log was changed at entry {{seq}}: {{problem}}",
     "apply": "Filter",
-    "count": "{{shown}} shown · {{total}} entries in the whole log",
-    "table": "Audit entries",
-    "system": "THADAM (system)",
+    "count": "Showing {{shown}}. The whole log has {{total}} entries.",
+    "table": "Log entries",
+    "system": "THADAM",
     "older": "Show older entries",
     "f": {
-      "action": "Action starts with",
+      "action": "Kind of action",
       "entity_type": "Item type",
       "entity_id": "Item number",
       "actor": "User name"
@@ -1283,8 +1292,218 @@
       "at": "When",
       "who": "Who",
       "action": "Action",
-      "entity": "Item",
-      "details": "Details"
+      "entity": "About"
+    },
+    "all": "All actions",
+    "code": "Stored as",
+    "open_one": "{{what}}, entry {{n}}",
+    "kind": {
+      "auth": "Signing in and out",
+      "users": "User accounts",
+      "batch": "Complaint files",
+      "complaint": "AI reading of complaints",
+      "identifier": "Officer marks on scam details",
+      "capture": "Website visits",
+      "score": "Risk scoring",
+      "record": "AI suggestions",
+      "review": "Decisions and approvals",
+      "evidence": "Evidence files",
+      "certificate": "Certificates",
+      "notice": "Notices",
+      "monitor": "Watchlist checks",
+      "alert": "Changes marked as seen",
+      "campaign": "Linked scams",
+      "intel": "Blacklist checks",
+      "rule_config": "Rules",
+      "network": "Internet use",
+      "audit": "Activity log",
+      "access": "Refused access"
+    },
+    "a": {
+      "access": {
+        "denied": "Access refused"
+      },
+      "alert": {
+        "acknowledged": "Marked a change as seen"
+      },
+      "alerts": {
+        "exported": "Downloaded the list of changes"
+      },
+      "audit": {
+        "chain_verified": "Checked the activity log",
+        "exported": "Downloaded the activity log"
+      },
+      "auth": {
+        "login": "Signed in",
+        "login_failed": "Failed to sign in",
+        "logout": "Signed out",
+        "password_ok": "Password accepted, code asked",
+        "totp_enrolled": "Set up the code app"
+      },
+      "batch": {
+        "upload": "Uploaded a complaint file",
+        "processed": "Read a complaint file",
+        "failed": "Could not read a complaint file",
+        "rejected": "Refused a complaint file",
+        "lab_marked": "Marked a file as practice data",
+        "lab_unmarked": "Removed the practice data mark"
+      },
+      "blob": {
+        "check": "Checked the stored files",
+        "read": "Opened a stored file"
+      },
+      "campaign": {
+        "rebuilt": "Updated the linked scams",
+        "merged": "Joined linked scams",
+        "split": "Split a linked scam",
+        "status": "Changed the state of a linked scam",
+        "reemerged": "Found a scam that may be back"
+      },
+      "capture": {
+        "collected": "Visited a website",
+        "failed": "Could not finish a website visit",
+        "queued": "Lined up website visits",
+        "requested": "Asked for a website visit"
+      },
+      "certificate": {
+        "drafted": "Downloaded a certificate draft"
+      },
+      "complaint": {
+        "read_by_model": "AI read a complaint",
+        "reading_requested": "Asked the AI to read a complaint"
+      },
+      "content": {
+        "scanned": "Checked the text of a page",
+        "scan_failed": "Could not check the text of a page"
+      },
+      "correlate": {
+        "batch": "Compared scam details with earlier complaints",
+        "failed": "Could not compare scam details"
+      },
+      "enrich": {
+        "queued": "Lined up domain lookups",
+        "requested": "Asked for a domain lookup",
+        "done": "Looked up a domain"
+      },
+      "evidence": {
+        "sealed": "Created an evidence file",
+        "download": "Downloaded an evidence file",
+        "verified": "Checked an evidence file",
+        "verified_file": "Checked an uploaded evidence file"
+      },
+      "extract": {
+        "batch": "Found the scam details in a file",
+        "failed": "Could not find the scam details in a file"
+      },
+      "identifier": {
+        "confirm": "Marked a scam detail as correct",
+        "reject": "Marked a scam detail as wrong",
+        "add": "Added a scam detail"
+      },
+      "intel": {
+        "checked": "Checked a website against the blacklists",
+        "refreshed": "Loaded a blacklist",
+        "refresh_failed": "Could not load a blacklist",
+        "source_switched": "Switched a blacklist on or off"
+      },
+      "investigation": {
+        "requested": "Asked the AI to look into a website",
+        "finished": "AI finished looking into a website"
+      },
+      "mapping": {
+        "create": "Matched the columns of a file"
+      },
+      "monitor": {
+        "changed": "Changed how a website is watched",
+        "check_now": "Asked for a check now",
+        "run": "Checked a watched website",
+        "watch": "Started watching a website"
+      },
+      "narrative": {
+        "view": "Opened the complaint text"
+      },
+      "network": {
+        "switched": "Changed internet use"
+      },
+      "notice": {
+        "approval": "Approved or returned a notice",
+        "download": "Downloaded a notice",
+        "drafted": "Started a draft notice",
+        "written": "Wrote the notice files",
+        "failed": "Could not write the notice files"
+      },
+      "output": {
+        "exported": "Downloaded website records"
+      },
+      "payment": {
+        "exported": "Downloaded a payment risk file",
+        "scanned": "Checked the payment details of a page",
+        "scan_failed": "Could not check the payment details of a page"
+      },
+      "reading": {
+        "view": "Opened the AI reading of a complaint"
+      },
+      "record": {
+        "suggested": "AI suggestion for a website",
+        "suggestion_requested": "Asked the AI for a suggestion"
+      },
+      "review": {
+        "approval": "Approved or returned a decision",
+        "decision": "Saved a decision",
+        "flag": "Confirmed or rejected a red flag",
+        "evidence_file": "Added a supporting file"
+      },
+      "roles": {
+        "batch": "AI marked whose each scam detail is",
+        "failed": "AI could not mark the scam details"
+      },
+      "rule_config": {
+        "draft": "Saved a draft of the rules",
+        "activated": "Turned on a version of the rules",
+        "activation_refused": "Rules draft refused",
+        "back_tested": "Looked at what a rules draft changes"
+      },
+      "score": {
+        "queued": "Lined up risk scoring",
+        "requested": "Asked for a new risk score",
+        "run": "Scored a website"
+      },
+      "suspect": {
+        "view": "Opened the suspect details"
+      },
+      "users": {
+        "create": "Added a user",
+        "list": "Opened the list of users",
+        "reset_totp": "Reset a user's code app",
+        "seed_demo": "Created the demo accounts",
+        "update": "Changed a user account"
+      }
+    },
+    "item": {
+      "session": "Session",
+      "app_user": "User account",
+      "batch": "Complaint file",
+      "blob": "Stored file",
+      "blob_store": "Stored files",
+      "campaign": "Linked scam",
+      "capture": "Website visit",
+      "capture_job": "Website visit",
+      "complaint_revision": "Complaint",
+      "enrich_job": "Domain lookup",
+      "evidence_bundle": "Evidence file",
+      "intel_check": "Blacklist check",
+      "intel_source_refresh": "Blacklist",
+      "investigation": "AI look into a website",
+      "mapping_profile": "Column matching",
+      "monitor_run": "Watchlist check",
+      "monitor_target": "Watched website",
+      "network_switch": "Internet use",
+      "notice": "Notice",
+      "record": "Website record",
+      "rule_config": "Rules version",
+      "score_run": "Risk score",
+      "audit": "Activity log",
+      "endpoint": "Page address"
     }
   },
   "ui": {
@@ -1319,7 +1538,7 @@
     "evidence": {
       "size": "{{size}} bytes",
       "download": "Download",
-      "logged": "Every download is recorded in the audit log."
+      "logged": "Every download is recorded in the activity log."
     },
     "state": {
       "loading": "Loading…",
@@ -1458,16 +1677,16 @@
     },
     "text": {
       "title": "Complaint text",
-      "ask": "The text may contain other people's personal details. Opening it is recorded in the audit log.",
+      "ask": "The text may contain other people's personal details. Opening it is recorded in the activity log.",
       "show": "Show complaint text",
       "legend": "Marked words are scam details. Select one to find it in the list."
     },
     "sus": {
       "title": "Suspect and payment details",
-      "ask": "As the file gave them. Opening them is recorded in the audit log.",
+      "ask": "As the file gave them. Opening them is recorded in the activity log.",
       "show": "Show suspect details",
       "warning": "These details may be wrong or name people who did nothing. Do not copy them outside THADAM.",
-      "audit": "This opening was recorded in the audit log.",
+      "audit": "This opening was recorded in the activity log.",
       "suspects": "Suspects named",
       "platforms": "Platforms",
       "payments": "Payments",
@@ -1721,7 +1940,8 @@
     "shot": {
       "none": "No screenshot: no successful visit of this address yet.",
       "caption": "Screenshot of {{when}}",
-      "full": "Open full size"
+      "full": "Open full size",
+      "blank": "The visit brought back an empty page. Some websites show automatic visitors nothing, so this says nothing about whether it is safe."
     },
     "links": {
       "strength": "Strength",
@@ -1767,7 +1987,7 @@
         "decision": "Decision",
         "approval": "Approval",
         "change": "Change seen",
-        "bundle": "Evidence sealed",
+        "bundle": "Evidence file created",
         "notice": "Draft notice"
       }
     },
@@ -1833,31 +2053,30 @@
   },
   "evidence": {
     "title": "Evidence",
-    "what": "Every sealed evidence bundle, newest first, with the case it belongs to.",
-    "how": "Check a seal here, or download the ZIP or a DRAFT certificate. For a bundle file that came back from elsewhere:",
-    "verify_link": "Verify a bundle file",
+    "what": "Each evidence file is a locked ZIP of everything THADAM stored about one website. Newest first.",
+    "how": "Check that a file is unchanged, or download the ZIP or the DRAFT certificate. If a file came back from outside, use Check a file.",
+    "verify_link": "Check a file",
     "find": "Acknowledgement number or website",
     "col": {
-      "bundle": "Bundle",
-      "case": "Case",
-      "by": "Sealed by",
+      "bundle": "Evidence file",
+      "case": "Website and complaint",
+      "by": "Created by",
       "notice": "Draft notice",
       "do": "Check and download"
     },
     "manifest": "Manifest SHA-256",
-    "case": "Case {{ack}}",
     "no_notice": "None",
-    "check_one": "Check the seal of bundle {{id}}",
-    "zip_one": "Download bundle {{id}} as ZIP",
-    "cert_one": "Certificate draft (DOCX) for bundle {{id}}",
-    "cert": "Certificate draft (DOCX)",
-    "count_one": "{{count}} bundle",
-    "count_other": "{{count}} bundles",
-    "caption": "Sealed evidence bundles",
-    "empty": "No bundle has been sealed yet. Seal one from a case's Evidence and notice tab.",
-    "empty_auditor": "No bundle has been sealed yet.",
-    "empty_find": "No bundle matches this search.",
-    "note": "Every download and every check is written to the audit log. Website addresses are shown as text and never open."
+    "check_one": "Check evidence file {{id}}",
+    "zip_one": "Download evidence file {{id}} as ZIP",
+    "cert_one": "Certificate draft (Word) for evidence file {{id}}",
+    "cert": "Certificate draft",
+    "count_one": "{{count}} evidence file",
+    "count_other": "{{count}} evidence files",
+    "caption": "Evidence files",
+    "empty": "No evidence file yet. Create one from a website's Evidence and notice tab.",
+    "empty_auditor": "No evidence file has been created yet.",
+    "empty_find": "No evidence file matches this search.",
+    "note": "Every download and every check is written to the activity log. Website addresses never open the website."
   },
   "today": {
     "title": "Today",
@@ -1919,59 +2138,61 @@
   },
   "reports": {
     "title": "Reports",
-    "what": "Every file THADAM can give out, in one place. Each download is written to the audit log.",
+    "what": "Every file THADAM can give out, in one place. Each download is written to the activity log.",
     "rec": {
-      "title": "Review records (PS section C, 24 fields)",
-      "what": "One row per case with the 24 fields in the PS order: CSV, or Excel with five sheets.",
-      "all": "All cases",
-      "to_decide": "Cases to decide",
-      "done": "Approved cases"
+      "title": "Website records",
+      "what": "The 24 fields of PS section C, in the PS order, one row for each website in each complaint. Excel has five sheets.",
+      "all": "All records",
+      "to_decide": "Records to decide",
+      "done": "Approved records"
     },
     "al": {
-      "title": "Monitoring alert history (PS (p))",
-      "what": "Every alert with its change, the value before and after, and who acknowledged it.",
-      "open": "Alerts not yet acknowledged",
-      "all": "All alerts"
+      "title": "Changes on watched websites",
+      "what": "The alert history of PS (p): each change, the value before and after, and who has seen it.",
+      "open": "New changes",
+      "all": "All changes"
     },
     "audit": {
       "title": "Activity log",
-      "what": "Every recorded action with its link in the hash chain, as CSV.",
-      "filtered": "Filter it first on the Audit log screen"
+      "what": "Every recorded action, with the code that links it to the one before.",
+      "filtered": "Part of the log: filter it first",
+      "all": "Whole log"
     },
     "one": {
-      "title": "Files of one item",
-      "record": "The record of one case (CSV or Excel): the Record tab of the case.",
-      "payment": "Payment risk of one website (CSV): the Payment tab of its profile.",
-      "bundle": "Evidence bundle ZIP and DRAFT certificate of one case.",
-      "notice": "Draft notice files (Word and PDF), marked DRAFT."
+      "title": "Files for one website or complaint",
+      "record": "Record of one website, from its complaint",
+      "payment": "Payment risk of one website",
+      "bundle": "Evidence ZIP and DRAFT certificate",
+      "notice": "Draft notice in Word and PDF"
     },
-    "note": "THADAM sends nothing to anybody. A file leaves this computer only when an officer downloads it."
+    "note": "THADAM sends nothing to anybody. A file leaves this computer only when an officer downloads it.",
+    "open": "Open {{what}}"
   },
   "reference": {
     "title": "Reference lists",
     "what": "The lists THADAM works from, read only. Lists from the problem statement are not changed here; lists marked PLACEHOLDER wait for the official version from the Wing.",
-    "contents": "On this page",
+    "contents": "Choose a list",
     "s": {
       "types": "Website types",
       "fraud": "Fraud types",
       "payment": "Payment modes",
-      "links": "Link types between websites",
+      "links": "Links between websites",
       "status": "Status order",
-      "visits": "Visit outcomes",
-      "changes": "Monitoring change types",
+      "visits": "Visit results",
+      "changes": "Watchlist changes",
       "brands": "Brands and allow list"
     },
     "from_ps": "Exact words and order from the problem statement, section",
     "tamil_draft": "The Tamil words are drafts.",
     "fraud_src": "From the owner's list of 13 Dec 2026, based on NCRP names.",
-    "links_src": "Strong links group websites into a campaign; weak links are shown but never group them (decision C40).",
-    "status_src": "When several apply, the highest is shown first. Previously reported stays above the allow list (decision C23e).",
+    "links_src": "A strong link puts websites in one linked scam. A weak link is shown but never groups them.",
+    "status_src": "When several apply, the highest is shown first. Previously reported stays above the allow list.",
     "visits_src": "Success, the 10 failure types in PS order, then 4 system outcomes. A failed visit is Unknown, not safe.",
-    "levels_are": "The alert levels are",
+    "levels_are": "The levels are THADAM starting values.",
     "brands_src": "Brands and their genuine sites, used to find look-alikes. Lab brands are marked SYNTHETIC.",
     "allow": "Allow list",
     "none": "None loaded.",
-    "note": "Changing a list needs the Wing's official version first (backend item B12).",
+    "note": "A list is changed only when the Wing gives its official version.",
     "yes": "Yes",
     "no": "No",
     "col": {
@@ -1983,7 +2204,7 @@
       "name": "Name",
       "meaning": "Meaning",
       "strength": "Strength",
-      "level": "Alert level",
+      "level": "Level",
       "brand": "Brand",
       "sector": "Sector",
       "genuine": "Genuine sites",

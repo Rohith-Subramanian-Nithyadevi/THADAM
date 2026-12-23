@@ -127,7 +127,7 @@ describe('Hash and evidence card', () => {
     const a = screen.getByRole('link', { name: 'Download' })
     expect(a.getAttribute('href')).toBe(`/api/v1/blobs/${SHA}`)
     expect(screen.getByText('12,345 bytes')).toBeTruthy()
-    expect(screen.getByText('Every download is recorded in the audit log.')).toBeTruthy()
+    expect(screen.getByText('Every download is recorded in the activity log.')).toBeTruthy()
   })
 })
 

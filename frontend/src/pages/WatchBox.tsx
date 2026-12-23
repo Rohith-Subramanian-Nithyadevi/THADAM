@@ -23,25 +23,23 @@ export default function WatchBox({ site, me, onSessionEnded }: { site: number; m
     void state.reload()
   }
   return (
-    <div className="box">
-      <h3>{t('monitoring.box_title')}</h3>
-      {target ? (
-        <p>{t('monitoring.box_watched', { tier: t(`monitoring.tier.${target.tier}`), next: when(target.next_due_at) })}</p>
-      ) : (
-        <>
-          <p>{t('monitoring.box_not')}</p>
-          {officer && (
-            <p>
-              <label htmlFor="watch-tier">{t('monitoring.col.tier')}</label>{' '}
-              <select id="watch-tier" value={tier} onChange={(e) => setTier(e.target.value as Tier)}>
+    <section className="box panel" aria-labelledby="watch-title">
+      <h2 id="watch-title">{t('monitoring.box_title')}</h2>
+      <div className="body">
+        <p>{target ? t('monitoring.box_watched', { tier: t(`monitoring.tier.${target.tier}`), next: when(target.next_due_at) }) : t('monitoring.box_not')}</p>
+        {!target && officer && (
+          <div className="watchrow">
+            <div>
+              <label htmlFor="watch-tier">{t('monitoring.box_how')}</label>
+              <select id="watch-tier" className="field" value={tier} onChange={(e) => setTier(e.target.value as Tier)}>
                 {(['hourly', 'daily', 'weekly'] as Tier[]).map((k) => <option key={k} value={k}>{t(`monitoring.tier.${k}`)}</option>)}
-              </select>{' '}
-              <button type="button" className="act" onClick={() => void start()}>{t('monitoring.watch')}</button>
-            </p>
-          )}
-          {error && <p className="err" role="alert">{error}</p>}
-        </>
-      )}
-    </div>
+              </select>
+            </div>
+            <button type="button" className="act" onClick={() => void start()}>{t('monitoring.watch')}</button>
+          </div>
+        )}
+        {error && <p className="err" role="alert">{error}</p>}
+      </div>
+    </section>
   )
 }

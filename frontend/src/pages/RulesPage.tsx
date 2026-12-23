@@ -7,7 +7,10 @@ import type { Me } from '../api'
 import { activate, backTest, listConfigs, readConfig, saveDraft, type BackTest, type Config, type ConfigRow } from '../rules'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import { Badge, type Tone } from '../ui/Badge'
 import { PageHead, WithInfo } from '../ui/Info'
+
+const TONE: Record<string, Tone> = { active: 'ok', draft: 'wait' }
 
 export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnded: () => void }) {
   const { t, i18n } = useTranslation()
@@ -59,8 +62,12 @@ export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnd
     void list.reload()
     void show(id, true)
   }
-  const title = (code: string, en: string, ta: string) => `${code} ${i18n.language === 'ta' ? ta : en}`
+  const title = (en: string, ta: string) => (i18n.language === 'ta' ? ta : en)
   const cfg = edit ?? open?.config
+  const place = (x: { rank: number; level: string | null; pct: string | number | null }) => (
+    <><b>{x.level ? t(`rules.level.${x.level}`, { defaultValue: x.level }) : t('rules.no_level')}</b>
+      <div className="small">{t('rules.place', { rank: x.rank, pct: x.pct ?? '-' })}</div></>
+  )
 
   return (
     <>
@@ -75,21 +82,23 @@ export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnd
               <th scope="col">{t('rules.col.by')}</th><th scope="col"><span className="sr-only">{t('rules.col.open')}</span></th></tr></thead>
             <tbody>{list.data?.configs.map((c) => (
               <tr key={c.id}>
-                <td>{c.version}</td><td>{t(`rules.state.${c.state}`)}</td><td>{c.note}</td>
-                <td className="small">{c.authored_by ?? t('rules.shipped')}{c.activated_by ? <> · {t('rules.activated_by', { who: c.activated_by, at: when(c.activated_at ?? '') })}</> : null}</td>
-                <td><button type="button" className="linkish" aria-label={t('rules.open_v', { v: c.version })} onClick={() => void show(c.id)}>{t('rules.col.open')}</button></td>
+                <td><b>{c.version}</b></td><td><Badge tone={TONE[c.state] ?? 'unknown'}>{t(`rules.state.${c.state}`)}</Badge></td><td>{c.note}</td>
+                <td>{c.authored_by ?? t('rules.shipped')}{c.activated_by ? <div className="small">{t('rules.activated_by', { who: c.activated_by, at: when(c.activated_at ?? '') })}</div> : null}</td>
+                <td className="acts"><button type="button" className="mini" aria-pressed={open?.id === c.id} aria-label={t('rules.open_v', { v: c.version })} onClick={() => void show(c.id)}>{t('rules.col.open')}</button></td>
               </tr>))}</tbody>
           </table>
         </div>
       </Loading>
       {open && cfg && (
         <section aria-labelledby="rc-h">
+          <div className="partline rc">
           <h2 className="part" id="rc-h">{edit ? t('rules.new_draft', { v: open.version }) : t('rules.version', { v: open.version, state: t(`rules.state.${open.state}`) })}</h2>
-          <p className="rowacts">
+          <div className="tools">
             {me.role === 'admin' && !edit && <button type="button" className="plain" onClick={() => { reset(); setEdit(structuredClone(open.config)); setNote('') }}>{t('rules.copy')}</button>}
             {open.state === 'draft' && !edit && <button type="button" className="plain" onClick={() => void runTest(open.id)}>{t('rules.back_test')}</button>}
             {open.state === 'draft' && !edit && me.role === 'reviewer' && <button type="button" className="act" onClick={() => void turnOn(open.id)}>{t('rules.activate')}</button>}
-          </p>
+          </div>
+          </div>
         {test && (
           <section aria-labelledby="bt-h">
             <WithInfo about={t('rules.title')} info={t('rules.bt_note')}><h2 className="part" id="bt-h">{t('rules.bt_title', { d: test.draft.version, a: test.active.version })}</h2></WithInfo>
@@ -100,44 +109,49 @@ export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnd
                 <thead><tr><th scope="col">{t('rules.col.website')}</th><th scope="col">{t('rules.col.now')}</th><th scope="col">{t('rules.col.draft')}</th><th scope="col">{t('rules.col.move')}</th></tr></thead>
                 <tbody>{[...test.sites].sort((a, b) => Number(b.level_changed) - Number(a.level_changed) || Math.abs(b.rank_change) - Math.abs(a.rank_change) || a.now.rank - b.now.rank).map((s) => (
                   <tr key={s.website_id}>
-                    <td className="mono">{s.website}</td>
-                    <td>#{s.now.rank} · {s.now.level ? t(`rules.level.${s.now.level}`, { defaultValue: s.now.level }) : t('rules.no_level')} · {s.now.pct ?? '-'} %</td>
-                    <td>#{s.draft.rank} · {s.draft.level ? t(`rules.level.${s.draft.level}`, { defaultValue: s.draft.level }) : t('rules.no_level')} · {s.draft.pct ?? '-'} %</td>
-                    <td>{s.rank_change > 0 ? t('rules.up', { n: s.rank_change }) : s.rank_change < 0 ? t('rules.down', { n: -s.rank_change }) : t('rules.same')}{s.level_changed ? <b> · {t('rules.level_changed')}</b> : null}</td>
+                    <td className="wrap">{s.website}</td>
+                    <td>{place(s.now)}</td>
+                    <td>{place(s.draft)}</td>
+                    <td>{s.rank_change > 0 ? t('rules.up', { n: s.rank_change }) : s.rank_change < 0 ? t('rules.down', { n: -s.rank_change }) : t('rules.same')}{s.level_changed ? <div><b>{t('rules.level_changed')}</b></div> : null}</td>
                   </tr>))}</tbody>
               </table>
             </div>
           </section>
         )}
+          {edit && (
+            <form className="box body rcwhy" onSubmit={(e) => { e.preventDefault(); void save() }}>
+              <label htmlFor="rc-note">{t('rules.note')}</label>
+              <textarea id="rc-note" className="field" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+              <div className="rowacts">
+                <button type="submit" className="act">{t('rules.save')}</button>
+                <button type="button" className="plain" onClick={() => { setEdit(null); reset() }}>{t('rules.cancel')}</button>
+              </div>
+            </form>
+          )}
           <h3>{t('rules.levels')}</h3>
-          <div className="rowacts">{cfg.levels.map((lv, i) => (
-            <label key={lv.level}>{t(`rules.level.${lv.level}`, { defaultValue: lv.level })} {t('rules.starts')}{' '}
+          <div className="box levels">{cfg.levels.map((lv, i) => (
+            <div key={lv.level}>
+              <span className={`badge lv-${lv.level}`}>{t(`rules.level.${lv.level}`, { defaultValue: lv.level })}</span>
               {edit && i > 0
-                ? <input type="text" inputMode="decimal" size={5} value={String(lv.min_pct)} aria-label={t('rules.min_of', { level: lv.level })}
-                    onChange={(e) => { const c = structuredClone(edit); c.levels[i].min_pct = /^\d+$/.test(e.target.value) ? Number(e.target.value) : e.target.value; setEdit(c) }} />
-                : String(lv.min_pct)} %</label>))}</div>
+                ? <span>{t('rules.starts')} <input type="text" className="field" inputMode="decimal" size={5} value={String(lv.min_pct)} aria-label={t('rules.min_of', { level: t(`rules.level.${lv.level}`, { defaultValue: lv.level }) })}
+                    onChange={(e) => { const c = structuredClone(edit); c.levels[i].min_pct = /^\d+$/.test(e.target.value) ? Number(e.target.value) : e.target.value; setEdit(c) }} /> %</span>
+                : <span>{t('rules.starts')} {String(lv.min_pct)} %</span>}
+            </div>))}</div>
+          <h3>{t('rules.rules')}</h3>
           <div className="box list">
             <table aria-label={t('rules.rules')}>
               <thead><tr><th scope="col">{t('rules.col.rule')}</th><th scope="col">{t('rules.col.weight')}</th><th scope="col">{t('rules.col.built')}</th></tr></thead>
               <tbody>{cfg.rules.map((r, i) => (
                 <tr key={r.code}>
-                  <td>{title(r.code, r.title_en, r.title_ta)}</td>
+                  <td><span className="small code">{r.code}</span> {title(r.title_en, r.title_ta)}</td>
                   <td>{edit
-                    ? <input type="number" min={1} max={10} value={r.weight} aria-label={t('rules.weight_of', { code: r.code })}
+                    ? <input type="number" className="field weight" min={1} max={10} value={r.weight} aria-label={t('rules.weight_of', { code: r.code })}
                         onChange={(e) => { const c = structuredClone(edit); c.rules[i].weight = Number(e.target.value); setEdit(c) }} />
                     : r.weight}</td>
-                  <td>{r.detector === 'not_built' ? t('rules.not_built') : t('rules.built')}</td>
+                  <td>{r.detector === 'not_built' ? <Badge tone="unknown">{t('rules.not_built')}</Badge> : t('rules.built')}</td>
                 </tr>))}</tbody>
             </table>
           </div>
-          {edit && (
-            <p>
-              <label htmlFor="rc-note">{t('rules.note')}</label><br />
-              <textarea id="rc-note" rows={2} cols={60} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /><br />
-              <button type="button" className="act" onClick={() => void save()}>{t('rules.save')}</button>{' '}
-              <button type="button" className="plain" onClick={() => { setEdit(null); reset() }}>{t('rules.cancel')}</button>
-            </p>
-          )}
         </section>
       )}
     </>

@@ -288,7 +288,9 @@ def view(conn, settings, notice_id: int) -> dict | None:
                      "ON u.id = a.checker_id WHERE a.subject_type = 'notice' AND a.subject_id = %s ORDER BY a.id DESC "
                      "LIMIT 1", (notice_id,)).fetchone()
     items = conn.execute("SELECT i.record_id, i.bundle_id, app.approved_decision(i.record_id) IS NOT DISTINCT FROM "
-                         "i.decision_id FROM app.notice_item i WHERE i.notice_id = %s ORDER BY 1",
+                         "i.decision_id, c.ncrp_ack_no, x.value_norm FROM app.notice_item i JOIN app.record r ON r.id = i.record_id "
+                         "JOIN app.complaint c ON c.id = r.complaint_id JOIN app.indicator x ON x.id = r.indicator_id "
+                         "WHERE i.notice_id = %s ORDER BY 1",
                          (notice_id,)).fetchall()
     store = BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes)
     state = a[0] if a else ("awaiting_approval" if r[7] else "failed" if r[10] == "failed" else "preparing")
@@ -296,7 +298,8 @@ def view(conn, settings, notice_id: int) -> dict | None:
             "provisions_source": r[5], "state": state, "docx_sha256": r[7], "pdf_sha256": r[8], "rendered_at": r[9],
             "error": r[11] if state == "failed" else None,
             "approval": None if a is None else {"decision": a[0], "by": a[1], "at": a[2], "remark": a[3]},
-            "records": [{"record_id": i[0], "bundle_id": i[1], "still_current": i[2]} for i in items],
+            "records": [{"record_id": i[0], "bundle_id": i[1], "still_current": i[2], "ack_no": i[3],
+                         "website": i[4]} for i in items],
             "content": json.loads(b"".join(store.read_verified(r[6])))}
 
 

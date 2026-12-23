@@ -394,7 +394,9 @@ def test_no_approval_after_a_newer_decision_or_before_the_files(ready, client, c
     decide(client, ready, website_type="fake_loan")
     as_user(client, people["r2"], clock)
     assert approve(client, nid) == (409, "record_has_a_newer_decision")
-    assert client.get(f"{API}/notices/{nid}").json()["records"][0]["still_current"] is False
+    row = client.get(f"{API}/notices/{nid}").json()["records"][0]
+    assert row["still_current"] is False
+    assert row["ack_no"].startswith("SYNTHETIC-") and row["website"]          # the list names them, not numbers
     assert approve(client, nid, "returned", remark="SYNTHETIC: decide again")[0] == 201
 
 

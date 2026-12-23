@@ -56,8 +56,8 @@ export default function EvidencePage({ me }: { me: Me }) {
       key: 'case', header: t('evidence.col.case'),
       cell: (b) => (
         <>
-          <Link to={href('case', { id: b.record_id })}>{t('evidence.case', { ack: b.ncrp_ack_no })}</Link>
-          <div className="small mono wrap">{b.website}</div>
+          <Link to={`${href('case', { id: b.record_id })}?tab=evidence`} className="wrap">{b.website}</Link>
+          <div className="small">{b.ncrp_ack_no}</div>
         </>
       ),
     },
@@ -67,16 +67,16 @@ export default function EvidencePage({ me }: { me: Me }) {
       cell: (b) => (b.notice ? <span className="mono">{b.notice.ref_no}</span> : <span className="small">{t('evidence.no_notice')}</span>),
     },
     {
-      key: 'do', header: t('evidence.col.do'),
+      key: 'do', width: '30%', header: t('evidence.col.do'),
       cell: (b) => {
         const c = checked[b.id]
         return (
           <>
             <div className="rowacts">
-              <button type="button" className="linkish" aria-label={t('evidence.check_one', { id: b.id })}
+              <button type="button" className="mini" aria-label={t('evidence.check_one', { id: b.id })}
                 onClick={() => check.mutate(b.id)}>{t('case.b.verify')}</button>
-              <a href={`/api/v1/evidence-bundles/${b.id}/download`} download aria-label={t('evidence.zip_one', { id: b.id })}>{t('case.b.download')}</a>
-              <a href={`/api/v1/evidence-bundles/${b.id}/certificate.docx`} download aria-label={t('evidence.cert_one', { id: b.id })}>{t('evidence.cert')}</a>
+              <a className="file" href={`/api/v1/evidence-bundles/${b.id}/download`} download aria-label={t('evidence.zip_one', { id: b.id })}>{t('case.b.download')}</a>
+              <a className="file" href={`/api/v1/evidence-bundles/${b.id}/certificate.docx`} download aria-label={t('evidence.cert_one', { id: b.id })}>{t('evidence.cert')}</a>
             </div>
             {typeof c === 'string' && <p className="err" role="alert">{c}</p>}
             {c && typeof c !== 'string' && (c.valid
@@ -95,7 +95,7 @@ export default function EvidencePage({ me }: { me: Me }) {
   return (
     <div className={s.page}>
       <PageHead title={t('evidence.title')} info={[t('evidence.what'), t('evidence.how'), t('evidence.note')]}>
-        <Link to={href('verify')}>{t('evidence.verify_link')}</Link>
+        <Link to={href('verify')} className="go">{t('evidence.verify_link')}</Link>
       </PageHead>
       <form className="filters" role="search" onSubmit={submit} aria-label={t('evidence.find')}>
         <div className="wide">

@@ -281,7 +281,7 @@ describe('Notice steps (S12)', () => {
       } })
     const steps = await screen.findByRole('list', { name: 'Steps for a draft notice' })
     const items = within(steps).getAllByRole('listitem')
-    expect(items.map((li) => li.querySelector('b')?.textContent)).toEqual(['1. Decision approved by a second person', '2. Evidence sealed',
+    expect(items.map((li) => li.querySelector('b')?.textContent)).toEqual(['1. Decision approved by a second person', '2. Evidence file created',
       '3. Details', '4. Check', '5. Approval by a third person', '6. Files'])
     expect(items[0].textContent).toContain('(done)')
     expect(items[0].textContent).toContain('Approved by demo.reviewer1')
@@ -334,13 +334,13 @@ describe('Evidence (S13)', () => {
       [BUNDLES()]: [{ total: 2, offset: 0, limit: 50, bundles: [B(4, { notice: { id: 2, ref_no: 'THADAM-DRAFT-2026-000002' } }), B(3)] }, 200],
       'POST /api/v1/evidence-bundles/3/verify': [{ valid: false, files_checked: 4, problems: [{ file: 'files/screenshot.png', problem: 'was changed' }] }, 200],
     })
-    const table = await screen.findByRole('table', { name: 'Sealed evidence bundles' })
-    expect(screen.getByText('2 bundles')).toBeTruthy()
+    const table = await screen.findByRole('table', { name: 'Evidence files' })
+    expect(screen.getByText('2 evidence files')).toBeTruthy()
     expect(within(table).getByText('THADAM-DRAFT-2026-000002')).toBeTruthy()
-    expect(within(table).getAllByRole('link', { name: 'Case SYNTHETIC-202612131' })[0].getAttribute('href')).toBe('/case/1')
-    for (const a of within(table).getAllByRole('link')) expect(a.getAttribute('href')).not.toContain('quickprofit')
-    expect(within(table).getByRole('link', { name: 'Download bundle 3 as ZIP' }).getAttribute('href')).toBe('/api/v1/evidence-bundles/3/download')
-    await userEvent.setup().click(within(table).getByRole('button', { name: 'Check the seal of bundle 3' }))
+    expect(within(table).getAllByRole('link', { name: SITE })[0].getAttribute('href')).toBe('/case/1?tab=evidence')
+    for (const a of within(table).getAllByRole('link')) expect(a.getAttribute('href')).toMatch(/^\//) // never the website itself
+    expect(within(table).getByRole('link', { name: 'Download evidence file 3 as ZIP' }).getAttribute('href')).toBe('/api/v1/evidence-bundles/3/download')
+    await userEvent.setup().click(within(table).getByRole('button', { name: 'Check evidence file 3' }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('FAILED')
     expect(alert.textContent).toContain('files/screenshot.png')
@@ -348,7 +348,7 @@ describe('Evidence (S13)', () => {
 
   it('searches through the address; an Auditor may read it, an Admin may not', async () => {
     open('/evidence?find=quickprofit', { [BUNDLES('&find=quickprofit')]: [{ total: 0, offset: 0, limit: 50, bundles: [] }, 200] }, ME_AUDITOR)
-    expect(await screen.findByText('No bundle matches this search.')).toBeTruthy()
+    expect(await screen.findByText('No evidence file matches this search.')).toBeTruthy()
     cleanup()
     fetchMock.mockReset()
     open('/evidence', {}, ME_ADMIN)
@@ -359,7 +359,7 @@ describe('Evidence (S13)', () => {
   it('a failed list is an error, never "no bundles"', async () => {
     open('/evidence', { [BUNDLES()]: [{ detail: 'x' }, 500] }, ME_REVIEWER)
     expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.queryByText(/No bundle has been sealed yet/)).toBeNull()
+    expect(screen.queryByText(/No evidence file yet/)).toBeNull()
   })
 })
 
@@ -369,13 +369,12 @@ describe('Notices (S15)', () => {
     serve(fetchMock, { 'GET /api/v1/notices': [{ notices: [
       { id: 2, ref_no: 'THADAM-DRAFT-2026-000002', created_at: AT, created_by: 'demo.analyst1', template: 'financial', state: 'awaiting_approval', records: [{ record_id: 7, bundle_id: 1, still_current: true }] },
       { id: 1, ref_no: 'THADAM-DRAFT-2026-000001', created_at: AT, created_by: 'demo.analyst1', template: 'financial', state: 'approved', records: [{ record_id: 6, bundle_id: 2, still_current: true }] }] }, 200] })
-    render(<NoticesPage onOpenCase={() => undefined} onSessionEnded={() => undefined} />)
-    expect(await screen.findByText('1 draft waits for approval by a third person.')).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'approved' } })
+    render(<NoticesPage onSessionEnded={() => undefined} />)
+    expect(await screen.findByRole('button', { name: 'Waiting for approval (1)' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Draft approved, not issued (1)' }))
     expect(window.location.search).toBe('?state=approved')
     expect(within(screen.getByRole('table', { name: 'Draft notices' })).getAllByRole('row')).toHaveLength(2)
-    fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'failed' } })
-    expect(screen.getByText('No notice in this state.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Files could not be written/ })).toBeNull() // no empty choices
   })
 })
 
@@ -385,7 +384,7 @@ describe('Tamil', () => {
     open('/case/1?tab=evidence', { ...caseRoutes(1, approved(1)), 'GET /api/v1/records/1/evidence-bundles': [{ bundles: [] }, 200],
       'GET /api/v1/notices?record_id=1': [{ notices: [] }, 200] })
     expect(await screen.findByRole('list', { name: 'வரைவு அறிவிப்புக்கான படிகள்' })).toBeTruthy()
-    for (const english of ['Act', 'Notice steps', 'Seal evidence', 'Keyboard keys (?)', 'Supporting evidence (PNG, JPEG or PDF)', 'Details']) {
+    for (const english of ['Act', 'Notice steps', 'Create evidence file', 'Keyboard keys (?)', 'Supporting evidence (PNG, JPEG or PDF)', 'Details']) {
       expect(screen.queryByText(english)).toBeNull()
     }
   })

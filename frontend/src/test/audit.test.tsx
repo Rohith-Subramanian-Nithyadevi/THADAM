@@ -20,32 +20,32 @@ it('reads the log newest first, checks the chain and loads older entries', async
     'POST /api/v1/audit/verify': [{ valid: false, checked: 5, first_broken_seq: 1, problem: 'event_hash does not match' }, 200],
   })
   render(<AuditPage onSessionEnded={() => undefined} />)
-  const table = await screen.findByRole('table', { name: 'Audit entries' })
+  const table = await screen.findByRole('table', { name: 'Log entries' })
   expect(within(table).getAllByRole('row')).toHaveLength(3)
-  expect(within(table).getByText('THADAM (system)')).toBeTruthy()
+  expect(within(table).getByText('THADAM')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Show older entries' }))
   await vi.waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(4))
   expect(screen.queryByRole('button', { name: 'Show older entries' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Check the chain' }))
-  expect((await screen.findByRole('alert')).textContent).toBe('The chain is broken at entry 1: event_hash does not match')
-  fireEvent.change(screen.getByLabelText('Action starts with'), { target: { value: 'notice.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Check the log' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('The log was changed at entry 1: event_hash does not match')
+  fireEvent.change(screen.getByLabelText('Kind of action'), { target: { value: 'notice.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-  expect(await screen.findByText('notice.download')).toBeTruthy()
+  expect(await screen.findByLabelText('Downloaded a notice, entry 2')).toBeTruthy()
+  expect(screen.getByText('notice.download')).toBeTruthy() // the stored code stays one press away
   expect(screen.getByRole('link', { name: 'Download CSV' }).getAttribute('href')).toBe('/api/v1/audit/events.csv?action=notice.')
 })
 
 it('lists every notice with its state, cases and files', async () => {
-  const open = vi.fn()
   serve(fetchMock, { 'GET /api/v1/notices': [{ notices: [
-    { id: 2, ref_no: 'THADAM/N/2026/0002', created_at: '2026-12-17T10:00:00Z', created_by: 'analyst1', template: 't', state: 'approved', records: [{ record_id: 7, bundle_id: 1, still_current: false }] },
+    { id: 2, ref_no: 'THADAM/N/2026/0002', created_at: '2026-12-17T10:00:00Z', created_by: 'analyst1', template: 't', state: 'approved', records: [{ record_id: 7, bundle_id: 1, still_current: false, ack_no: 'SYNTHETIC-7', website: 'quickprofit-trade.test' }] },
     { id: 1, ref_no: 'THADAM/N/2026/0001', created_at: '2026-12-16T10:00:00Z', created_by: 'analyst1', template: 't', state: 'preparing', records: [{ record_id: 6, bundle_id: 2, still_current: true }] }] }, 200] })
-  render(<NoticesPage onOpenCase={open} onSessionEnded={() => undefined} />)
+  render(<NoticesPage onSessionEnded={() => undefined} />)
   const table = await screen.findByRole('table', { name: 'Draft notices' })
   expect(within(table).getByText('Draft approved, not issued')).toBeTruthy()
-  expect(within(table).getAllByRole('link', { name: 'DOCX' })).toHaveLength(1) // files only once written
-  expect(within(table).getByText(/case changed since/)).toBeTruthy()
-  fireEvent.click(within(table).getByRole('button', { name: 'Case 7' }))
-  expect(open).toHaveBeenCalledWith(7)
-  fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'preparing' } })
+  expect(within(table).getAllByRole('link', { name: /^Word file/ })).toHaveLength(1) // files only once written
+  expect(within(table).getByText('The decision changed after this draft')).toBeTruthy()
+  expect(within(table).getByRole('link', { name: 'quickprofit-trade.test' }).getAttribute('href')).toBe('/case/7?tab=evidence')
+  expect(within(table).getByText('SYNTHETIC-7')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Files being written (1)' }))
   expect(within(screen.getByRole('table', { name: 'Draft notices' })).getAllByRole('row')).toHaveLength(2)
 })

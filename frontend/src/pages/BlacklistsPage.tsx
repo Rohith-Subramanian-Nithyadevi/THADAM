@@ -50,7 +50,7 @@ export default function BlacklistsPage({ onSessionEnded }: { onSessionEnded: () 
     <>
       <PageHead title={t('blacklists.title')} info={[t('blacklists.what'), t('blacklists.next'), t('blacklists.local')]} />
       {error && <p className="err" role="alert">{error}</p>}
-      {done && <p className="small" role="status">{done}</p>}
+      {done && <p className="done" role="status">{done}</p>}
       <Loading state={state}>
         <div className="box list">
           <table>
@@ -64,12 +64,12 @@ export default function BlacklistsPage({ onSessionEnded }: { onSessionEnded: () 
                 <tr key={s.code}>
                   <td><b>{s.name}</b><div className="small">{s.licence_note}</div></td>
                   <td>{s.entries.toLocaleString('en-US')}</td>
-                  <td>{s.refreshed_at ? when(s.refreshed_at) : t('blacklists.never')}
+                  <td>{s.refreshed_at ? when(s.refreshed_at) : t(s.entries > 0 ? 'blacklists.idle' : 'blacklists.never')}
                     <div className="small">{t('blacklists.keeps', { n: s.ttl_hours })}</div>
                     {s.last_status && s.last_status !== 'ok' && <div className="warn2">{t('blacklists.failed', { why: s.last_detail ?? s.last_status })}</div>}</td>
                   <td><span className={`badge ${cls}`}>{t(`blacklists.${word}`)}</span></td>
                   <td className="acts">{s.authorised && (
-                    <button type="button" className="linkish" aria-label={t(s.enabled ? 'blacklists.switch_off_one' : 'blacklists.switch_on_one', { name: s.name })}
+                    <button type="button" className="mini" aria-label={t(s.enabled ? 'blacklists.switch_off_one' : 'blacklists.switch_on_one', { name: s.name })}
                       onClick={() => void flip(s)}>{t(s.enabled ? 'blacklists.switch_off' : 'blacklists.switch_on')}</button>)}</td>
                 </tr>
               )
