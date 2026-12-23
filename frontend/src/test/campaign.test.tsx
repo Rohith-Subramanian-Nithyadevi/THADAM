@@ -7,7 +7,7 @@ import { serve } from './fixtures'
 import type { Me } from '../api'
 
 const fetchMock = vi.fn()
-beforeEach(async () => { vi.stubGlobal('fetch', fetchMock); await i18n.changeLanguage('en') })
+beforeEach(async () => { vi.stubGlobal('fetch', fetchMock); window.history.replaceState(null, '', '/campaigns'); await i18n.changeLanguage('en') })
 afterEach(() => { cleanup(); fetchMock.mockReset(); vi.unstubAllGlobals() })
 
 const summary = { id: 1, code: 'CMP-2026-0001', status: 'open', websites: 2, complaints: 3, reported_amount: 1500, names: ['a.test', 'b.test'] }
@@ -24,11 +24,15 @@ it('shows why two websites are linked, and asks for a reason before a change', a
   fireEvent.click(await screen.findByRole('button', { name: 'CMP-2026-0001' }))
   const table = await screen.findByRole('table', { name: 'Why linked' })
   expect(within(table).getByText('Same payment ID')).toBeTruthy()
-  expect(within(table).getAllByText(/ring@labupi/)).toHaveLength(2)
+  // The shared value once, with both websites beside it, instead of once for every pair.
+  expect(within(table).getByText('ring@labupi')).toBeTruthy()
+  expect(within(table).getByText('a.test, b.test')).toBeTruthy()
+  expect(within(table).getAllByText(/complaint revision/)).toHaveLength(2)
   expect(screen.getByText(/not proof/)).toBeTruthy()
   expect(within(table).queryByText('Same server address')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Show 1 weak links' }))
   expect(within(table).getByText('Same server address')).toBeTruthy()
+  expect(window.location.search).toBe('?id=1')                       // the open group is in the address
   fireEvent.change(screen.getByLabelText('Take a website out'), { target: { value: '2' } })
   fireEvent.click(screen.getByRole('button', { name: 'Take out' }))
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Write a reason first.')
@@ -49,10 +53,10 @@ it('F24: a closed campaign shows the website that came back, the gap and the str
     reasons: [{ type: 'payment_id', label_en: 'Same payment ID', value: 'upi_vpa:ring@labupi' }] }
   serve(fetchMock, { 'GET /api/v1/campaigns': [{ campaigns: [closed] }, 200], 'GET /api/v1/campaigns/1': [{ ...detail, ...closed, leads: [lead] }, 200] })
   render(<CampaignsPage me={me('auditor')} onSessionEnded={() => undefined} />)
-  expect(await screen.findByText('1 re-emergence leads')).toBeTruthy()
+  expect(await screen.findByText('1 came back after action')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'CMP-2026-0001' }))
-  const box = await screen.findByRole('region', { name: 'Re-emergence leads' })
-  expect(within(box).getByText(/14 days after the campaign was marked Closed/)).toBeTruthy()
+  const box = await screen.findByRole('region', { name: 'Came back after action' })
+  expect(within(box).getByText(/14 days after it was marked Closed/)).toBeTruthy()
   expect(within(box).getByText('upi_vpa:ring@labupi')).toBeTruthy()
   fireEvent.click(within(box).getByRole('button', { name: /^About: / }))
   expect(screen.getByRole('note').textContent).toMatch(/not proof/)

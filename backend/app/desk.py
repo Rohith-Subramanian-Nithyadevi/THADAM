@@ -10,6 +10,7 @@ from datetime import timedelta
 
 import psycopg
 
+from app import worklist
 from app.triage_api import _work
 
 NEXT = 8       # complaints or approvals shown; the counts beside them always cover all of them
@@ -35,7 +36,9 @@ def analyst(conn: psycopg.Connection) -> dict:
                                         ORDER BY x.id DESC LIMIT 1) cr ON true
                  ORDER BY u.level DESC NULLS LAST, cr.fraud_amount DESC NULLS LAST, u.complaint_id DESC LIMIT {NEXT})
         SELECT t.record_id, t.rev, c.ncrp_ack_no, t.category, t.sub_category, t.fraud_amount, t.complaint_datetime,
-               t.incident_datetime, t.district, {_SITE}, t.level::text, t.returned, t.total
+               t.incident_datetime, t.district, {_SITE}, t.level::text, t.returned, t.total,
+               (SELECT count(DISTINCT r.complaint_id) FROM q JOIN app.record r ON r.id = q.id WHERE q.returned),
+               (SELECT count(DISTINCT r.complaint_id) FROM q JOIN app.record r ON r.id = q.id WHERE q.state = 'needs_examination')
           FROM top t JOIN app.complaint c ON c.id = t.complaint_id JOIN app.indicator i ON i.id = t.ind_id
          ORDER BY t.level DESC NULLS LAST, t.fraud_amount DESC NULLS LAST, t.complaint_id DESC""", _ALL).fetchall()
     keys = ("record_id", "revision_id", "ack_no", "category", "sub_category", "amount", "complaint_at", "incident_at",
@@ -43,7 +46,8 @@ def analyst(conn: psycopg.Connection) -> dict:
     out = [dict(zip(keys, r)) for r in rows]
     for x in out:
         x["amount"] = None if x["amount"] is None else str(x["amount"])
-    return {"complaints": rows[0][12] if rows else 0, "next": out,
+    return {"complaints": rows[0][12] if rows else 0, "returned": rows[0][13] if rows else 0,
+            "further": rows[0][14] if rows else 0, "next": out,
             "shared": _shared(conn, out[0]["revision_id"]) if out else None}
 
 
@@ -59,26 +63,13 @@ def _shared(conn, revision_id: int) -> dict | None:
 
 
 def reviewer(conn: psycopg.Connection, user_id) -> dict:
-    """Decisions waiting for a second officer, longest wait first. The same rule as the database's maker-checker
-    trigger: whoever decided on the record since its last approval may not approve it."""
-    rows = conn.execute(_work(False, True) + f""",
-        w AS (SELECT q.id, q.ind_id, q.level, d.id AS did FROM q JOIN d ON d.record_id = q.id WHERE q.step = 'to_approve'),
-        m AS (SELECT w.*, EXISTS (SELECT 1 FROM app.review_decision r WHERE r.record_id = w.id
-                    AND r.action NOT IN ('add_remark', 'record_evidence') AND r.decided_by = %(me)s
-                    AND r.id > coalesce((SELECT max(p.decision_id) FROM app.approval p WHERE p.subject_type = 'record'
-                                          AND p.subject_id = w.id AND p.decision = 'approved'), 0)) AS own FROM w),
-        n AS (SELECT count(*) FILTER (WHERE NOT own) AS can, count(*) FILTER (WHERE own) AS own FROM m)
-        SELECT n.can, n.own, m.id, {_SITE}, us.display_name,
-               rd.resulting_state::text, ty.label_ps, ty.label_ta, rd.decided_at, m.level::text
-          FROM n LEFT JOIN m ON NOT m.own LEFT JOIN app.review_decision rd ON rd.id = m.did
-          LEFT JOIN app.indicator i ON i.id = m.ind_id LEFT JOIN app.app_user us ON us.id = rd.decided_by
-          LEFT JOIN gov.website_type ty ON ty.code = rd.website_type_code
-         ORDER BY rd.decided_at NULLS LAST, m.id LIMIT {NEXT}""", {**_ALL, "me": user_id}).fetchall()
-    keys = ("record_id", "website", "decided_by", "state", "type_ps", "type_ta", "decided_at", "level")
+    """Decisions waiting for a second officer, longest wait first (worklist.approvals: one line per website)."""
+    got = worklist.approvals(conn, user_id, 0, NEXT)
     drafts = conn.execute("SELECT count(*) FROM cfg.rule_config WHERE state = 'draft' AND authored_by IS NOT NULL "
                           "AND authored_by <> %s", (user_id,)).fetchone()[0]
-    return {"can_approve": rows[0][0], "own_waiting": rows[0][1],
-            "approvals": [dict(zip(keys, r[2:])) for r in rows if r[2] is not None],
+    return {"can_approve": got["can_approve"], "own_waiting": got["own_waiting"],
+            "approvals": [a for a in got["approvals"] if not a["own"]],
+            "high": worklist.page(conn, "all", None, None, 0, 1, True)["counts"]["all"],
             "rule_drafts": drafts, "growing": _growing(conn)}
 
 

@@ -1,9 +1,10 @@
-// The frame around every screen (redesign 22 Dec): the menu on the left on navy, one line on top (search, internet mode,
-// text size, language, officer), the work area and the footer. Below 900 px the menu folds behind a button.
+// The frame around every screen (redesign 22 Dec): the menu and the signed-in officer on the left, one line on top (search,
+// internet mode, text size, language), the work area and the footer. Below 900 px the menu folds behind a button.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
+import { Info } from '../ui/Info'
 import { Link, navigate, useLocation } from './router'
 import { canOpen, href, menuFor, routeDef, settingsFor, type RouteName } from './routes'
 
@@ -101,7 +102,7 @@ export default function Shell({ networkMode, me, current, onSignOut, children }:
     <div className="app in">
       <a className="skip" href="#work">{t('nav.skip')}</a>
       <div className="side" data-open={open}>
-        {brand}
+        <div className="brand"><span className="word">{t('app.name')}</span><Info about={t('app.name')}><p>{t('app.tagline')}</p></Info></div>
         <button type="button" className="menu-btn" aria-expanded={open} aria-controls="menu" onClick={() => setOpen((o) => !o)}>{t('nav.menu')}</button>
         <nav id="menu" ref={navRef} aria-label={t('nav.label')}>
           {menuFor(me.role).map((r) => (
@@ -110,6 +111,11 @@ export default function Shell({ networkMode, me, current, onSignOut, children }:
             </Link>
           ))}
         </nav>
+        <div className="account" role="group" aria-label={t('header.account')}>
+          <b>{me.display_name}</b>
+          <span>{t(`roles.${me.role}`)}</span>
+          <button type="button" onClick={onSignOut}>{t('header.sign_out')}</button>
+        </div>
       </div>
       <div className="col">
         <header className="band">
@@ -120,8 +126,6 @@ export default function Shell({ networkMode, me, current, onSignOut, children }:
             )}
             {textSize}
             {lang}
-            <span className="me"><b>{me.display_name}</b><span className="role">{t(`roles.${me.role}`)}</span></span>
-            <button type="button" className="out" onClick={onSignOut}>{t('header.sign_out')}</button>
           </div>
         </header>
         {networkMode === 'lab' && (

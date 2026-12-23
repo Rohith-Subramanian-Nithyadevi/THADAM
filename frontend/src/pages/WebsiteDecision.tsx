@@ -51,7 +51,7 @@ export default function WebsiteSteps({ complaint, batch, me, onSessionEnded }: {
   )
 }
 
-function Check({ site }: { site: ComplaintSite }) {
+export function Check({ site }: { site: ComplaintSite }) {
   const { t } = useTranslation()
   const label = useLabel()
   // The stored reason names two kinds of report by their code; the same words as elsewhere are shown.
@@ -92,7 +92,9 @@ function Check({ site }: { site: ComplaintSite }) {
   )
 }
 
-function Decide({ complaint, batch, site, last, me, onSessionEnded }: {
+export function Decide({ complaint, batch, site, last, me, approveOnly = false, onSessionEnded }: {
+  /** On Approvals: no AI suggestion and no decision form, only the approval. */
+  approveOnly?: boolean
   complaint: number; batch: number; site: ComplaintSite; last: boolean; me: Me; onSessionEnded: () => void
 }) {
   const { t } = useTranslation()
@@ -110,7 +112,7 @@ function Decide({ complaint, batch, site, last, me, onSessionEnded }: {
   const following = next.data?.complaints.find((c) => c.id !== complaint)?.revision_id ?? null
   const done = () => {
     setAgain(false)
-    for (const k of ['record', 'complaint-sites', 'complaints', 'next-complaint']) void client.invalidateQueries({ queryKey: [k] })
+    for (const k of ['record', 'complaint-sites', 'complaints', 'next-complaint', 'approvals', 'dashboard']) void client.invalidateQueries({ queryKey: [k] })
   }
   return (
     <div className={`box body pad ${s.decide}`}>
@@ -119,22 +121,22 @@ function Decide({ complaint, batch, site, last, me, onSessionEnded }: {
           <ul>{site.records.map((r) => <li key={r.id}><Link to={href('case', { id: r.id })}>{r.value}</Link>: {t(`case.state.${r.state}`)}</li>)}</ul>
         </div>
       )}
-      <div className={s.state}>
+      {!approveOnly && <div className={s.state}>
         <h3>{site.site}</h3>
         <Badge tone={site.step === 'done' ? 'ok' : 'neutral'} family="review">{t(`list.status.${site.step}`)}</Badge>
         {record.decisions.length > 0 && <span>{t(`case.state.${record.state}`)}{record.website_type && <>: <b>{label.type(record.website_type)}</b></>}</span>}
-      </div>
+      </div>}
       {me.role !== 'auditor' && (
         <Approval record={record} me={me} onDone={done} onSessionEnded={onSessionEnded}
           send={(d, remark) => approveSite(complaint, record.id, d, remark)} />
       )}
-      <SuggestionBox record={record.id} me={me} onSessionEnded={onSessionEnded} />
-      {me.role !== 'auditor' && (site.step === 'to_decide' || again ? (
+      {!approveOnly && <SuggestionBox record={record.id} me={me} onSessionEnded={onSessionEnded} />}
+      {!approveOnly && me.role !== 'auditor' && (site.step === 'to_decide' || again ? (
         <DecisionForm key={record.decisions.length} record={record} next={last && following !== null ? { id: following, offset: 0 } : null}
           onNext={(to) => { done(); navigate(href('complaint', { id: to.id })) }} onDone={done} onSessionEnded={onSessionEnded}
           send={(body) => decideSite(complaint, record.id, body)} />
       ) : <button type="button" className="plain" onClick={() => setAgain(true)}>{t('steps.again')}</button>)}
-      {record.decisions.length + record.approvals.length > 0 && <History record={record} />}
+      {record.decisions.length + record.approvals.length > (approveOnly ? 1 : 0) && <History record={record} />}
     </div>
   )
 }

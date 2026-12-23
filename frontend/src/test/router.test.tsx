@@ -54,6 +54,8 @@ describe('route table', () => {
       health: ['analyst', 'reviewer', 'auditor', 'admin'],
       // Redesign part 2: one list of complaints, for the readers of case data; uploading stays with officers.
       complaints: ['analyst', 'reviewer', 'auditor'], intake: ['analyst', 'reviewer'],
+      // Redesign part 3: what waits for a second officer; the server lets only a Reviewer approve.
+      approvals: ['reviewer'],
       queue: ['analyst', 'reviewer', 'auditor'], case: ['analyst', 'reviewer', 'auditor'],
       campaigns: ['analyst', 'reviewer', 'auditor'], monitoring: ['analyst', 'reviewer', 'auditor'],
       verify: ['analyst', 'reviewer', 'auditor'], notices: ['analyst', 'reviewer', 'auditor'],
@@ -80,9 +82,9 @@ describe('route table', () => {
 
   it('builds one plain menu in the order of the work, only with what the role may open', () => {
     const names = (role: Role) => menuFor(role).map((r) => r.name)
-    const cases = ['queue', 'websites', 'identifiers', 'campaigns', 'monitoring', 'notices', 'evidence', 'reports']
+    const cases = ['websites', 'identifiers', 'campaigns', 'monitoring', 'notices', 'evidence', 'reports']
     expect(names('analyst')).toEqual(['today', 'complaints', ...cases, 'health'])
-    expect(names('reviewer')).toEqual(names('analyst'))
+    expect(names('reviewer')).toEqual(['today', 'complaints', 'approvals', ...cases, 'health'])
     expect(names('auditor')).toEqual(['today', 'complaints', ...cases, 'audit', 'health'])
     expect(names('admin')).toEqual(['today', 'reports', 'audit', 'users', 'health'])
   })
@@ -159,9 +161,9 @@ describe('new shell', () => {
   it('has no group labels, and marks the list while a case is open', async () => {
     open(ME_AUDITOR, '/case/5')
     const nav = await screen.findByRole('navigation', { name: 'Main menu' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Complaints', 'To decide', 'Websites', 'Scam details',
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Complaints', 'Websites', 'Scam details',
       'Linked scams', 'Watchlist', 'Notices', 'Evidence', 'Reports', 'Activity log', 'Settings'])
-    expect(within(nav).getByRole('link', { name: 'To decide' }).getAttribute('aria-current')).toBe('page')
+    expect(within(nav).getByRole('link', { name: 'Complaints' }).getAttribute('aria-current')).toBe('page')
   })
 
   it('the folded menu opens and closes with its button, and closes after a choice', async () => {

@@ -133,11 +133,17 @@ describe('Review queue (S10)', () => {
   })
 })
 
+/** The place in the list ("Case 2 of 3") is shown only for a case opened from that list. */
+async function fromList(id: number, routes: Record<string, Reply>) {
+  open('/queue', routes)
+  await userEvent.click((await screen.findAllByRole('link', { name: /Open/ })).find((a) => a.getAttribute('href') === `/case/${id}`)!)
+}
+
 describe('Review workspace (S11)', () => {
   const three = { [Q()]: [list([row(1), row(2), row(3)]), 200] as Reply }
 
   it('says where the case is in the list and steps through it with buttons and J / K', async () => {
-    open('/case/2', { ...three, ...caseRoutes(2), ...caseRoutes(1), ...caseRoutes(3) })
+    await fromList(2, { ...three, ...caseRoutes(2), ...caseRoutes(1), ...caseRoutes(3) })
     await screen.findByRole('heading', { level: 1, name: 'site2.test' })
     expect(await screen.findByText('Case 2 of 3 in “To decide”')).toBeTruthy()
     const user = userEvent.setup()
@@ -187,7 +193,7 @@ describe('Review workspace (S11)', () => {
   })
 
   it('a number picks a decision; Ctrl+Enter saves it and opens the next case', async () => {
-    open('/case/1', { ...three, ...caseRoutes(1), ...caseRoutes(2),
+    await fromList(1, { ...three, ...caseRoutes(1), ...caseRoutes(2),
       'POST /api/v1/records/1/decisions': [{ decision_id: 3, state: 'needs_examination' }, 201] })
     await screen.findByRole('table', { name: 'Red flags' })
     await screen.findByText('Case 1 of 3 in “To decide”')

@@ -5,7 +5,12 @@ import type { Me } from '../api'
 import { changeCampaign, getCampaign, listCampaigns, type CampaignDetail, type CampaignLink, type LinkProof } from '../campaigns'
 import { when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
+import { Link, setSearch, useLocation } from '../app/router'
+import { href } from '../app/routes'
 import { PageHead, WithInfo } from '../ui/Info'
+import css from './Campaigns.module.css'
+
+const DRAWN = 8   // more websites than this and the lines and names cover each other
 
 // A small fixed drawing: websites on a circle, strong links solid, weak links dashed. The table below says the same
 // thing in words, so the drawing is decoration for screen readers.
@@ -40,13 +45,39 @@ function Graph({ c }: { c: CampaignDetail }) {
   )
 }
 
-function Proof({ p, name }: { p: LinkProof; name: string }) {
+/** One thing that websites share, with every website that has it: 20 rows instead of one row for each of 204 pairs. */
+interface Shared { key: string; type: string; strength: CampaignLink['strength']; en: string; ta: string; value: string | null; sites: Map<number, { name: string; proof: LinkProof }> }
+function shared(links: CampaignLink[]): Shared[] {
+  const by = new Map<string, Shared>()
+  for (const l of links) {
+    const same = l.a.proof.value === l.b.proof.value
+    const key = same ? `${l.type}|${l.a.proof.value}` : `${l.type}|${l.a.id}|${l.b.id}`
+    const row = by.get(key) ?? { key, type: l.type, strength: l.strength, en: l.label_en, ta: l.label_ta, value: same ? l.a.proof.value : null, sites: new Map() }
+    for (const e of [l.a, l.b]) if (!row.sites.has(e.id)) row.sites.set(e.id, { name: e.name, proof: e.proof })
+    by.set(key, row)
+  }
+  return [...by.values()].sort((x, y) => (x.strength === y.strength ? y.sites.size - x.sites.size : x.strength === 'strong' ? -1 : 1))
+}
+
+/** Events that say the same thing at the same minute are one line with their number. */
+function repeated(history: CampaignDetail['history']): [CampaignDetail['history'][number], number][] {
+  const out: [CampaignDetail['history'][number], number][] = []
+  for (const h of history) {
+    const last = out.at(-1)
+    const same = (x: typeof h) => [x.kind, x.by, x.detail.reason, when(x.at)].join('|')
+    if (last && same(last[0]) === same(h)) last[1] += 1
+    else out.push([h, 1])
+  }
+  return out
+}
+
+function Proof({ p, name, value }: { p: LinkProof; name: string; value: boolean }) {
   const { t } = useTranslation()
   return (
-    <div className="small">
-      <b>{name}</b>: {p.value} <span>({t(`campaigns.source.${p.source}`, { defaultValue: p.source })}
-      {p.capture_id ? ` ${p.capture_id}` : p.revision_id ? ` ${p.revision_id}` : p.snapshot_id ? ` ${p.snapshot_id}` : ''})</span>
-    </div>
+    <li className="small">
+      <b>{name}</b>{value ? `: ${p.value}` : ''} ({t(`campaigns.source.${p.source}`, { defaultValue: p.source })}
+      {p.capture_id ? ` ${p.capture_id}` : p.revision_id ? ` ${p.revision_id}` : p.snapshot_id ? ` ${p.snapshot_id}` : ''})
+    </li>
   )
 }
 
@@ -80,18 +111,22 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
   }
   const weak = c?.links.filter((l) => l.strength === 'weak').length ?? 0
   const links = c?.links.filter((l) => showWeak || l.strength === 'strong') ?? []
-  const label = (l: CampaignLink) => (i18n.language === 'ta' ? l.label_ta : l.label_en)
 
   return (
     <Loading state={state}>
       {c && (
-        <section aria-labelledby="camp-h">
-          <h2 className="part" id="camp-h">{c.code}: {t('campaigns.summary', { websites: c.websites, complaints: c.complaints })}</h2>
-          <p className="small">{t(`campaigns.status.${c.status}`)} · {t('campaigns.amount', { amount: c.reported_amount.toLocaleString('en-IN') })}</p>
-          <p className="small">{t('campaigns.lead')}</p>
+        <section className={css.detail} aria-label={c.code}>
+          <PageHead title={c.code} info={[t('campaigns.what'), t('campaigns.legend')]}
+            tag={t(`campaigns.status.${c.status}`)} />
+          <dl className={`box ${css.strip}`}>
+            <div><dt>{t('campaigns.col.websites')}</dt><dd>{c.websites.toLocaleString('en-IN')}</dd></div>
+            <div><dt>{t('campaigns.col.complaints')}</dt><dd>{c.complaints.toLocaleString('en-IN')}</dd></div>
+            <div><dt>{t('campaigns.col.amount')}</dt><dd>₹{c.reported_amount.toLocaleString('en-IN')}</dd></div>
+          </dl>
+          <p>{t('campaigns.lead')}</p>
           {(c.leads ?? []).length > 0 && (
             <div className="box" role="region" aria-label={t('campaigns.reemerged_title')}>
-              <WithInfo about={t('campaigns.reemerged_title')} info={t('campaigns.reemerged_what')}><h3>{t('campaigns.reemerged_title')}</h3></WithInfo>
+              <WithInfo about={t('campaigns.reemerged_title')} info={t('campaigns.reemerged_what')}><h2>{t('campaigns.reemerged_title')}</h2></WithInfo>
               <ul>{c.leads.map((l) => (
                 <li key={l.id}>
                   <span className="mono">{l.website}</span>: {t('campaigns.reemerged_gap', { days: l.gap_days, status: t(`campaigns.status.${l.campaign_status}`) })}
@@ -100,17 +135,19 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
               ))}</ul>
             </div>
           )}
-          <Graph c={c} />
+          {c.members.length <= DRAWN && <Graph c={c} />}
           <div className="box list">
-            <table aria-label={t('campaigns.links')}>
+            <table aria-label={t('campaigns.links')} className={css.shared}>
               <thead><tr>
-                <th scope="col">{t('campaigns.col.pair')}</th><th scope="col">{t('campaigns.col.why')}</th>
+                <th scope="col">{t('campaigns.col.why')}</th><th scope="col">{t('campaigns.col.pair')}</th>
                 <th scope="col">{t('campaigns.col.proof')}</th></tr></thead>
-              <tbody>{links.map((l) => (
-                <tr key={`${l.a.id}-${l.b.id}-${l.type}`}>
-                  <td>{l.a.name}<br />{l.b.name}</td>
-                  <td>{label(l)}<div><span className={`badge ${l.strength === 'strong' ? 'lv-medium' : 'st-unknown'}`}>{t(`campaigns.${l.strength}`)}</span></div></td>
-                  <td><Proof p={l.a.proof} name={l.a.name} /><Proof p={l.b.proof} name={l.b.name} /></td>
+              <tbody>{shared(links).map((r) => (
+                <tr key={r.key}>
+                  <td>{i18n.language === 'ta' ? r.ta : r.en}{r.value && <div><b>{r.value}</b></div>}
+                    {r.strength === 'weak' && <div><span className="badge st-unknown">{t('campaigns.weak')}</span></div>}</td>
+                  <td>{[...r.sites.values()].map((x) => x.name).join(', ')}</td>
+                  <td><details><summary>{t('campaigns.seen', { n: r.sites.size })}</summary>
+                    <ul>{[...r.sites].map(([id, x]) => <Proof key={id} p={x.proof} name={x.name} value={r.value === null} />)}</ul></details></td>
                 </tr>
               ))}</tbody>
             </table>
@@ -120,45 +157,55 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
               {t(showWeak ? 'campaigns.hide_weak' : 'campaigns.show_weak', { n: weak })}</button></p>
           )}
           {officer && (
-            <div className="box">
-              <label htmlFor="camp-reason">{t('campaigns.reason')}</label>
-              <input id="camp-reason" type="text" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-              {error && <p className="err" role="alert">{error}</p>}
-              <p>
-                <label htmlFor="camp-site">{t('campaigns.take_out')}</label>{' '}
-                <select id="camp-site" value={website} onChange={(e) => setWebsite(e.target.value)}>
-                  <option value="">{t('campaigns.choose')}</option>
-                  {c.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </select>{' '}
-                <button type="button" className="act" disabled={!website}
-                  onClick={() => void act(`${c.id}/split`, { website_id: Number(website) })}>{t('campaigns.do_split')}</button>
-              </p>
-              {others.length > 0 && (
-                <p>
-                  <label htmlFor="camp-other">{t('campaigns.join_with')}</label>{' '}
-                  <select id="camp-other" value={other} onChange={(e) => setOther(e.target.value)}>
+            <details className="fold">
+              <summary>{t('campaigns.correct')}</summary>
+              <div className={css.rows}>
+                <div className={css.wide}>
+                  <label htmlFor="camp-reason">{t('campaigns.reason')}</label>
+                  <input id="camp-reason" className="field" type="text" maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+                  {error && <p className="err" role="alert">{error}</p>}
+                </div>
+                <div className={css.row}>
+                  <label htmlFor="camp-site">{t('campaigns.take_out')}</label>
+                  <select id="camp-site" className="field" value={website} onChange={(e) => setWebsite(e.target.value)}>
                     <option value="">{t('campaigns.choose')}</option>
-                    {others.map((o) => <option key={o.id} value={o.id}>{o.code}</option>)}
-                  </select>{' '}
-                  <button type="button" className="act" disabled={!other}
-                    onClick={() => void act('merge', { campaign_ids: [c.id, Number(other)] })}>{t('campaigns.do_merge')}</button>
-                </p>
-              )}
-              <p>
-                <label htmlFor="camp-status">{t('campaigns.set_status')}</label>{' '}
-                <select id="camp-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-                  <option value="">{t('campaigns.choose')}</option>
-                  {['open', 'actioned', 'closed'].filter((s) => s !== c.status).map((s) => <option key={s} value={s}>{t(`campaigns.status.${s}`)}</option>)}
-                </select>{' '}
-                <button type="button" className="act" disabled={!status}
-                  onClick={() => void act(`${c.id}/status`, { status })}>{t('campaigns.do_status')}</button>
-              </p>
-            </div>
+                    {c.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                  <button type="button" className="plain" disabled={!website}
+                    onClick={() => void act(`${c.id}/split`, { website_id: Number(website) })}>{t('campaigns.do_split')}</button>
+                </div>
+                {others.length > 0 && (
+                  <div className={css.row}>
+                    <label htmlFor="camp-other">{t('campaigns.join_with')}</label>
+                    <select id="camp-other" className="field" value={other} onChange={(e) => setOther(e.target.value)}>
+                      <option value="">{t('campaigns.choose')}</option>
+                      {others.map((o) => <option key={o.id} value={o.id}>{o.code}</option>)}
+                    </select>
+                    <button type="button" className="plain" disabled={!other}
+                      onClick={() => void act('merge', { campaign_ids: [c.id, Number(other)] })}>{t('campaigns.do_merge')}</button>
+                  </div>
+                )}
+                <div className={css.row}>
+                  <label htmlFor="camp-status">{t('campaigns.set_status')}</label>
+                  <select id="camp-status" className="field" value={status} onChange={(e) => setStatus(e.target.value)}>
+                    <option value="">{t('campaigns.choose')}</option>
+                    {['open', 'actioned', 'closed'].filter((x) => x !== c.status).map((x) => <option key={x} value={x}>{t(`campaigns.status.${x}`)}</option>)}
+                  </select>
+                  <button type="button" className="plain" disabled={!status}
+                    onClick={() => void act(`${c.id}/status`, { status })}>{t('campaigns.do_status')}</button>
+                </div>
+              </div>
+            </details>
           )}
-          <h3>{t('campaigns.history')}</h3>
-          <ul className="small">{c.history.map((h, i) => (
-            <li key={i}>{when(h.at)}: {t(`campaigns.event.${h.kind}`)}{h.by ? ` (${h.by})` : ''}{h.detail.reason ? `: ${h.detail.reason}` : ''}</li>
-          ))}</ul>
+          {c.history.length > 0 && (
+            <details className="fold">
+              <summary>{t('campaigns.history')}</summary>
+              <div className="foldbody"><ul>{repeated(c.history).map(([h, times], i) => (
+                <li key={i}>{t(`campaigns.event.${h.kind}`)}{times > 1 ? ` (${times})` : ''}{h.detail.reason ? `: ${h.detail.reason}` : ''}
+                  <span>{when(h.at)}{h.by ? `, ${h.by}` : ''}</span></li>
+              ))}</ul></div>
+            </details>
+          )}
         </section>
       )}
     </Loading>
@@ -168,11 +215,21 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
 export default function CampaignsPage({ me, onSessionEnded }: { me: Me; onSessionEnded: () => void }) {
   const { t } = useTranslation()
   const state = useLoad(useCallback(() => listCampaigns(), []), onSessionEnded)
-  // A website profile links here with ?id= (Stage 5), so the campaign opens at once.
-  const [open, setOpen] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get('id')) || null)
+  // The open group is in the address (?id=), so Back returns to the list and a website can link to it.
+  const { search } = useLocation()
+  const open = Number(search.get('id')) || null
   const all = state.data?.campaigns ?? []
   const shown = all.find((c) => c.id === open)
 
+  if (shown) {
+    return (
+      <>
+        <p className="back"><Link to={href('campaigns')}>{t('nav.campaigns')}</Link></p>
+        <Detail key={shown.id} id={shown.id} me={me} others={all.filter((c) => c.id !== shown.id)}
+          onChanged={() => void state.reload()} onSessionEnded={onSessionEnded} />
+      </>
+    )
+  }
   return (
     <>
       <PageHead title={t('campaigns.title')} info={[t('campaigns.what'), t('campaigns.next')]} />
@@ -186,10 +243,10 @@ export default function CampaignsPage({ me, onSessionEnded }: { me: Me; onSessio
                 <th scope="col">{t('campaigns.col.status')}</th></tr></thead>
               <tbody>{all.map((c) => (
                 <tr key={c.id}>
-                  <td className="nw"><button type="button" className="linkish" aria-current={c.id === open ? 'true' : undefined} onClick={() => setOpen(c.id)}>{c.code}</button></td>
+                  <td className="nw"><button type="button" className="linkish" onClick={() => setSearch({ id: String(c.id) }, { push: true })}>{c.code}</button></td>
                   <td><b>{c.websites}</b><div className="small">{c.names.slice(0, 4).join(', ')}{c.websites > 4 ? ' …' : ''}</div>{(c.leads ?? 0) > 0 && <div className="small"><b>{t('campaigns.leads_n', { n: c.leads })}</b></div>}</td>
                   <td className="num">{c.complaints.toLocaleString('en-IN')}</td>
-                  <td className="num">{c.reported_amount.toLocaleString('en-IN')}</td>
+                  <td className="num nw">₹{c.reported_amount.toLocaleString('en-IN')}</td>
                   <td>{t(`campaigns.status.${c.status}`)}</td>
                 </tr>
               ))}</tbody>
@@ -197,8 +254,6 @@ export default function CampaignsPage({ me, onSessionEnded }: { me: Me; onSessio
           </div>
         )}
       </Loading>
-      {shown && <Detail key={shown.id} id={shown.id} me={me} others={all.filter((c) => c.id !== shown.id)}
-        onChanged={() => void state.reload()} onSessionEnded={onSessionEnded} />}
     </>
   )
 }

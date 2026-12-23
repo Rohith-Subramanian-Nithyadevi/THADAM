@@ -45,12 +45,7 @@ export default function ComplaintPage({ id, me, onSessionEnded }: { id: number; 
 
   return (
     <div className={s.page}>
-      <div role="navigation" aria-label={t('ci.crumbs')} className={s.crumbs}>
-        <Link to={href('complaints')}>{t('nav.intake')}</Link><span aria-hidden="true"> › </span>
-        {officer && d && <><Link to={href('intake_batch', { id: d.batch_id }) + '?tab=complaints'} className="mono">{d.file_name}</Link>
-          <span aria-hidden="true"> › </span></>}
-        <span aria-current="page">{t('ci.title')}</span>
-      </div>
+      <p className="back"><Link to={href('complaints')}>{t('nav.intake')}</Link></p>
       {details.isError && <ErrorState error={details.error} onRetry={() => void details.refetch()} />}
       {details.isPending && <LoadingState lines={2} />}
       {d && (
@@ -98,8 +93,7 @@ export default function ComplaintPage({ id, me, onSessionEnded }: { id: number; 
         </Step>
 
         <Step n={2} title={t('steps.found')}>
-          <section className="box panel" aria-labelledby="ci-ids">
-            <h3 id="ci-ids" className="sr-only">{t('ci.ids.title')}</h3>
+          <div className="box panel">
             <div className="body">
               <QueryView query={ids} lines={5} isEmpty={(x) => x.identifiers.length === 0}
                 empty={<p>{t('ci.ids.none')}</p>}>
@@ -108,7 +102,7 @@ export default function ComplaintPage({ id, me, onSessionEnded }: { id: number; 
               </QueryView>
               {officer && d && <AddForm id={id} />}
             </div>
-          </section>
+          </div>
         </Step>
         {d && <WebsiteSteps complaint={d.complaint_id} batch={d.batch_id} me={me} onSessionEnded={onSessionEnded} />}
       </div>

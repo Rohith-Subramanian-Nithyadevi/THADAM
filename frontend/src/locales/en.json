@@ -34,7 +34,8 @@
     "reference": "Reference lists",
     "settings": "Settings",
     "menu": "Menu",
-    "mode": "Internet use"
+    "mode": "Internet use",
+    "approvals": "Approvals"
   },
   "lab": {
     "title": "LAB MODE.",
@@ -121,7 +122,8 @@
     }
   },
   "header": {
-    "sign_out": "Sign out"
+    "sign_out": "Sign out",
+    "account": "Signed in"
   },
   "roles": {
     "analyst": "Analyst",
@@ -524,8 +526,8 @@
     },
     "complaint": {
       "others": "Other websites in this complaint:",
-      "none": "No identifier was found in this complaint.",
-      "found": "Identifiers found in the complaint",
+      "none": "No scam detail was found in this complaint.",
+      "found": "Scam details found in the complaint",
       "type": "Type",
       "value": "Value",
       "where": "Where",
@@ -709,7 +711,8 @@
       "requires_further_examination": "Not enough to decide yet. Keep it open.",
       "mark_benign_false_positive": "This is a normal website, not a scam.",
       "add_remark": "Write a note. The decision does not change."
-    }
+    },
+    "to_complaint": "The complaint"
   },
   "family": {
     "domain_infrastructure": "Domain and infrastructure",
@@ -750,7 +753,7 @@
     "ifsc": "IFSC",
     "crypto_wallet": "Crypto wallet",
     "payment_link": "Payment link",
-    "other_identifier": "Other identifier"
+    "other_identifier": "Other detail"
   },
   "role_of": {
     "scam_site": "Scam website",
@@ -959,9 +962,6 @@
       "fact": "Checked by THADAM:"
     },
     "signals": "What it looked at ({{n}} of {{all}})",
-    "used": "given, named as a reason",
-    "given": "given",
-    "missing": "not available: {{why}}",
     "ask": "Ask the AI",
     "again": "Ask the AI again",
     "refresh": "Refresh the suggestion",
@@ -990,7 +990,10 @@
       "blacklist": "Blacklist/threat-intelligence results",
       "similarity": "Similarity with previously classified websites",
       "history": "Historical internal intelligence"
-    }
+    },
+    "looked": "Looked at",
+    "not_available": "Not available",
+    "named": "Named as a reason"
   },
   "output": {
     "title": "Consolidated record",
@@ -1010,8 +1013,8 @@
   "campaigns": {
     "title": "Linked scams",
     "what": "Websites that share something strong, such as the same payment ID, grouped together.",
-    "next": "Open a campaign to see why its websites are linked.",
-    "none": "No campaign yet. A campaign appears when two or more websites share a strong link.",
+    "next": "Open one to see why its websites are linked.",
+    "none": "No linked scams yet. One appears when two or more websites share something strong, such as a payment ID.",
     "summary": "{{websites}} websites, {{complaints}} complaints",
     "amount": "Reported loss: Rs {{amount}}",
     "lead": "A link is a lead to check, not proof that the same people run these websites.",
@@ -1023,17 +1026,17 @@
     "reason_needed": "Write a reason first.",
     "take_out": "Take a website out",
     "do_split": "Take out",
-    "join_with": "Join with campaign",
+    "join_with": "Join with another linked scam",
     "do_merge": "Join",
     "set_status": "Change status",
     "do_status": "Save status",
     "choose": "Choose",
     "history": "History",
     "col": {
-      "code": "Campaign",
+      "code": "Linked scam",
       "websites": "Websites",
       "complaints": "Complaints",
-      "amount": "Reported loss (Rs)",
+      "amount": "Money lost",
       "status": "Status",
       "pair": "Websites",
       "why": "What they share",
@@ -1052,20 +1055,22 @@
       "registration": "registration record"
     },
     "event": {
-      "created": "Campaign created",
+      "created": "Linked scam created",
       "member_added": "Website added",
       "member_removed": "Website removed",
-      "merged_into": "Website moved to another campaign",
+      "merged_into": "Website moved to another linked scam",
       "split": "Website taken out",
-      "merge": "Joined with another campaign",
+      "merge": "Joined with another linked scam",
       "status": "Status changed"
     },
     "show_weak": "Show {{n}} weak links",
     "hide_weak": "Hide weak links",
-    "reemerged_title": "Re-emergence leads",
-    "reemerged_what": "These websites joined this campaign after it was marked actioned or closed, through the strong links below. This is a lead for an officer to check, not proof.",
-    "reemerged_gap": "joined {{days}} days after the campaign was marked {{status}}",
-    "leads_n": "{{n}} re-emergence leads"
+    "reemerged_title": "Came back after action",
+    "reemerged_what": "These websites joined this linked scam after it was marked actioned or closed, through the strong links below. This is a lead for an officer to check, not proof.",
+    "reemerged_gap": "joined {{days}} days after it was marked {{status}}",
+    "leads_n": "{{n}} came back after action",
+    "correct": "Correct this group",
+    "seen": "On {{n}} websites"
   },
   "monitoring": {
     "title": "Watchlist",
@@ -1345,7 +1350,7 @@
     "cancel": "Cancel",
     "save": "Save",
     "head": "Complaint {{no}} (Excel row {{row}}) in {{file}}, version {{n}} of {{of}}",
-    "auditor": "As Auditor you see the facts and the identifiers. The complaint text, the suspect details and the AI reading are for Analysts and Reviewers.",
+    "auditor": "As Auditor you see the facts and the scam details. The complaint text, the suspect details and the AI reading are for Analysts and Reviewers.",
     "b": {
       "meta": "{{rows}} rows · uploaded {{when}} by {{by}}",
       "tabs": "Parts of this file",
@@ -1455,7 +1460,7 @@
       "title": "Complaint text",
       "ask": "The text may contain other people's personal details. Opening it is recorded in the audit log.",
       "show": "Show complaint text",
-      "legend": "Marked words are identifiers THADAM found. Select one to find it in the list."
+      "legend": "Marked words are scam details. Select one to find it in the list."
     },
     "sus": {
       "title": "Suspect and payment details",
@@ -1511,8 +1516,8 @@
       }
     },
     "ids": {
-      "title": "Identifiers found",
-      "none": "THADAM found no identifier in this complaint. Add one if you see it.",
+      "title": "Scam details found",
+      "none": "Nothing was found in this complaint. Add it if you see one.",
       "by_form": "from the form",
       "how": "Found by:",
       "seen_one": "Also in {{count}} other complaint",
@@ -1549,8 +1554,8 @@
       "added": "Added by {{by}}, {{when}}."
     },
     "add": {
-      "open": "Add a missed identifier",
-      "title": "Add a missed identifier",
+      "open": "Add one that was missed",
+      "title": "Add one that was missed",
       "help": "THADAM checks the value with the same rules as the daily file. Websites you add are visited and scored like the others.",
       "type": "Kind",
       "value": "Value, as written",
@@ -1589,7 +1594,8 @@
       "prev": "Previous",
       "next": "Next",
       "at": "{{n}} of {{of}}"
-    }
+    },
+    "back_files": "Files uploaded"
   },
   "site": {
     "open_profile": "Open the website profile",
@@ -1635,7 +1641,7 @@
     "watch_no": "Not watched",
     "visit_none": "Not visited yet",
     "visit_waiting": "Visit waiting",
-    "visit_covered": "Covered by the visit to its web address",
+    "visit_covered": "Through its web address",
     "views": "Saved views",
     "view_save": "Save this view",
     "view_name": "Name of the view",
@@ -1663,11 +1669,11 @@
     "tab": {
       "summary": "Summary",
       "visits": "Visits",
-      "domain": "Domain",
-      "blacklist": "Blacklist",
-      "payment": "Payment",
-      "risk": "Risk",
-      "links": "Links",
+      "domain": "Who registered it",
+      "blacklist": "Blacklists",
+      "payment": "Payments",
+      "risk": "Reasons",
+      "links": "Linked websites",
       "complaints": "Complaints",
       "history": "History"
     },
@@ -1678,7 +1684,7 @@
       "daily": "daily",
       "weekly": "weekly"
     },
-    "in_campaign": "Part of campaign {{code}}",
+    "in_campaign": "Part of linked scam {{code}}",
     "address": "Address shown",
     "addr_records_one": "{{count}} complaint",
     "addr_records_other": "{{count}} complaints",
@@ -1688,8 +1694,8 @@
       "title": "Story at a glance",
       "not_scored": "Not scored yet.",
       "no_flags": "No red flag was found in what could be checked. That is not the same as safe.",
-      "more_one": "and {{count}} more red flag (Risk tab)",
-      "more_other": "and {{count}} more red flags (Risk tab)",
+      "more_one": "and {{count}} more red flag under Checks",
+      "more_other": "and {{count}} more red flags under Checks",
       "status": "Status: {{status}}",
       "links_one": "Strongly linked to {{count}} other website: {{names}}",
       "links_other": "Strongly linked to {{count}} other websites: {{names}}",
@@ -1701,16 +1707,16 @@
       "meta": "Model {{model}} · {{when}} · {{version}}",
       "estimate": "{{pct}}% by its own estimate",
       "fraud": "Fraud type:",
-      "note": "Suggestion only. Officers decide on each case page.",
+      "note": "Suggestion only. Officers decide on the page of each complaint.",
       "none": "No AI suggestion for this website yet."
     },
     "dec": {
       "title": "Officers' decisions",
-      "note": "Decisions are made per complaint on its case page, so the maker and the checker stay different people.",
-      "cases_one": "{{count}} case from {{complaints}} complaint(s):",
-      "cases_other": "{{count}} cases (complaint and address) from {{complaints}} complaint(s):",
-      "more_one": "{{count}} more open case on the Complaints tab",
-      "more_other": "{{count}} more open cases on the Complaints tab"
+      "note": "Decisions are made on the page of each complaint. The officer who decides and the one who approves are always different people.",
+      "cases_one": "Named in {{count}} complaint:",
+      "cases_other": "Named in {{count}} complaints:",
+      "more_one": "{{count}} more open complaint under Complaints",
+      "more_other": "{{count}} more open complaints under Complaints"
     },
     "shot": {
       "none": "No screenshot: no successful visit of this address yet.",
@@ -1766,12 +1772,20 @@
       }
     },
     "more": "More filters",
-    "bl_line": "Blacklist check: {{state}}"
+    "bl_line": "Blacklist check: {{state}}",
+    "part": {
+      "summary": "Overview",
+      "risk": "Checks",
+      "complaints": "Complaints",
+      "history": "History"
+    },
+    "checks": "Checks",
+    "visit_other": "Visited"
   },
   "ids": {
     "title": "Scam details",
-    "what": "Every identifier THADAM found in complaints: web addresses, phone numbers, UPI IDs, accounts and more, with how many complaints named each. Repeated ones come first.",
-    "types": "Kinds of identifier",
+    "what": "Every website, phone number, UPI ID, bank account and other detail found in complaints, with how many complaints named it.",
+    "types": "Kinds of scam detail",
     "all": "All",
     "find": "Find a value",
     "repeated": "Only those in more than one complaint",
@@ -1780,11 +1794,11 @@
       "newest": "Last seen first",
       "value": "By value"
     },
-    "count_one": "{{count}} identifier",
-    "count_other": "{{count}} identifiers",
-    "caption": "Identifiers found in complaints",
-    "empty": "No identifier has been found yet.",
-    "empty_filter": "No identifier matches.",
+    "count_one": "{{count}} scam detail",
+    "count_other": "{{count}} scam details",
+    "caption": "Scam details found in complaints",
+    "empty": "No scam detail has been found yet.",
+    "empty_filter": "Nothing matches.",
     "note": "Counts are complaints, not people: one person may file twice, and two people may name the same number.",
     "col": {
       "value": "Value",
@@ -1801,18 +1815,19 @@
       "where": "Where",
       "in_text": "In the complaint text",
       "how": "How it was found",
-      "role": "Whose",
-      "officer": "Officer's mark",
+      "role": "Belongs to",
+      "officer": "Checked by an officer",
       "at": "Found",
-      "caption": "Where this identifier was found",
-      "none": "This identifier was not found in any complaint.",
+      "caption": "Complaints that name it",
+      "none": "No complaint names it.",
       "note": "Whose it is was set by the AI or by the form field unless an officer marked it. Open the complaint to check it.",
       "mark": {
         "confirm": "Confirmed",
         "reject": "Rejected",
-        "role": "Whose changed",
+        "role": "Changed",
         "add": "Added by an officer"
-      }
+      },
+      "not_sure": "Not sure"
     },
     "written_as": "First written as:"
   },
@@ -1987,7 +2002,7 @@
     "go": "Search",
     "too_short": "Type at least {{n}} characters.",
     "for": "Results for “{{q}}”. The text is matched as written.",
-    "none": "Nothing found. A website or identifier is found only after a complaint named it.",
+    "none": "Nothing found. A website or scam detail is found only after a complaint named it.",
     "g": {
       "complaints": "Complaints",
       "websites": "Websites",
@@ -2017,7 +2032,7 @@
       "first": "Start here: the most urgent complaint",
       "open": "Open and decide",
       "next": "Next complaints",
-      "all": "See everything to decide",
+      "all": "See every complaint to decide",
       "lost": "₹ {{amount}} lost on {{site}}",
       "no_loss": "Loss not given: {{site}}",
       "amount": "₹ {{amount}} lost",
@@ -2026,7 +2041,7 @@
       "shared_other": "The {{type}} in it is also in {{count}} other complaints.",
       "fast": "Filed within a day of the loss.",
       "returned": "Sent back",
-      "n_decide": "Websites to decide",
+      "n_decide": "Complaints to decide",
       "n_returned": "Sent back by a Reviewer",
       "n_further": "Need more checking",
       "n_fix": "Rows to correct in the newest file",
@@ -2162,7 +2177,8 @@
       "done": "Finished",
       "no_website": "No website",
       "reading": "Being read"
-    }
+    },
+    "high": "Only high risk that nobody has decided"
   },
   "steps": {
     "happened": "What happened",
@@ -2182,5 +2198,28 @@
     "not_visited": "THADAM has not visited this website.",
     "unread": "{{n}} checks could not be done. They count as unknown, not as safe.",
     "again": "Change the decision"
+  },
+  "appr": {
+    "title": "Approvals",
+    "what": "Decisions, notices and rule changes made by one officer that need a second one. Open each, read the reason and the check, then approve it or return it with a remark.",
+    "own_rule": "You cannot approve what you decided yourself. Another Reviewer must do that.",
+    "show": "What to approve",
+    "f": {
+      "decisions": "Decisions",
+      "notices": "Notices",
+      "rules": "Rule changes"
+    },
+    "none": "No decision is waiting for approval.",
+    "no_notices": "No notice is waiting for approval.",
+    "no_rules": "No rule change is waiting.",
+    "waiting": "Waiting for approval",
+    "own": "Yours: another Reviewer must approve",
+    "chosen": "Decision on {{site}}",
+    "reason": "Reason given by {{who}}",
+    "no_reason": "No reason was written.",
+    "complaint": "Read complaint {{ack}}",
+    "open_notice": "Check the notice",
+    "rule": "Rules, version {{n}}",
+    "open_rules": "Open the rules"
   }
 }

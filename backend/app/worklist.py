@@ -48,11 +48,20 @@ LIST = _work(False, False) + """,
                             WHERE i.value_norm ILIKE %(find)s))"""
 
 
-def page(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, offset: int, limit: int) -> dict:
+# Complaints with a website that nobody has decided and whose latest check says high or critical.
+HIGH = """p.complaint_id IN (SELECT r.complaint_id FROM q JOIN app.record r ON r.id = q.id
+             JOIN (SELECT DISTINCT ON (indicator_id) indicator_id, level FROM app.score_run ORDER BY indicator_id, id DESC) z
+               ON z.indicator_id = r.indicator_id WHERE q.step = 'to_decide' AND z.level::text IN ('high', 'critical'))"""
+
+
+def page(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, offset: int, limit: int,
+         high: bool = False) -> dict:
     """Newest file first, then the order of the file. The counts cover every filter for the same file and search."""
     args = {"batch": batch, "find": _like(find), "off": offset, "lim": limit}
     # The records of a complaint count wherever they were first named, so only the file list `p` is narrowed.
     sql = LIST.replace("(%(batch)s::bigint IS NULL OR r.batch_id = %(batch)s)", "true", 1)
+    if high:
+        sql = sql.replace("WHERE %(find)s::text IS NULL", f"WHERE {HIGH} AND (%(find)s::text IS NULL", 1)[:-1] + "))"
     conn.execute("SET LOCAL jit = off")
     rows = conn.execute(sql + ", n AS (SELECT " + ", ".join(
         f"count(*) FILTER (WHERE {cond}) AS n_{key}" for key, cond in SHOW.items()) + f""" FROM x),
@@ -164,3 +173,31 @@ def approve(conn: psycopg.Connection, complaint_id: int, record_id: int, user_id
     if not out:
         raise nothing
     return out
+
+
+def approvals(conn: psycopg.Connection, user_id, offset: int = 0, limit: int = 25) -> dict:
+    """Websites with a decision waiting for a second officer: first those this Reviewer may approve, longest wait first,
+    then those they decided themself. The same rule as the database's maker-checker trigger: whoever decided on a record
+    since its last approval may not approve it. A website is one line, and `own` if that holds for any record of it."""
+    rows = conn.execute(_work(False, True) + f""",
+        m AS (SELECT q.id, q.level, d.id AS did, r.complaint_id, i.type::text = 'url' AS is_url, {SITE} AS site,
+                     EXISTS (SELECT 1 FROM app.review_decision v WHERE v.record_id = q.id
+                        AND v.action NOT IN ('add_remark', 'record_evidence') AND v.decided_by = %(me)s
+                        AND v.id > coalesce((SELECT max(p.decision_id) FROM app.approval p WHERE p.subject_type = 'record'
+                                              AND p.subject_id = q.id AND p.decision = 'approved'), 0)) AS own
+                FROM q JOIN d ON d.record_id = q.id JOIN app.record r ON r.id = q.id JOIN app.indicator i ON i.id = q.ind_id
+               WHERE q.step = 'to_approve'),
+        g AS (SELECT complaint_id, site, bool_or(own) AS own, max(level) AS level, max(did) AS did, count(*) AS records,
+                     (array_agg(id ORDER BY level DESC NULLS LAST, is_url DESC, id))[1] AS rid FROM m GROUP BY 1, 2),
+        n AS (SELECT count(*) FILTER (WHERE NOT own) AS can, count(*) FILTER (WHERE own) AS own FROM g)
+        SELECT n.can, n.own, g.rid, g.complaint_id, c.latest_revision_id, c.ncrp_ack_no, g.site, g.records, g.own,
+               us.display_name, rd.resulting_state::text, ty.label_ps, ty.label_ta, rd.decided_at, rd.remarks, g.level::text
+          FROM n LEFT JOIN g ON true LEFT JOIN app.review_decision rd ON rd.id = g.did
+          LEFT JOIN app.complaint c ON c.id = g.complaint_id LEFT JOIN app.app_user us ON us.id = rd.decided_by
+          LEFT JOIN gov.website_type ty ON ty.code = rd.website_type_code
+         ORDER BY g.own NULLS LAST, rd.decided_at, g.rid OFFSET %(off)s LIMIT %(lim)s""",
+        {"batch": None, "level": None, "me": user_id, "off": offset, "lim": limit}).fetchall()
+    keys = ("record_id", "complaint_id", "revision_id", "ack_no", "website", "records", "own", "decided_by", "state", "type_ps",
+            "type_ta", "decided_at", "remarks", "level")
+    return {"can_approve": rows[0][0] if rows else 0, "own_waiting": rows[0][1] if rows else 0, "offset": offset, "limit": limit,
+            "approvals": [dict(zip(keys, r[2:])) for r in rows if r[2] is not None]}

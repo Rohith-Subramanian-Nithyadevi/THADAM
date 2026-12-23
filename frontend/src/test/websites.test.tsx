@@ -142,16 +142,16 @@ describe('Website profile', () => {
     expect(box.textContent).not.toContain('Not on an allow list')                        // not found: not in the story
     expect(box.textContent).not.toContain('Could not be checked')                        // unknown: not in the story
     expect(box.textContent).toContain('Strongly linked to 1 other website: festival-deals-shop.test')   // two links, one site
-    expect(screen.getByText(/2 cases \(complaint and address\) from 2 complaint\(s\):/)).toBeTruthy()
-    expect(screen.getAllByRole('link', { name: 'SYNTHETIC-2026120100002' })[0].closest('li')!.textContent)
-      .toBe('SYNTHETIC-2026120100002 · https://kyc-update-labbank.test/verify · To decide')
+    expect(screen.getByText(/Named in 2 complaints:/)).toBeTruthy()
+    const named = screen.getByRole('link', { name: 'SYNTHETIC-2026120100002' })
+    expect(named.getAttribute('href')).toBe('/complaints/1002')
+    expect(named.closest('li')!.textContent).toContain('To decide')
     expect(screen.getByText('Suggested website type')).toBeTruthy()
     expect(screen.getByText(/Fake Banking\/Financial Website/)).toBeTruthy()
-    expect(screen.getByText('Suggestion only. Officers decide on each case page.')).toBeTruthy()
+    expect(screen.getByText('Suggestion only. Officers decide on the page of each complaint.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /save decision/i })).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Part of campaign CMP-2026-0004' }).getAttribute('href')).toBe('/campaigns?id=4')
-    expect(screen.getByRole('link', { name: 'SYNTHETIC-2026120100002' }).getAttribute('href')).toBe('/case/41')
+    expect(screen.getByRole('link', { name: 'Part of linked scam CMP-2026-0004' }).getAttribute('href')).toBe('/campaigns?id=4')
   })
 
   it('the address picker chooses which address the per-address tabs show', async () => {
@@ -160,7 +160,7 @@ describe('Website profile', () => {
     await userEvent.selectOptions(screen.getByLabelText('Address shown'), '79')
     expect(window.location.search).toBe('?a=79')
     expect(await screen.findByText('Not scored yet.')).toBeTruthy()
-    expect(screen.getByText('Covered by the visit to its web address')).toBeTruthy()
+    expect(screen.getByText('Through its web address')).toBeTruthy()
   })
 
   it('links: weak links hidden until asked; the picture says the same in words', async () => {
@@ -179,7 +179,7 @@ describe('Website profile', () => {
     start('/websites/77?tab=complaints', routes)
     const table = await screen.findByRole('table', { name: 'Complaints that named this website' })
     expect(within(table).getByRole('link', { name: 'SYNTHETIC-2026120100002' }).getAttribute('href')).toBe('/complaints/1002')
-    expect(within(table).getAllByRole('link', { name: 'Open case' })[1].getAttribute('href')).toBe('/case/42')
+    expect(screen.getAllByRole('link', { name: 'SYNTHETIC-2026120100002' })).toHaveLength(1)   // one line per complaint
     await userEvent.click(screen.getByRole('button', { name: 'History' }))
     const hist = await screen.findByRole('heading', { name: 'History' })
     const items = within(hist.closest('section')!).getAllByRole('listitem')
@@ -207,12 +207,12 @@ describe('Identifiers', () => {
       'GET /api/v1/indicators?sort=complaints&offset=0&limit=50': [IDS, 200],
       'GET /api/v1/indicators?repeated=true&sort=complaints&offset=0&limit=50': [{ ...IDS, total: 1, indicators: [IDS.indicators[0]] }, 200],
     })
-    const table = await screen.findByRole('table', { name: 'Identifiers found in complaints' })
+    const table = await screen.findByRole('table', { name: 'Scam details found in complaints' })
     expect(within(table).getByRole('link', { name: 'fastloan@labupi' }).getAttribute('href')).toBe('/identifiers/901')
     expect(within(table).getByRole('link', { name: '+919000012001' })).toBeTruthy()     // the normalised value is the link
     expect(within(table).getByText('9000012001')).toBeTruthy()                           // the written form only as a note
     await userEvent.click(screen.getByLabelText('Only those in more than one complaint'))
-    expect(await screen.findByText('1 identifier')).toBeTruthy()
+    expect(await screen.findByText('1 scam detail')).toBeTruthy()
     expect(window.location.search).toBe('?repeated=1')
   })
 
@@ -226,9 +226,8 @@ describe('Identifiers', () => {
         ],
       }, 200],
     })
-    const table = await screen.findByRole('table', { name: 'Where this identifier was found' })
+    const table = await screen.findByRole('table', { name: 'Complaints that name it' })
     const rows = within(table).getAllByRole('row')
-    expect(rows[1].textContent).toContain('In the complaint text')
     expect(rows[1].textContent).toContain('Text, rules')
     expect(rows[2].textContent).toContain('Form field')
     expect(rows[2].textContent).toContain('Rejected')

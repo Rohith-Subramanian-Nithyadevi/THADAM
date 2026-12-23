@@ -58,10 +58,14 @@ rec AS MATERIALIZED (
     SELECT r.id, r.complaint_id, r.created_at, s.registrable, st.step
       FROM app.record r JOIN site s ON s.ind = r.indicator_id JOIN step st ON st.record_id = r.id),
 w AS MATERIALIZED (
-    SELECT registrable, count(DISTINCT complaint_id) AS complaints, count(*) AS records,
-           count(*) FILTER (WHERE step = 'to_decide') AS to_decide, count(*) FILTER (WHERE step = 'to_approve') AS to_approve,
-           count(*) FILTER (WHERE step = 'done') AS done, min(created_at) AS first_at, max(created_at) AS last_at
-      FROM rec GROUP BY registrable),
+    -- One decision covers a website in a complaint, so the steps count complaints: the least finished address decides.
+    SELECT registrable, count(*) AS complaints, sum(records)::bigint AS records,
+           count(*) FILTER (WHERE deciding) AS to_decide, count(*) FILTER (WHERE approving AND NOT deciding) AS to_approve,
+           count(*) FILTER (WHERE NOT approving AND NOT deciding) AS done, min(first_at) AS first_at, max(last_at) AS last_at
+      FROM (SELECT registrable, complaint_id, count(*) AS records, bool_or(step = 'to_decide') AS deciding,
+                   bool_or(step = 'to_approve') AS approving, min(created_at) AS first_at, max(created_at) AS last_at
+              FROM rec GROUP BY registrable, complaint_id) one
+     GROUP BY registrable),
 lead AS MATERIALIZED (
     SELECT DISTINCT ON (s.registrable) s.registrable, s.ind, sc.id AS run_id, sc.shown, sc.red_flag_pct, sc.coverage_pct,
            sc.payment_risk_pct, sc.triggered_count, sc.evaluated_count, sc.applicable_count
@@ -110,7 +114,7 @@ SELECT *, count(*) OVER () AS total FROM wr
    AND (%(visit)s::text IS NULL OR visit = %(visit)s OR (%(visit)s = 'none' AND visit IS NULL)
         OR (%(visit)s = 'waiting' AND visit_waiting))
    AND (%(review)s::text IS NULL OR (%(review)s = 'to_decide' AND to_decide > 0)
-        OR (%(review)s = 'to_approve' AND to_approve > 0) OR (%(review)s = 'done' AND done = records))
+        OR (%(review)s = 'to_approve' AND to_approve > 0) OR (%(review)s = 'done' AND done = complaints))
    AND (%(watching)s::boolean IS NULL OR watching = %(watching)s)
  ORDER BY {{order}} LIMIT %(limit)s OFFSET %(offset)s
 """

@@ -47,10 +47,11 @@ const isList = (x: unknown): x is ComplaintList => {
   return SHOWS.every((k) => typeof counts[k] === 'number') && x.complaints.every(isRow)
 }
 
-export async function getComplaints(f: { show: Show; batch?: string; find?: string; offset: number }): Promise<Call<ComplaintList>> {
+export async function getComplaints(f: { show: Show; batch?: string; find?: string; high?: boolean; offset: number }): Promise<Call<ComplaintList>> {
   const p = new URLSearchParams({ show: f.show, offset: String(f.offset), limit: String(COMPLAINTS_PAGE) })
   if (f.batch) p.set('batch_id', f.batch)
   if (f.find) p.set('find', f.find)
+  if (f.high) p.set('high', 'true')
   return toCall(await request('GET', `/api/v1/complaints?${p}`), 200, isList)
 }
 
@@ -68,4 +69,21 @@ export async function decideSite(complaint: number, record: number, body: Record
 export async function approveSite(complaint: number, record: number, decision: 'approved' | 'returned', remark?: string): Promise<Call<unknown>> {
   return toCall(await request('POST', `/api/v1/complaints/${complaint}/websites/${record}/approval`,
     { decision, ...(remark ? { remark } : {}) }), 201, stored)
+}
+
+export const APPROVALS_PAGE = 25
+/** One website whose decision waits for a second officer. */
+export interface WaitingDecision {
+  record_id: number; complaint_id: number; revision_id: number; ack_no: string; website: string; records: number
+  /** This Reviewer took part in the decision, so another Reviewer must approve it. */
+  own: boolean
+  decided_by: string; state: ReviewState; type_ps: string | null; type_ta: string | null; decided_at: string
+  remarks: string | null; level: Level | null
+}
+export interface Approvals { can_approve: number; own_waiting: number; approvals: WaitingDecision[] }
+const isApprovals = (x: unknown): x is Approvals =>
+  obj(x) && typeof x.can_approve === 'number' && typeof x.own_waiting === 'number' && Array.isArray(x.approvals) &&
+  x.approvals.every((a) => obj(a) && typeof a.record_id === 'number' && typeof a.complaint_id === 'number' && typeof a.website === 'string' && typeof a.own === 'boolean')
+export async function getApprovals(offset: number): Promise<Call<Approvals>> {
+  return toCall(await request('GET', `/api/v1/approvals?offset=${offset}&limit=${APPROVALS_PAGE}`), 200, isApprovals)
 }

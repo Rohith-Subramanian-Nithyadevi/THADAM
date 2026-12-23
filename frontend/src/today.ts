@@ -29,13 +29,13 @@ export interface NextComplaint {
   amount: string | null; complaint_at: string | null; incident_at: string | null; district: string | null
   website: string; level: 'low' | 'medium' | 'high' | 'critical' | null; returned: boolean
 }
-export interface AnalystDesk { complaints: number; next: NextComplaint[]; shared: { type: string; others: number } | null }
+export interface AnalystDesk { complaints: number; returned: number; further: number; next: NextComplaint[]; shared: { type: string; others: number } | null }
 export interface WaitingApproval {
-  record_id: number; website: string; decided_by: string; state: string; type_ps: string | null; type_ta: string | null
+  record_id: number; revision_id: number; website: string; decided_by: string; state: string; type_ps: string | null; type_ta: string | null
   decided_at: string; level: NextComplaint['level']
 }
 export interface ReviewerDesk {
-  can_approve: number; own_waiting: number; approvals: WaitingApproval[]; rule_drafts: number
+  can_approve: number; own_waiting: number; high: number; approvals: WaitingApproval[]; rule_drafts: number
   growing: { id: number; code: string; added: number; websites: number }[]
 }
 export interface AuditorDesk {
@@ -75,8 +75,8 @@ const isBatch = (b: unknown): b is RecentBatch =>
   obj(b) && num(b.id) && str(b.file_name) && str(b.state) && num(b.rows) && str(b.uploaded_at)
 
 const isDesk = (d: unknown): boolean => obj(d) && (
-  (num(d.complaints) && arr(d.next) && d.next.every((c) => obj(c) && num(c.record_id) && str(c.website)))
-  || (num(d.can_approve) && num(d.rule_drafts) && arr(d.growing) && arr(d.approvals) && d.approvals.every((a) => obj(a) && num(a.record_id)))
+  (num(d.complaints) && num(d.returned) && num(d.further) && arr(d.next) && d.next.every((c) => obj(c) && num(c.record_id) && str(c.website)))
+  || (num(d.can_approve) && num(d.high) && num(d.rule_drafts) && arr(d.growing) && arr(d.approvals) && d.approvals.every((a) => obj(a) && num(a.record_id)))
   || (counts(d.week) && arr(d.bundles)))
 
 const isDashboard = (x: unknown): x is Dashboard => {

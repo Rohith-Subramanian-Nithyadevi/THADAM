@@ -38,7 +38,7 @@ export default function InvestigatorBox({ site, me, onSessionEnded, level = 3 }:
           {last.notes && <><h4>{t('inv.notes')}</h4><p className="what">{last.notes}</p></>}
           {last.stop_reason && <p>{last.stop_reason}</p>}
           {last.steps.length > 0 && (
-            <details>
+            <details className="fold">
               <summary>{t('inv.trace', { n: last.steps.length, max: last.max_steps })}</summary>
               <table aria-label={t('inv.trace_table')}>
                 <thead><tr><th scope="col">#</th><th scope="col">{t('inv.col.step')}</th><th scope="col">{t('inv.col.reason')}</th><th scope="col">{t('inv.col.result')}</th></tr></thead>

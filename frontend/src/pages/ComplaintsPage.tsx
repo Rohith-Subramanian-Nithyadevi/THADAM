@@ -27,11 +27,12 @@ export default function ComplaintsPage({ me }: { me: Me }) {
   const show: Show = asked && SHOWS.includes(asked) ? asked : 'all'
   const batch = /^[0-9]+$/.test(search.get('file') ?? '') ? search.get('file')! : ''
   const find = search.get('find') ?? ''
+  const high = search.get('high') === '1'
   const offset = Math.max(0, Math.floor(Number(search.get('offset'))) || 0)
   const [typed, setTyped] = useState(find)
   const q = useQuery({
-    queryKey: ['complaints', show, batch, find, offset],
-    queryFn: () => unwrap(getComplaints({ show, batch, find, offset })),
+    queryKey: ['complaints', show, batch, find, high, offset],
+    queryFn: () => unwrap(getComplaints({ show, batch, find, high, offset })),
     placeholderData: (prev) => prev,
   })
   const files = useQuery({ queryKey: ['files'], queryFn: () => unwrap(listBatches()), enabled: officer })
@@ -107,6 +108,7 @@ export default function ComplaintsPage({ me }: { me: Me }) {
           </div>
         )}
         <button type="submit" className="act">{t('list.go')}</button>
+        <label className={s.tick}><input type="checkbox" checked={high} onChange={(e) => go({ high: e.target.checked ? '1' : null })} /> {t('list.high')}</label>
       </form>
       <div className="tabs sub" role="group" aria-label={t('list.show')}>
         {SHOWS.map((k) => (
@@ -120,7 +122,7 @@ export default function ComplaintsPage({ me }: { me: Me }) {
       {q.data && (
         <>
           <DataTable quiet caption={t('list.title')} columns={columns} rows={q.data.complaints} rowKey={(c) => String(c.id)} busy={q.isFetching}
-            empty={<p className="box body pad">{t(show !== 'all' || find || batch ? 'list.empty_filter' : 'list.empty')}</p>} />
+            empty={<p className="box body pad">{t(show !== 'all' || find || batch || high ? 'list.empty_filter' : 'list.empty')}</p>} />
           <Pager offset={offset} limit={COMPLAINTS_PAGE} shown={q.data.complaints.length} total={q.data.counts[show]}
             onPage={(o) => setSearch({ offset: o ? String(o) : null }, { push: true })} />
         </>

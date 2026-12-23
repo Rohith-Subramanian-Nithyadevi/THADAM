@@ -51,13 +51,24 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
       <PageHead title={t('monitoring.title')} info={[t('monitoring.what'), t('monitoring.next'), t('monitoring.levels')]} tag="PLACEHOLDER - NOT THE OFFICIAL SCHEMA" />
       {error && <p className="err" role="alert">{error}</p>}
       {done && <p className="small" role="status">{done}</p>}
+      <div className="partline">
       <div className="tabs" role="group" aria-label={t('monitoring.parts')}>
         <button type="button" aria-pressed={tab === 'alerts'} onClick={() => setSearch({ tab: null }, { push: true })}>{t('monitoring.alerts')}</button>
         <button type="button" aria-pressed={tab === 'watched'} onClick={() => setSearch({ tab: 'watched' }, { push: true })}>
           {t('monitoring.watched')}{open !== undefined ? ` (${open})` : ''}</button>
       </div>
+      {tab === 'alerts' && <div className="tools">
+        <label htmlFor="al-state">{t('monitoring.show')}</label>
+        <select id="al-state" value={filter} onChange={(e) => setSearch({ state: e.target.value === 'open' ? null : e.target.value || 'all' }, { push: true })}>
+          <option value="open">{t('monitoring.state.open')}</option>
+          <option value="acknowledged">{t('monitoring.state.acknowledged')}</option>
+          <option value="">{t('monitoring.state.all')}</option>
+        </select>
+        <a href={alertsUrl('csv', filter)} download>{t('monitoring.download_csv')}</a>
+        <a href={alertsUrl('xlsx', filter)} download>{t('monitoring.download_xlsx')}</a>
+      </div>}
+      </div>
       {tab === 'watched' && (<>
-      <h2 className="part">{t('monitoring.watched')}</h2>
       <Loading state={targets}>
         {(targets.data?.targets.length ?? 0) === 0 ? <p>{t('monitoring.no_targets')}</p> : (
           <div className="box list">
@@ -93,17 +104,6 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
       </Loading>
       </>)}
       {tab === 'alerts' && (<>
-      <h2 className="part">{t('monitoring.alerts')}</h2>
-      <div className="toolbar">
-        <div><label htmlFor="al-state">{t('monitoring.show')}</label>
-        <select id="al-state" value={filter} onChange={(e) => setSearch({ state: e.target.value === 'open' ? null : e.target.value || 'all' }, { push: true })}>
-          <option value="open">{t('monitoring.state.open')}</option>
-          <option value="acknowledged">{t('monitoring.state.acknowledged')}</option>
-          <option value="">{t('monitoring.state.all')}</option>
-        </select></div>
-        <a href={alertsUrl('csv', filter)} download>{t('monitoring.download_csv')}</a>
-        <a href={alertsUrl('xlsx', filter)} download>{t('monitoring.download_xlsx')}</a>
-      </div>
       <Loading state={alerts}>
         {(alerts.data?.alerts.length ?? 0) === 0 ? <p>{t('monitoring.no_alerts')}</p> : (
           <div className="box list">

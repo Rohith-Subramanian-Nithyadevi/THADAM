@@ -118,3 +118,49 @@ def test_roles(visited, client, clock, settings):  # noqa: F811
     as_role(client, settings, clock, "admin")
     assert client.get(f"{API}/complaints").status_code == 403
     assert client.get(f"{API}/complaints/{cid}/websites").status_code == 403
+
+
+def waiting(client):
+    r = client.get(f"{API}/approvals")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_approvals_show_a_website_once_and_say_whose_decision_it_is(pair, client, clock, db, settings):  # noqa: F811
+    cid, w = pair
+    assert client.get(f"{API}/approvals").status_code == 403                   # only a Reviewer approves
+    assert send(client, cid, w["record_id"], "decision", action="select_other_category", website_type="fake_loan",
+                remarks="SYNTHETIC why").status_code == 201
+    as_role(client, settings, clock, "reviewer")
+    got = waiting(client)
+    assert (got["can_approve"], got["own_waiting"], len(got["approvals"])) == (1, 0, 1)
+    a = got["approvals"][0]
+    assert (a["complaint_id"], a["website"], a["own"], a["remarks"]) == (cid, w["site"], False, "SYNTHETIC why")
+    assert a["records"] == len(w["records"]) and a["decided_by"] and a["type_ps"]
+    assert send(client, cid, a["record_id"], "approval", decision="returned", remark="SYNTHETIC").status_code == 201
+    assert waiting(client)["approvals"] == []
+    # The Reviewer decides it themself: it is listed, but as theirs, and approving it is refused.
+    assert send(client, cid, w["record_id"], "decision", action="mark_benign_false_positive", remarks="SYNTHETIC").status_code == 201
+    mine = waiting(client)
+    assert (mine["can_approve"], mine["own_waiting"], mine["approvals"][0]["own"]) == (0, 1, True)
+    assert send(client, cid, w["record_id"], "approval", decision="approved").status_code in (403, 409)
+
+
+def test_high_risk_filter_holds_only_undecided_high_risk_complaints(pair, client, db):
+    cid, w = pair
+    got = read(client, high="true", limit=100)
+    assert got["counts"]["all"] == len(got["complaints"])
+    want = {c["id"] for c in read(client, limit=100)["complaints"]
+            if any(r["level"] in ("high", "critical") and r["step"] == "to_decide" for x in c["websites"] for r in x["records"])}
+    assert {c["id"] for c in got["complaints"]} == want
+    assert read(client, high="true", find="100%_none")["counts"]["all"] == 0
+
+
+def test_the_website_list_counts_a_complaint_once(pair, client):
+    """The address and the domain in one complaint are one decision, so the list must not say two."""
+    cid, w = pair
+    site = lambda: next(x for x in client.get(f"{API}/websites").json()["websites"] if x["name"] == w["site"])  # noqa: E731
+    before = site()
+    assert before["records"] > before["complaints"] == sum(before["review"].values()) == before["review"]["to_decide"]
+    assert send(client, cid, w["record_id"], "decision", action="mark_benign_false_positive", remarks="SYNTHETIC").status_code == 201
+    assert site()["review"] == {"to_decide": before["complaints"] - 1, "to_approve": 1, "done": 0}

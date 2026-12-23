@@ -73,7 +73,7 @@ function MoreLink({ group, text }: { group: (typeof SEARCH_GROUPS)[number]; text
   const { t } = useTranslation()
   const to = group === 'websites' ? `${href('websites')}?find=${encodeURIComponent(text)}`
     : group === 'identifiers' ? `${href('identifiers')}?find=${encodeURIComponent(text)}`
-      : group === 'complaints' ? `${href('queue')}?step=all&find=${encodeURIComponent(text)}`
+      : group === 'complaints' ? `${href('complaints')}?find=${encodeURIComponent(text)}`
         : group === 'notices' ? href('notices') : href('campaigns')
   return <Link to={to}>{t('search.see_all')}</Link>
 }

@@ -25,6 +25,7 @@ const RulesPage = lazy(() => import('./pages/RulesPage'))
 const NoticesPage = lazy(() => import('./pages/NoticesPage'))
 const AuditPage = lazy(() => import('./pages/AuditPage'))
 const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'))
+const ApprovalsPage = lazy(() => import('./pages/ApprovalsPage'))
 const IntakePage = lazy(() => import('./pages/IntakePage'))
 const BatchPage = lazy(() => import('./pages/BatchPage'))
 const ComplaintPage = lazy(() => import('./pages/ComplaintPage'))
@@ -53,7 +54,7 @@ export default function App() {
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
   const { pathname, search } = useLocation()
   // The last queue list the officer looked at (its tab and filters), so a case can step through it and Back returns to it.
-  const [lastQueue, setLastQueue] = useState('')
+  const [lastQueue, setLastQueue] = useState<string | null>(null)
 
   // Set when the browser turned out to be signed in as another account (another tab); cleared on sign-in or sign-out.
   const [changedTo, setChangedTo] = useState<Me | null>(null)
@@ -107,7 +108,7 @@ export default function App() {
       if (r.kind === 'out') return sessionEnded()
       if (r.kind === 'in' && (r.me.id !== before.me.id || r.me.role !== before.me.role)) {
         queryClient.clear() // what the other account saw does not stay for this one
-        setLastQueue('')
+        setLastQueue(null)
         setChangedTo(r.me)
         setAuth({ kind: 'in', me: r.me })
       }
@@ -181,6 +182,7 @@ export default function App() {
               {me && shown === 'website' && paramId !== null && <WebsitePage key={paramId} id={paramId} me={me} onSessionEnded={sessionEnded} />}
               {me && shown === 'identifiers' && <IdentifiersPage />}
               {me && shown === 'identifier' && paramId !== null && <IdentifierPage key={paramId} id={paramId} />}
+              {me && shown === 'approvals' && <ApprovalsPage me={me} onSessionEnded={sessionEnded} />}
               {me && shown === 'queue' && <QueuePage />}
               {me && shown === 'case' && caseId !== null && (
                 <CasePage key={caseId} id={caseId} me={me} queueSearch={lastQueue} onQueueSearch={setLastQueue}

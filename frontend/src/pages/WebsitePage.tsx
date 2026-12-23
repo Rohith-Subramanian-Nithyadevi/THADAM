@@ -35,6 +35,9 @@ import { Info, WithInfo } from '../ui/Info'
 
 const TABS = ['summary', 'visits', 'domain', 'blacklist', 'payment', 'risk', 'links', 'complaints', 'history'] as const
 type Tab = (typeof TABS)[number]
+// Four parts; the checks sit side by side inside the second one. Each keeps its own address, so old links still open it.
+const CHECKS: readonly Tab[] = ['risk', 'visits', 'domain', 'blacklist', 'payment', 'links']
+const PARTS: readonly Tab[] = ['summary', 'risk', 'complaints', 'history']
 const STORY_MAX = 6
 
 export default function WebsitePage({ id, me, onSessionEnded }: { id: number; me: Me; onSessionEnded: () => void }) {
@@ -49,24 +52,27 @@ export default function WebsitePage({ id, me, onSessionEnded }: { id: number; me
 
   return (
     <div className={s.page}>
-      <div role="navigation" aria-label={t('ci.crumbs')} className={s.crumbs}>
-        <Link to={href('websites')}>{t('nav.websites')}</Link>
-        <span aria-hidden="true"> › </span>
-        <span aria-current="page" className="mono">{site.data?.website.name ?? `#${id}`}</span>
-      </div>
+      <p className="back"><Link to={href('websites')}>{t('nav.websites')}</Link></p>
       {site.isError && <ErrorState error={site.error} onRetry={() => void site.refetch()} />}
       {site.isPending && <LoadingState lines={4} />}
       {site.data && (
         <>
           <Header site={site.data} sel={sel} />
           <div className="tabs" role="group" aria-label={t('site.parts')}>
-            {TABS.map((k) => (
-              <button key={k} type="button" aria-pressed={tab === k}
+            {PARTS.map((k) => (
+              <button key={k} type="button" aria-pressed={tab === k || (k === 'risk' && CHECKS.includes(tab))}
                 onClick={() => setSearch({ tab: k === 'summary' ? null : k }, { push: true })}>
-                {t(`site.tab.${k}`)}{k === 'complaints' ? ` (${site.data.records.length})` : ''}
+                {t(`site.part.${k}`)}{k === 'complaints' ? ` (${new Set(site.data.records.map((r) => r.ncrp_ack_no)).size})` : ''}
               </button>
             ))}
           </div>
+          {CHECKS.includes(tab) && (
+            <div className="tabs sub" role="group" aria-label={t('site.checks')}>
+              {CHECKS.map((k) => (
+                <button key={k} type="button" aria-pressed={tab === k} onClick={() => setSearch({ tab: k }, { push: true })}>{t(`site.tab.${k}`)}</button>
+              ))}
+            </div>
+          )}
           {tab === 'summary' && <Summary site={site.data} sel={sel} domainId={domainId} me={me} onSessionEnded={onSessionEnded} />}
           {tab === 'visits' && <Visit key={sel} site={sel} me={me} onSessionEnded={onSessionEnded} />}
           {tab === 'domain' && (
@@ -94,6 +100,7 @@ function Header({ site, sel }: { site: Site; sel: number }) {
   const w = site.website
   const addr = site.addresses.find((a) => a.id === sel)!
   const sc = addr.score
+  const covered = !addr.visit.outcome && addr.type === 'domain' && site.addresses.some((a) => a.type === 'url' && a.visit.outcome)
   return (
     <header className={s.head}>
       <h1 className="mono">{w.name}</h1>
@@ -108,7 +115,7 @@ function Header({ site, sel }: { site: Site; sel: number }) {
           <label htmlFor="site-addr">{t('site.address')}</label>
           <select id="site-addr" className="field mono" value={sel} onChange={(e) => setSearch({ a: e.target.value })}>
             {site.addresses.map((a) => (
-              <option key={a.id} value={a.id}>{a.value}{a.records ? ` · ${t('site.addr_records', { count: a.records })}` : ''}</option>
+              <option key={a.id} value={a.id}>{a.value}{a.records ? `, ${t('site.addr_records', { count: a.records })}` : ''}</option>
             ))}
           </select>
           <Info about={t('site.address')}><p>{t('site.address_help')}</p><p>{t('site.score_note')}</p></Info>
@@ -117,10 +124,9 @@ function Header({ site, sel }: { site: Site; sel: number }) {
       <div className={`box ${s.nums}`}>
         <RiskFacts score={sc}>
           {sc && sc.payment_risk_pct !== null && <Fact label={t('site.col.payment')}>{sc.payment_risk_pct}%</Fact>}
-          <Fact label={t('site.col.visit')} note={addr.visit.outcome ? when(addr.visit.at) : undefined}>
+          <Fact label={t('site.col.visit')} note={addr.visit.outcome ? when(addr.visit.at) : covered ? t('site.visit_covered') : undefined}>
             {addr.visit.outcome ? t(`outcome.${addr.visit.outcome}`, { defaultValue: addr.visit.outcome })
-              : addr.type === 'domain' && site.addresses.some((a) => a.type === 'url' && a.visit.outcome)
-                ? t('site.visit_covered') : t('site.visit_none')}
+              : t(covered ? 'site.visit_other' : 'site.visit_none')}
           </Fact>
         </RiskFacts>
       </div>
@@ -149,9 +155,9 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
     const f = frauds.data?.fraud_types.find((x) => x.code === code)
     return f ? label.pick(f.label, f.label_ta) : code
   }
-  const steps = site.records.reduce((a, r) => ({ ...a, [r.step]: a[r.step] + 1 }), { to_decide: 0, to_approve: 0, done: 0 })
-  const open = site.records.filter((r) => r.step !== 'done')
-  const complaints = new Set(site.records.map((r) => r.ncrp_ack_no)).size
+  const steps = byComplaint(site.records).reduce((a, r) => ({ ...a, [r.step]: a[r.step] + 1 }), { to_decide: 0, to_approve: 0, done: 0 })
+  const all = byComplaint(site.records)
+  const open = all.filter((r) => r.step !== 'done')
   const linked = [...new Set(strong.map((l) => l.other.name))]
   const linkedNames = linked.slice(0, 3).join(', ') + (linked.length > 3 ? ` ${t('site.story.and_more', { count: linked.length - 3 })}` : '')
   return (
@@ -168,7 +174,7 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
                 {found.slice(0, STORY_MAX).map((f) => (
                   <li key={f.id}>
                     <button type="button" className="linkish" onClick={() => go('risk')}>{label.pick(f.reason_en, f.reason_ta)}</button>
-                    <span className="small"> · {label.pick(f.title_en, f.title_ta)}</span>
+                    <div className="small">{label.pick(f.title_en, f.title_ta)}</div>
                   </li>
                 ))}
                 {found.length > STORY_MAX && <li className="small">{t('site.story.more', { count: found.length - STORY_MAX })}</li>}
@@ -205,11 +211,11 @@ function Summary({ site, sel, domainId, me, onSessionEnded }: { site: Site; sel:
         <section className="box panel" aria-labelledby="dec-title">
           <WithInfo about={t('site.dec.title')} info={t('site.dec.note')}><h2 id="dec-title">{t('site.dec.title')}</h2></WithInfo>
           <div className="body">
-            <p>{t('site.dec.cases', { count: site.records.length, complaints })} {reviewWords(steps, t)}</p>
+            <p>{t('site.dec.cases', { count: all.length })} {reviewWords(steps, t)}</p>
             {open.length > 0 && (
               <ul className={`vals ${s.cases}`}>{open.slice(0, 3).map((r) => (
-                <li key={r.id}><Link to={href('case', { id: r.id })} className="mono">{r.ncrp_ack_no}</Link>
-                  <span className="small"> · <span className="mono wrap">{r.address.value}</span> · {t(`site.review.${r.step}`)}</span></li>))}</ul>
+                <li key={r.revision_id}><Link to={href('complaint', { id: r.revision_id })}>{r.ncrp_ack_no}</Link>{' '}
+                  <Badge tone="neutral" family="review">{t(`site.review.${r.step}`)}</Badge></li>))}</ul>
             )}
             {open.length > 3 && (
               <p className="small"><button type="button" className="linkish" onClick={() => go('complaints')}>{t('site.dec.more', { count: open.length - 3 })}</button></p>
@@ -309,22 +315,32 @@ function LinksTab({ id, name }: { id: number; name: string }) {
 
 // ---------------------------------------------------------------- complaints and history
 
+interface Named { revision_id: number; ncrp_ack_no: string; step: SiteRecord['step']; state: string; addresses: string[] }
+/** One line per complaint: a complaint that names the address and the domain is still one complaint. */
+function byComplaint(records: SiteRecord[]): Named[] {
+  const by = new Map<string, Named>()
+  for (const r of records) {
+    const have = by.get(r.ncrp_ack_no)
+    if (!have) { by.set(r.ncrp_ack_no, { ...r, addresses: [r.address.value] }); continue }
+    if (!have.addresses.includes(r.address.value)) have.addresses.push(r.address.value)
+    // It is finished only when every record of it is.
+    if (ORDER.indexOf(r.step) < ORDER.indexOf(have.step)) { have.step = r.step; have.state = r.state }
+  }
+  return [...by.values()]
+}
+const ORDER = ['to_decide', 'to_approve', 'done']
+
 function Complaints({ records }: { records: SiteRecord[] }) {
   const { t } = useTranslation()
-  const columns: Column<SiteRecord>[] = [
-    { key: 'ack', header: t('site.c.ack'), cell: (r) => <Link to={href('complaint', { id: r.revision_id })} className="mono">{r.ncrp_ack_no}</Link> },
-    { key: 'addr', header: t('site.c.address'), secondary: true, cell: (r) => <span className="mono small wrap">{r.address.value}</span> },
-    { key: 'step', header: t('site.c.step'), cell: (r) => <Badge tone={r.step === 'done' ? 'ok' : r.step === 'to_approve' ? 'warn' : 'wait'} family="review">{t(`site.review.${r.step}`)}</Badge> },
-    { key: 'state', header: t('site.c.state'), secondary: true, cell: (r) => t(`case.state.${r.state}`, { defaultValue: r.state }) },
-    { key: 'open', header: t('site.c.case'), cell: (r) => <Link to={href('case', { id: r.id })}>{t('site.c.open')}</Link> },
+  const columns: Column<Named>[] = [
+    { key: 'ack', header: t('site.c.ack'), width: '30%', cell: (r) => <Link to={href('complaint', { id: r.revision_id })}>{r.ncrp_ack_no}</Link> },
+    { key: 'addr', header: t('site.c.address'), width: '40%', secondary: true, cell: (r) => r.addresses.map((a) => <div key={a} className="wrap">{a}</div>) },
+    { key: 'step', header: t('site.c.step'), width: '30%', cell: (r) => (
+      <><Badge tone={r.step === 'done' ? 'ok' : 'neutral'} family="review">{t(`site.review.${r.step}`)}</Badge>
+        {r.state !== 'under_review' && <div className="small">{t(`case.state.${r.state}`, { defaultValue: r.state })}</div>}</>) },
   ]
-  return (
-    <>
-      <DataTable caption={t('site.c.caption')} columns={columns} rows={records} rowKey={(r) => String(r.id)}
-        empty={<p className="box body pad">{t('site.c.none')}</p>} />
-      <p className="small">{t('site.dec.note')}</p>
-    </>
-  )
+  return <DataTable quiet caption={t('site.c.caption')} columns={columns} rows={byComplaint(records)} rowKey={(r) => r.ncrp_ack_no}
+    empty={<p className="box body pad">{t('site.c.none')}</p>} />
 }
 
 function History({ site }: { site: Site }) {

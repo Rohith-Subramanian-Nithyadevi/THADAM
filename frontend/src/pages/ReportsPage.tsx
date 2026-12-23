@@ -13,7 +13,7 @@ const ALERT_LISTS = [['open', 'reports.al.open'], ['', 'reports.al.all']] as con
 
 export default function ReportsPage({ me }: { me: Me }) {
   const { t } = useTranslation()
-  const reader = canOpen(me.role, 'queue')
+  const reader = canOpen(me.role, 'complaints')
   const audit = canOpen(me.role, 'audit')
   const records = (step: string, kind: string) => `/api/v1/output-records.${kind}?step=${step}`
   const alerts = (state: string, kind: string) => `/api/v1/alerts.${kind}${state ? `?state=${state}` : ''}`
@@ -66,7 +66,7 @@ export default function ReportsPage({ me }: { me: Me }) {
           <section className={s.card} aria-labelledby="r-one">
             <h2 id="r-one" className={s.cardTitle}>{t('reports.one.title')}</h2>
             <ul className={s.list}>
-              <li className={s.item}><span>{t('reports.one.record')}</span><span className={s.links}><Link to={href('queue')}>{t('nav.queue')}</Link></span></li>
+              <li className={s.item}><span>{t('reports.one.record')}</span><span className={s.links}><Link to={href('complaints')}>{t('nav.intake')}</Link></span></li>
               <li className={s.item}><span>{t('reports.one.payment')}</span><span className={s.links}><Link to={href('websites')}>{t('nav.websites')}</Link></span></li>
               <li className={s.item}><span>{t('reports.one.bundle')}</span><span className={s.links}><Link to={href('evidence')}>{t('nav.evidence')}</Link></span></li>
               <li className={s.item}><span>{t('reports.one.notice')}</span><span className={s.links}><Link to={href('notices')}>{t('nav.notices')}</Link></span></li>

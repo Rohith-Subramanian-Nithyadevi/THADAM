@@ -43,8 +43,8 @@ def test_one_row_per_website_with_its_addresses_and_the_queue_counts(visited, cl
     assert sites["refund-helpdesk.test"]["addresses"] == 1
     queue = get(client, "/records", step="all")
     assert sum(w["records"] for w in sites.values()) == queue["counts"]["all"]
-    for step in ("to_decide", "to_approve", "done"):
-        assert sum(w["review"][step] for w in sites.values()) == queue["counts"][step], step
+    for w in sites.values():          # one decision per complaint, however many addresses of the website it names
+        assert sum(w["review"].values()) == w["complaints"] <= w["records"]
     # The row's score is the score of the address it opens, exactly as the score route reads it.
     for w in sites.values():
         full = get(client, f"/websites/{w['id']}/score")["score"]
@@ -116,13 +116,13 @@ def test_bad_filters_are_refused(queued, client, params):  # noqa: F811
 
 def test_review_counts_follow_decisions(visited, client, clock, settings, db):  # noqa: F811
     rid = record_id(db)
-    assert decide(client, rid, "select_other_category", website_type="fake_investment_trading").status_code == 201
+    cid = q(db, "SELECT complaint_id FROM app.record WHERE id = %s", rid)[0][0]
+    body = {"action": "select_other_category", "website_type": "fake_investment_trading"}
+    assert client.post(f"{API}/complaints/{cid}/websites/{rid}/decision", json=body).status_code == 201
     site = by_name(client)["quickprofit-trade.test"]
     assert site["review"]["to_approve"] == 1
     assert get(client, "/websites", review="to_approve")["total"] == 1
-    queue = get(client, "/records", step="all")["counts"]
-    sites = by_name(client).values()
-    assert sum(w["review"]["to_approve"] for w in sites) == queue["to_approve"] == 1
+    assert sum(w["review"]["to_approve"] for w in by_name(client).values()) == 1
     # Sent back by the checker: to decide again, not done (the triage queue's rule).
     before = by_name(client)["quickprofit-trade.test"]["review"]
     as_role(client, settings, clock, "reviewer")

@@ -2,8 +2,6 @@
    white cards, 1px lines, navy only for the current place and primary actions; group colours of highlights are
    light fills with a coloured underline, never red/amber/green (those are kept for risk and status). */
 .page { display: flex; flex-direction: column; gap: var(--s-4); }
-.crumbs { font-size: var(--text-sm); color: var(--color-text-2); margin-bottom: var(--s-2); overflow-wrap: anywhere; }
-.crumbs a { color: var(--color-primary); }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--s-3); }
 .pn { display: flex; align-items: center; gap: var(--s-3); }
 .pn a, .off { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-2); }

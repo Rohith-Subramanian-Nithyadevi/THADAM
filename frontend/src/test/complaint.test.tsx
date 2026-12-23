@@ -166,7 +166,7 @@ describe('Complaint Intelligence layer', () => {
   it('shows facts and grouped identifiers with method, whose (AI marked) and seen-before; no text until asked', async () => {
     start('/complaints/1002?batch=7', routes())
     expect(await screen.findByRole('heading', { level: 1, name: 'SYNTHETIC-2026120100002' })).toBeTruthy()
-    const ids = await screen.findByRole('region', { name: 'Identifiers found' })
+    const ids = await screen.findByRole('region', { name: 'Scam details found' })
     expect(within(ids).getByRole('heading', { name: /Money went to/ })).toBeTruthy()
     const upi = (await within(ids).findByText('quickprofit.desk@labupi')).closest('li')!
     expect(within(upi).getByText('AI')).toBeTruthy() // the AI marker in front of the role
@@ -211,7 +211,7 @@ describe('Complaint Intelligence layer', () => {
         return new Response(JSON.stringify({ review_id: 9 }), { status: 201 })
       },
     }))
-    const ids = await screen.findByRole('region', { name: 'Identifiers found' })
+    const ids = await screen.findByRole('region', { name: 'Scam details found' })
     const upi = (await within(ids).findByText('quickprofit.desk@labupi')).closest('li')!
     await userEvent.click(within(upi).getByRole('button', { name: /^Change / }))
     await userEvent.click(within(upi).getByRole('button', { name: 'Reject' }))
@@ -230,7 +230,7 @@ describe('Complaint Intelligence layer', () => {
       'GET /api/v1/revisions/1002/identifiers': [twice, 200],
       'POST /api/v1/revisions/1002/identifier-marks': [{ review_id: 9 }, 201],
     }))
-    const ids = await screen.findByRole('region', { name: 'Identifiers found' })
+    const ids = await screen.findByRole('region', { name: 'Scam details found' })
     await within(ids).findByText('quickprofit.desk@labupi')
     expect(within(ids).getAllByRole('listitem')).toHaveLength(1)
     await userEvent.click(within(ids).getByRole('button', { name: /^Change / }))
@@ -244,7 +244,7 @@ describe('Complaint Intelligence layer', () => {
     start('/complaints/1002?batch=7', routes({
       'POST /api/v1/revisions/1002/identifiers': [{ detail: 'value_not_recognised' }, 422],
     }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a missed identifier' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add one that was missed' }))
     await userEvent.type(screen.getByLabelText('Value, as written'), 'not a site')
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/THADAM does not recognise this value as that kind/)).toBeTruthy()
@@ -271,7 +271,7 @@ describe('Complaint Intelligence layer', () => {
 
   it('an Auditor sees facts and identifiers, but no text, suspect details, reading or mark buttons', async () => {
     start('/complaints/1002', routes(), ME_AUDITOR)
-    const ids = await screen.findByRole('region', { name: 'Identifiers found' })
+    const ids = await screen.findByRole('region', { name: 'Scam details found' })
     await within(ids).findByText('quickprofit.desk@labupi')
     expect(screen.queryByRole('button', { name: 'Show complaint text' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show suspect details' })).toBeNull()
@@ -279,6 +279,6 @@ describe('Complaint Intelligence layer', () => {
     for (const b of within(ids).getAllByRole('button')) await userEvent.click(b)
     expect(within(ids).queryByRole('button', { name: 'Confirm' })).toBeNull()
     expect(calls('GET', '/api/v1/revisions/1002/reading')).toEqual([])
-    expect(screen.getByText(/As Auditor you see the facts and the identifiers/)).toBeTruthy()
+    expect(screen.getByText(/As Auditor you see the facts and the scam details/)).toBeTruthy()
   })
 })

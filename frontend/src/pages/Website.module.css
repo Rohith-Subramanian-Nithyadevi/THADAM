@@ -1,6 +1,5 @@
 /* Stage 5: Websites list, website profile, Identifiers (C48-C50 look: slate, white cards, navy; no risk colours here). */
 .page { min-width: 0; }
-.crumbs { font-size: var(--text-sm); margin-bottom: 12px; }
 .views { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); align-items: center; margin-bottom: var(--s-3, 12px); }
 .view { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 0 4px 0 12px; background: var(--surface); min-height: 36px; }
 .view a[aria-current='true'] { font-weight: 700; }
@@ -16,8 +15,7 @@
 .nums { padding: 20px 24px; margin: 16px 0 12px; }
 .grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-4, 16px); align-items: start; }
 @media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-.story { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
-.story :global(.linkish) { text-align: start; }
+.story { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .shot { margin: 0 0 var(--s-3, 12px); padding: var(--s-3, 12px); }
 .shot img { display: block; width: 100%; max-height: 380px; object-fit: contain; object-position: top; border: 1px solid var(--line); background: var(--sand-1); }
 .shot figcaption { display: flex; flex-wrap: wrap; gap: 4px var(--s-3, 12px); align-items: center; margin-top: var(--s-2, 8px); }

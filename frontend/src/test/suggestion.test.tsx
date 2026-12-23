@@ -34,7 +34,7 @@ it('shows the best type, the others, the reasons as plain text and says it is ad
   expect(screen.getByText('<img src=x> Guaranteed 30% weekly')).toBeTruthy()
   expect(screen.getByText(/a person decides/)).toBeTruthy()
   expect(screen.getByText(/1 reason\(s\) were left out/)).toBeTruthy()
-  expect(screen.getByText(/not available: the page was not analysed/)).toBeTruthy()
+  expect(screen.getByText(/^the page was not analysed$/)).toBeTruthy()
   expect(document.querySelector('img')).toBeNull()
 })
 
@@ -66,4 +66,11 @@ it('every abstention reason and every PS signal has words in both languages', ()
     expect(Object.keys(l.ai.why).sort()).toEqual([...why].sort())
     expect(Object.keys(l.ai.signal)).toHaveLength(12)
   }
+})
+
+it('one reason covers every kind of material it stopped, instead of being repeated', async () => {
+  const none = (code: string, name: string) => ({ code, name, state: 'missing', why: 'the page was not analysed', facts: [], used: false })
+  show({ ...S, signals: [S.signals[0], none('forms', 'Forms and input fields'), none('payment', 'Payment mechanisms')] }, ME_ANALYST)
+  const line = (await screen.findByText('the page was not analysed')).closest('li')!
+  expect(line.textContent).toBe('Forms and input fields, Payment mechanismsthe page was not analysed')
 })

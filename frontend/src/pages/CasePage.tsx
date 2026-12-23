@@ -24,7 +24,7 @@ import RiskProfileTable from './RiskProfileTable'
 import SuggestionBox from './SuggestionBox'
 import { SideBySide } from '../ui/SideBySide'
 import { Hash } from '../ui/Hash'
-import { navigate, setSearch, useLocation } from '../app/router'
+import { Link, navigate, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
 import { filterOf, searchOf, useQueue, useQueuePage } from './QueuePage'
 import { neighbours, pagesNeeded, type Neighbour } from '../app/neighbours'
@@ -49,11 +49,11 @@ export function typing(target: EventTarget | null): boolean {
   return target.tagName === 'INPUT' && !['radio', 'checkbox', 'button', 'submit', 'reset'].includes((target as HTMLInputElement).type)
 }
 
-export default function CasePage({ id, me, queueSearch = '', onQueueSearch, onBack, onSessionEnded }: {
+export default function CasePage({ id, me, queueSearch = null, onQueueSearch, onBack, onSessionEnded }: {
   id: number
   me: Me
   /** The queue list the officer came from (its address query), for "Case 3 of 14" and Previous / Next. */
-  queueSearch?: string
+  queueSearch?: string | null
   /** Told when Previous / Next goes to another page of that list. */
   onQueueSearch?: (search: string) => void
   onBack: () => void
@@ -70,8 +70,8 @@ export default function CasePage({ id, me, queueSearch = '', onQueueSearch, onBa
   const site = record?.website.id ?? 0
 
   // Where this case sits in the list the officer is working through. Same question as the queue screen, asked once.
-  const filter = filterOf(new URLSearchParams(queueSearch))
-  const list = useQueue(filter)
+  const filter = filterOf(new URLSearchParams(queueSearch ?? ''))
+  const list = useQueue(filter, queueSearch !== null)
   const rows = list.data?.records ?? []
   const ids = rows.map((r) => r.id)
   const need = pagesNeeded(id, ids, filter.offset, QUEUE_PAGE)
@@ -116,12 +116,8 @@ export default function CasePage({ id, me, queueSearch = '', onQueueSearch, onBa
 
   return (
     <div className="case">
-      <nav className="crumbs" aria-label={t('case.crumbs')}>
-        <ol>
-          <li><button type="button" className="linkish" onClick={onBack}>{t('nav.queue')}</button></li>
-          <li aria-current="page">{record ? record.website.value : t('case.crumb_here')}</li>
-        </ol>
-      </nav>
+      <p className="back">{queueSearch !== null ? <button type="button" className="linkish" onClick={onBack}>{t('nav.queue')}</button>
+        : <Link to={record ? href('complaint', { id: record.complaint.revision_id }) : href('complaints')}>{t(record ? 'case.to_complaint' : 'nav.intake')}</Link>}</p>
       <div className="casenav" role="group" aria-label={t('case.nav.label')}>
         {place && (
           <>
@@ -686,7 +682,7 @@ export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, sen
       )}
       <label htmlFor="d-remarks">{t(simple && action !== 'add_remark' ? 'case.d.remarks_optional' : 'case.d.remarks')}</label>
       <textarea id="d-remarks" className="field" rows={2} maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-      {simple ? <details className="attachbox" open={files.length > 0 || undefined}><summary>{t('case.d.attach_open')}</summary>{attachPart}</details> : attachPart}
+      {simple ? <details className="fold" open={files.length > 0 || undefined}><summary>{t('case.d.attach_open')}</summary><div className="foldbody">{attachPart}</div></details> : attachPart}
       {error && <p className="err" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="act" aria-disabled={busy || uploading > 0}>{t('case.d.save')}</button>

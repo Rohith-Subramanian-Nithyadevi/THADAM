@@ -328,10 +328,10 @@ describe('Intake: one file', () => {
     expect(screen.queryByRole('button', { name: /Restart/ })).toBeNull()
   })
 
-  it('the breadcrumb returns to the list', async () => {
+  it('the link above the title returns to the files', async () => {
     await openFile()
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'You are here' })).getByRole('link', { name: 'Complaints' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Complaints' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('link', { name: 'Files uploaded' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/intake'))
   })
 })
 

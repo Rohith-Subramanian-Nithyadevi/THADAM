@@ -21,10 +21,10 @@ const CASES = {
 }
 const C = { record_id: 41, revision_id: 9, ack_no: 'SYNTHETIC-1', category: 'Online Financial Fraud', sub_category: 'Investment', amount: '210000.00',
   complaint_at: '2026-12-21T12:00:00+00:00', incident_at: '2026-12-21T06:00:00+00:00', district: 'Salem', website: 'trade.test', level: 'high', returned: true }
-const ANALYST = { ...CASES, desk: { complaints: 2, shared: { type: 'bank_account', others: 4 },
+const ANALYST = { ...CASES, desk: { complaints: 2, returned: 1, further: 0, shared: { type: 'bank_account', others: 4 },
   next: [C, { ...C, record_id: 42, ack_no: 'SYNTHETIC-2', amount: null, sub_category: 'Job fraud', website: 'jobs.test', level: null, returned: false }] } }
-const REVIEWER = { ...CASES, desk: { can_approve: 1, own_waiting: 1, rule_drafts: 2, growing: [{ id: 3, code: 'CMP-2026-0003', added: 2, websites: 6 }],
-  approvals: [{ record_id: 51, website: 'loan.test', decided_by: 'SYNTHETIC Analyst One', state: 'benign_false_positive', type_ps: null, type_ta: null, decided_at: AT, level: 'high' }] } }
+const REVIEWER = { ...CASES, desk: { can_approve: 1, own_waiting: 1, high: 3, rule_drafts: 2, growing: [{ id: 3, code: 'CMP-2026-0003', added: 2, websites: 6 }],
+  approvals: [{ record_id: 51, revision_id: 12, website: 'loan.test', decided_by: 'SYNTHETIC Analyst One', state: 'benign_false_positive', type_ps: null, type_ta: null, decided_at: AT, level: 'high' }] } }
 const AUDITOR = { ...CASES, desk: { chain: { at: AT, valid: true, checked: 1762 }, week: { decisions: 6, approvals: 4, text_opened: 9, refused: 2, failed_sign_ins: 0 },
   most_opened: { name: 'SYNTHETIC Analyst One', count: 7 }, bundles: [{ id: 1, record_id: 51, created_at: AT, website: 'loan.test' }] } }
 const SYSTEM = { view: 'system', read_at: AT, ai: { waiting: 0 }, visits: VISITS,
@@ -56,21 +56,21 @@ describe('Dashboard', () => {
     expect(screen.getByText('2 complaints are waiting for your decision.')).toBeTruthy()
     expect(screen.getByText('The Bank account in it is also in 4 other complaints.')).toBeTruthy()
     expect(screen.getByText('Filed within a day of the loss.')).toBeTruthy()
-    expect(at('Open and decide')).toBe('/case/41')
-    expect(at(/^5\s+Websites to decide/)).toBe('/queue?step=to_decide')
-    expect(at(/^1\s+Sent back by a Reviewer/)).toBe('/queue?step=returned')
-    expect(at(/^0\s+Need more checking/)).toBe('/queue?step=further')
+    expect(at('Open and decide')).toBe('/complaints/9')
+    expect(at(/^2\s+Complaints to decide/)).toBe('/complaints?show=to_decide')
+    expect(at(/^1\s+Sent back by a Reviewer/)).toBe('/complaints?show=returned')
+    expect(at(/^0\s+Need more checking/)).toBe('/complaints?show=further')
     expect(at(/^2\s+Rows to correct/)).toBe('/intake/7?tab=rows')
     // The next complaint: a missing amount and a missing score are said in words, never as 0 or low.
     const next = within(screen.getByRole('list', { name: 'Next complaints' })).getByRole('link')
-    expect(next.getAttribute('href')).toBe('/case/42')
+    expect(next.getAttribute('href')).toBe('/complaints/9')
     expect(next.textContent).toMatch(/Job fraud.*Loss not given.*jobs\.test.*Not scored yet/)
     expect(screen.getByText('Done, some rows not saved. 38 of 40 complaints accepted')).toBeTruthy()
     expect(screen.getByText('3 changes to look at. 4 websites are watched.')).toBeTruthy()
   })
 
   it('says it in words when nothing is waiting', async () => {
-    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [{ ...ANALYST, batches: [], desk: { complaints: 0, next: [], shared: null } }, 200] })
+    open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [{ ...ANALYST, batches: [], desk: { complaints: 0, returned: 0, further: 0, next: [], shared: null } }, 200] })
     expect(await screen.findByText('No complaint is waiting for a decision.')).toBeTruthy()
     expect(screen.getByText('No file uploaded yet.')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Open and decide' })).toBeNull()
@@ -80,11 +80,11 @@ describe('Dashboard', () => {
     let calls = 0
     open(ME_REVIEWER, '/', { 'GET /api/v1/dashboard': () => { calls += 1; return new Response(JSON.stringify(REVIEWER), { status: 200 }) } })
     expect(await screen.findByRole('heading', { name: 'loan.test, decided by SYNTHETIC Analyst One' })).toBeTruthy()
-    expect(at('Check and approve')).toBe('/case/51')
-    expect(at(/^1\s+Decisions to approve/)).toBe('/queue?step=to_approve')
-    expect(at(/^1\s+Notices waiting for approval/)).toBe('/notices?state=awaiting_approval')
-    expect(at(/^2\s+Rule changes to check/)).toBe('/rules')
-    expect(at(/^3\s+High risk, not decided yet/)).toBe('/queue?step=to_decide&level=high')
+    expect(at('Check and approve')).toBe('/approvals?a=51')
+    expect(at(/^1\s+Decisions to approve/)).toBe('/approvals')
+    expect(at(/^1\s+Notices waiting for approval/)).toBe('/approvals?show=notices')
+    expect(at(/^2\s+Rule changes to check/)).toBe('/approvals?show=rules')
+    expect(at(/^3\s+High risk, not decided yet/)).toBe('/complaints?high=1')
     expect(screen.getByText('1 decision you took part in needs another Reviewer.')).toBeTruthy()
     expect(at('CMP-2026-0003')).toBe('/campaigns?id=3')
     expect(screen.getByText('2 websites added this week, 6 in all')).toBeTruthy()
@@ -93,12 +93,11 @@ describe('Dashboard', () => {
   })
 
   it('a Reviewer with nothing to approve is sent to the waiting notices; large numbers have commas', async () => {
-    const quiet = { ...REVIEWER, review: { ...CASES.review, to_decide_by_level: { ...CASES.review.to_decide_by_level, critical: 0, high: 123456 } },
-      desk: { ...REVIEWER.desk, can_approve: 0, own_waiting: 0, approvals: [] } }
+    const quiet = { ...REVIEWER, desk: { ...REVIEWER.desk, can_approve: 0, own_waiting: 0, high: 123456, approvals: [] } }
     open(ME_REVIEWER, '/', { 'GET /api/v1/dashboard': [quiet, 200] })
     expect(await screen.findByRole('heading', { name: '1 notice is waiting for your approval' })).toBeTruthy()
-    expect(at('Check the notices')).toBe('/notices?state=awaiting_approval')
-    expect(at(/^1,23,456\s+High risk/)).toBe('/queue?step=to_decide&level=high')
+    expect(at('Check the notices')).toBe('/approvals?show=notices')
+    expect(at(/^1,23,456\s+High risk/)).toBe('/complaints?high=1')
   })
 
   it('an Auditor sees whether the log is unbroken and can check it now', async () => {
@@ -135,7 +134,7 @@ describe('Dashboard', () => {
   it('says so when the facts cannot be read, and never shows zeros instead', async () => {
     open(ME_ANALYST, '/', { 'GET /api/v1/dashboard': [{ detail: 'x' }, 500] })
     expect(await screen.findByRole('button', { name: /try again/i })).toBeTruthy()
-    expect(screen.queryByText('Websites to decide')).toBeNull()
+    expect(screen.queryByText('Complaints to decide')).toBeNull()
   })
 
   it('shows in Tamil', async () => {

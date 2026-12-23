@@ -173,10 +173,17 @@ def ask_reading(revision_id: int, user: CurrentUser = Depends(officers), conn: p
 @router.get("/complaints")
 def complaints(response: Response, show: Literal[tuple(worklist.SHOW)] = "all",  # type: ignore[valid-type]
                batch_id: int | None = Query(None, ge=1), find: str | None = Query(None, max_length=200),
-               offset: int = Query(0, ge=0, le=1_000_000), limit: int = Query(25, ge=1, le=100),
+               offset: int = Query(0, ge=0, le=1_000_000), limit: int = Query(25, ge=1, le=100), high: bool = False,
                user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
     response.headers["Cache-Control"] = "no-store"
-    return worklist.page(conn, show, batch_id, find, offset, limit)
+    return worklist.page(conn, show, batch_id, find, offset, limit, high)
+
+
+@router.get("/approvals")
+def approvals(response: Response, offset: int = Query(0, ge=0, le=1_000_000), limit: int = Query(25, ge=1, le=100),
+              user: CurrentUser = Depends(checkers), conn: psycopg.Connection = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return worklist.approvals(conn, user.id, offset, limit)
 
 
 @router.get("/complaints/{complaint_id}/websites")

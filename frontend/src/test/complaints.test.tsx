@@ -129,3 +129,12 @@ it('a website already decided shows the decision; the form opens only when asked
   await userEvent.click(change)
   expect(screen.getAllByRole('radio').length).toBeGreaterThan(2)
 })
+
+it('the high-risk box is asked of the server and kept in the address', async () => {
+  await open(ME_ANALYST, { [list('show=all&offset=0&limit=25&high=true')]: [{ counts: { ...counts, all: 1 }, offset: 0, limit: 25, complaints: [ROWS[0]] }, 200] })
+  await screen.findByText('SYNTHETIC-2')
+  await userEvent.click(screen.getByLabelText('Only high risk that nobody has decided'))
+  await waitFor(() => expect(screen.queryByText('SYNTHETIC-2')).toBeNull())
+  expect(screen.getByText('SYNTHETIC-1')).toBeTruthy()
+  expect(window.location.search).toBe('?high=1')
+})

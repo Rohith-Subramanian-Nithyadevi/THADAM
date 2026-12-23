@@ -41,7 +41,7 @@ export default function IdentifiersPage() {
   }
   const columns: Column<IdRow>[] = [
     {
-      key: 'value', header: t('ids.col.value'), width: '34%',
+      key: 'value', header: t('ids.col.value'), width: '36%',
       cell: (i) => (
         <>
           <Link to={href('identifier', { id: i.id })} className="mono wrap">{i.value}</Link>
@@ -49,25 +49,14 @@ export default function IdentifiersPage() {
         </>
       ),
     },
-    { key: 'type', header: t('ids.col.type'), cell: (i) => t(`indicator.${i.type}`, { defaultValue: i.type }) },
-    { key: 'complaints', header: t('ids.col.complaints'), align: 'end', cell: (i) => n(i.complaints) },
-    { key: 'sightings', header: t('ids.col.sightings'), align: 'end', secondary: true, cell: (i) => n(i.sightings) },
-    { key: 'status', header: t('ids.col.status'), secondary: true, cell: (i) => <StatusBadge status={i.status} /> },
-    { key: 'last', header: t('ids.col.last'), secondary: true, cell: (i) => <span className="nw">{when(i.last_seen_at)}</span> },
+    { key: 'type', header: t('ids.col.type'), width: '16%', cell: (i) => t(`indicator.${i.type}`, { defaultValue: i.type }) },
+    { key: 'complaints', header: t('ids.col.complaints'), align: 'end', width: '13%', cell: (i) => n(i.complaints) },
+    { key: 'status', header: t('ids.col.status'), secondary: true, width: '18%', cell: (i) => <StatusBadge status={i.status} /> },
+    { key: 'last', header: t('ids.col.last'), secondary: true, width: '17%', cell: (i) => <span className="nw">{when(i.last_seen_at)}</span> },
   ]
   return (
     <div className={s.page}>
       <PageHead title={t('ids.title')} info={[t('ids.what'), t('ids.note')]} />
-      {q.data && (
-        <div className={`tabs sub ${s.typeChips}`} role="group" aria-label={t('ids.types')}>
-          <button type="button" aria-pressed={!type} onClick={() => go({ type: null })}>{t('ids.all')}</button>
-          {q.data.types.map((x) => (
-            <button key={x.type} type="button" aria-pressed={type === x.type} onClick={() => go({ type: x.type })}>
-              {t(`indicator.${x.type}`, { defaultValue: x.type })} ({n(x.count)})
-            </button>
-          ))}
-        </div>
-      )}
       <form className="filters" role="search" onSubmit={submit}>
         <div className="wide">
           <label htmlFor="ids-find">{t('ids.find')}</label>
@@ -84,6 +73,16 @@ export default function IdentifiersPage() {
         </label>
         <div><Button type="submit">{t('site.find_go')}</Button></div>
       </form>
+      {q.data && (
+        <div className={`tabs sub ${s.typeChips}`} role="group" aria-label={t('ids.types')}>
+          <button type="button" aria-pressed={!type} onClick={() => go({ type: null })}>{t('ids.all')}</button>
+          {q.data.types.map((x) => (
+            <button key={x.type} type="button" aria-pressed={type === x.type} onClick={() => go({ type: x.type })}>
+              {t(`indicator.${x.type}`, { defaultValue: x.type })} ({n(x.count)})
+            </button>
+          ))}
+        </div>
+      )}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.isPending && <LoadingState lines={8} />}
       {q.data && (
@@ -112,41 +111,35 @@ export function IdentifierPage({ id }: { id: number }) {
   const offset = Math.max(0, Number(search.get('offset')) || 0)
   const q = useQuery({ queryKey: ['sightings', id, offset], queryFn: () => unwrap(getSightings(id, offset)), placeholderData: (prev) => prev })
   const columns: Column<Sighting>[] = [
-    { key: 'ack', header: t('ids.s.ack'), cell: (x) => <Link to={href('complaint', { id: x.revision_id })} className="mono">{x.ncrp_ack_no}</Link> },
-    { key: 'where', header: t('ids.s.where'), cell: (x) => (x.source_field === 'narrative' ? t('ids.s.in_text') : <span className="mono small">{x.source_field}</span>) },
-    { key: 'how', header: t('ids.s.how'), cell: (x) => t(`ci.method.${methodWord(x)}`) },
-    { key: 'role', header: t('ids.s.role'), secondary: true, cell: (x) => (x.role ? t(`role_of.${x.role}`, { defaultValue: x.role }) : '–') },
+    { key: 'ack', header: t('ids.s.ack'), width: '26%', cell: (x) => <Link to={href('complaint', { id: x.revision_id })} className="mono">{x.ncrp_ack_no}</Link> },
+    { key: 'role', header: t('ids.s.role'), width: '20%', cell: (x) => (x.role ? t(`role_of.${x.role}`, { defaultValue: x.role }) : t('ids.s.not_sure')) },
+    { key: 'how', header: t('ids.s.how'), width: '20%', cell: (x) => t(`ci.method.${methodWord(x)}`) },
     {
       key: 'officer', header: t('ids.s.officer'), secondary: true,
       cell: (x) => (x.officer
         ? <Badge tone={x.officer.action === 'reject' ? 'warn' : 'neutral'} family="review">{t(`ids.s.mark.${x.officer.action}`, { defaultValue: x.officer.action })}</Badge>
         : '–'),
     },
-    { key: 'at', header: t('ids.s.at'), secondary: true, cell: (x) => when(x.found_at) },
+    { key: 'at', header: t('ids.s.at'), secondary: true, width: '17%', cell: (x) => when(x.found_at) },
   ]
   return (
     <div className={s.page}>
-      <div role="navigation" aria-label={t('ci.crumbs')} className={s.crumbs}>
-        <Link to={href('identifiers')}>{t('nav.identifiers')}</Link>
-        <span aria-hidden="true"> › </span>
-        <span aria-current="page" className="mono">{q.data?.indicator.value ?? `#${id}`}</span>
-      </div>
+      <p className="back"><Link to={href('identifiers')}>{t('nav.identifiers')}</Link></p>
       <QueryView query={q} lines={6}>
         {(d) => (
           <>
-            <h1 className="mono wrap">{d.indicator.value}</h1>
+            <PageHead title={d.indicator.value} info={[t('ids.s.note')]} />
             {d.indicator.display && d.indicator.display !== d.indicator.value && (
               <p className="small">{t('ids.written_as')} <span className="mono wrap">{d.indicator.display}</span></p>
             )}
             <p className="what">
-              {t(`indicator.${d.indicator.type}`, { defaultValue: d.indicator.type })} · {t('ids.s.count', { count: d.total })}
-              {WEB.includes(d.indicator.type) && <> · <Link to={href('website', { id: d.indicator.id })}>{t('site.open_profile')}</Link></>}
+              {t(`indicator.${d.indicator.type}`, { defaultValue: d.indicator.type })}, {t('ids.s.count', { count: d.total })}
+              {WEB.includes(d.indicator.type) && <>. <Link to={href('website', { id: d.indicator.id })}>{t('site.open_profile')}</Link></>}
             </p>
-            <DataTable caption={t('ids.s.caption')} columns={columns} rows={d.sightings} rowKey={(x) => String(x.id)}
+            <DataTable quiet caption={t('ids.s.caption')} columns={columns} rows={d.sightings} rowKey={(x) => String(x.id)}
               busy={q.isFetching} empty={<p className="box body pad">{t('ids.s.none')}</p>} />
             <Pager offset={offset} limit={IDS_PAGE} shown={d.sightings.length} total={d.total}
               onPage={(o) => setSearch({ offset: o ? String(o) : null })} />
-            <p className="small">{t('ids.s.note')}</p>
           </>
         )}
       </QueryView>

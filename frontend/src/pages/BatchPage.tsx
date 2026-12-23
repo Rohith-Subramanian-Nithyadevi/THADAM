@@ -35,11 +35,7 @@ export default function BatchPage({ id, onSessionEnded }: { id: number; onSessio
 
   return (
     <div className="intake">
-      <div role="navigation" aria-label={t('ci.crumbs')} className={s.crumbs}>
-        <Link to={href('complaints')}>{t('nav.intake')}</Link>
-        <span aria-hidden="true"> › </span>
-        <span aria-current="page" className="mono">{batch.data?.file_name ?? `#${id}`}</span>
-      </div>
+      <p className="back"><Link to={href('intake')}>{t('ci.back_files')}</Link></p>
       {batch.isError && <ErrorState error={batch.error} onRetry={() => void batch.refetch()} />}
       {batch.data && (
         <>

@@ -24,6 +24,12 @@ export default function SuggestionBox({ record, me, onSessionEnded }: { record: 
   }
   // After an abstention the first entry is "undetermined", which the sentence above already says.
   const others = s?.website_types.slice(1) ?? []
+  type Signal = NonNullable<typeof s>['signals'][number]
+  const name = (x: Signal) => t(`ai.signal.${x.code}`, { defaultValue: x.name })
+  const given = s?.signals.filter((x) => x.state === 'given') ?? []
+  // What could not be looked at, one line for each reason: the same reason is not repeated for every kind of material.
+  const missing = [...(s?.signals ?? []).filter((x) => x.state !== 'given')
+    .reduce((m, x) => m.set(x.why ?? '', [...(m.get(x.why ?? '') ?? []), x]), new Map<string, Signal[]>())]
   return (
     <section className="ai" aria-label={t('ai.title')}>
       <h3>{t('ai.title')}</h3>
@@ -40,20 +46,35 @@ export default function SuggestionBox({ record, me, onSessionEnded }: { record: 
             )}
             <p className="small">{t('ai.fraud')} {label.pick(s.fraud_types[0].label, s.fraud_types[0].label_ta)}</p>
             {s.orders_removed > 0 && <p className="warn2">{t('ai.orders', { n: s.orders_removed })}</p>}
-            <details>
+            <details className="fold">
               <summary>{t('ai.reasons')}</summary>
-              {s.reasons.length === 0 ? <p className="small">{t('ai.no_reasons')}</p> : (
-                <ul className="vals">{s.reasons.map((r, i) => (
-                  <li key={i}><span className="small">{t(`ai.from.${r.source}`)}</span> <span className="wrap">{r.words}</span></li>))}</ul>
-              )}
-              {s.reasons_dropped > 0 && <p className="small">{t('ai.dropped', { n: s.reasons_dropped })}</p>}
+              <div className="foldbody">
+                {s.reasons.length === 0 ? <p>{t('ai.no_reasons')}</p> : (
+                  <ul>{s.reasons.map((r, i) => (
+                    <li key={i}><span>{t(`ai.from.${r.source}`)}</span><div className="wrap">{r.words}</div></li>))}</ul>
+                )}
+                {s.reasons_dropped > 0 && <p className="small">{t('ai.dropped', { n: s.reasons_dropped })}</p>}
+              </div>
             </details>
-            <details>
-              <summary>{t('ai.signals', { n: s.signals.filter((x) => x.state === 'given').length, all: s.signals.length })}</summary>
-              <ul className="vals">{s.signals.map((x) => (
-                <li key={x.code}><b>{t(`ai.signal.${x.code}`, { defaultValue: x.name })}</b>: {x.state === 'given'
-                  ? t(x.used ? 'ai.used' : 'ai.given') : t('ai.missing', { why: x.why ?? '' })}
-                  {x.facts.map((f, i) => <div key={i} className="small wrap">{f}</div>)}</li>))}</ul>
+            <details className="fold">
+              <summary>{t('ai.signals', { n: given.length, all: s.signals.length })}</summary>
+              <div className="foldbody looked">
+                {given.length > 0 && (
+                  <div>
+                    <h4>{t('ai.looked')}</h4>
+                    <ul>{given.map((x) => (
+                      <li key={x.code}>{name(x)}
+                        {x.used && <span>{t('ai.named')}</span>}
+                        {x.facts.map((f, i) => <span key={i}>{f}</span>)}</li>))}</ul>
+                  </div>
+                )}
+                {missing.length > 0 && (
+                  <div>
+                    <h4>{t('ai.not_available')}</h4>
+                    <ul>{missing.map(([why, list]) => <li key={why}>{list.map(name).join(', ')}<span>{why}</span></li>)}</ul>
+                  </div>
+                )}
+              </div>
             </details>
             <p className="small">{t('ai.note', { model: s.model, when: when(s.created_at) })}{!s.page_read && <> {t('ai.no_page')}</>}</p>
             {state.data?.requested && <p className="small" role="status">{t('ai.waiting')}</p>}

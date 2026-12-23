@@ -79,13 +79,17 @@ describe('Sign in', () => {
     expect(sent('/api/v1/auth/totp')!.body).toEqual({ code: '123456' })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
-    const banner = screen.getByRole('banner')
+    const banner = screen.getByRole('group', { name: 'Signed in' })
     expect(within(banner).getByText('SYNTHETIC Analyst One')).toBeTruthy()
     expect(within(banner).getByText('Analyst')).toBeTruthy()
-    // An Analyst sees Intake (F05) but not the Users screen. Menu groups in the order of the day (C55 a):
-    // Intake, Investigate (Campaigns), Review (Triage queue), Act, Administration.
+    expect(within(banner).getByRole('button', { name: 'Sign out' })).toBeTruthy()
+    // What THADAM is stays one press away, beside its name.
+    expect(screen.queryByText(/Cyber Patrol Workbench/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'About: THADAM' }))
+    expect(screen.getByRole('note').textContent).toMatch(/Cyber Patrol Workbench/)
+    // An Analyst does not see Approvals, the activity log or Users.
     const nav = screen.getByRole('navigation', { name: 'Main menu' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Complaints', 'To decide', 'Websites', 'Scam details', 'Linked scams', 'Watchlist', 'Notices', 'Evidence', 'Reports', 'Settings'])
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Complaints', 'Websites', 'Scam details', 'Linked scams', 'Watchlist', 'Notices', 'Evidence', 'Reports', 'Settings'])
   })
 
   it('wrong password: one message that does not say which part was wrong', async () => {

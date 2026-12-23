@@ -100,7 +100,7 @@ const within24h = (c: NextComplaint) => {
 
 function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
   const { t } = useTranslation()
-  const queue = href('queue')
+  const list = href('complaints')
   const [top, ...rest] = desk.next
   const file = d.batches[0]
   return (
@@ -108,7 +108,7 @@ function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
       {top && (
         <First over={t('dash.analyst.first')}
           title={top.amount ? t('dash.analyst.lost', { amount: rupees(top.amount), site: top.website }) : t('dash.analyst.no_loss', { site: top.website })}
-          action={<Link to={href('case', { id: top.record_id })} className={s.go}>{t('dash.analyst.open')}</Link>}>
+          action={<Link to={href('complaint', { id: top.revision_id })} className={s.go}>{t('dash.analyst.open')}</Link>}>
           <div className={s.why}>
             <Level level={top.level} />
             {top.returned && <Badge tone="warn">{t('dash.analyst.returned')}</Badge>}
@@ -119,9 +119,9 @@ function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
         </First>
       )}
       <Numbers items={[
-        { n: d.review.to_decide, label: t('dash.analyst.n_decide'), to: q(queue, { step: 'to_decide' }) },
-        { n: d.review.returned, label: t('dash.analyst.n_returned'), to: q(queue, { step: 'returned' }) },
-        { n: d.review.further, label: t('dash.analyst.n_further'), to: q(queue, { step: 'further' }) },
+        { n: desk.complaints, label: t('dash.analyst.n_decide'), to: q(list, { show: 'to_decide' }) },
+        { n: desk.returned, label: t('dash.analyst.n_returned'), to: q(list, { show: 'returned' }) },
+        { n: desk.further, label: t('dash.analyst.n_further'), to: q(list, { show: 'further' }) },
         { n: file ? file.quarantined + file.errors : 0, label: t('dash.analyst.n_fix'), to: file ? q(href('intake_batch', { id: file.id }), { tab: 'rows' }) : href('intake') },
       ]} />
       <div className={s.two}>
@@ -132,7 +132,7 @@ function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
               <ul className={s.list} aria-labelledby="d-next">
                 {rest.map((c) => (
                   <li key={c.record_id}>
-                    <Link to={href('case', { id: c.record_id })}>
+                    <Link to={href('complaint', { id: c.revision_id })}>
                       <span><b>{c.sub_category ?? c.category ?? c.ack_no}</b>
                         <span className={s.sub}>{[c.amount ? t('dash.analyst.amount', { amount: rupees(c.amount) }) : t('dash.analyst.amount_none'), c.complaint_at && when(c.complaint_at), c.district].filter(Boolean).join(', ')}</span></span>
                       <span>{c.website}</span>
@@ -143,7 +143,7 @@ function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
               </ul>
             </>
           )}
-          {desk.next.length > 0 && <Link to={q(queue, { step: 'to_decide' })}>{t('dash.analyst.all')}</Link>}
+          {desk.next.length > 0 && <Link to={q(list, { show: 'to_decide' })}>{t('dash.analyst.all')}</Link>}
         </div>
         <aside>
           <section aria-labelledby="d-file">
@@ -164,28 +164,25 @@ function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
 
 function Reviewer({ d, desk }: { d: CaseDashboard; desk: ReviewerDesk }) {
   const { t, i18n } = useTranslation()
-  const queue = href('queue')
+  const list = href('complaints')
   const [top] = desk.approvals
-  const by = d.review.to_decide_by_level
   return (
     <>
       {top && (
         <First over={t('dash.reviewer.first')} title={t('dash.reviewer.decided', { site: top.website, who: top.decided_by })}
-          action={<Link to={href('case', { id: top.record_id })} className={s.go}>{t('dash.reviewer.open')}</Link>}>
+          action={<Link to={q(href('approvals'), { a: String(top.record_id) })} className={s.go}>{t('dash.reviewer.open')}</Link>}>
           <div className={s.why}><Level level={top.level} /><span>{t('dash.reviewer.waiting', { at: when(top.decided_at) })}</span></div>
         </First>
       )}
       {!top && d.notices.waiting_approval > 0 && (
         <First title={t('dash.reviewer.notices', { count: d.notices.waiting_approval })}
-          action={<Link to={q(href('notices'), { state: 'awaiting_approval' })} className={s.go}>{t('dash.reviewer.notices_open')}</Link>} />
+          action={<Link to={q(href('approvals'), { show: 'notices' })} className={s.go}>{t('dash.reviewer.notices_open')}</Link>} />
       )}
       <Numbers items={[
-        { n: desk.can_approve, label: t('dash.reviewer.n_approve'), to: q(queue, { step: 'to_approve' }) },
-        { n: d.notices.waiting_approval, label: t('dash.reviewer.n_notices'), to: q(href('notices'), { state: 'awaiting_approval' }) },
-        { n: desk.rule_drafts, label: t('dash.reviewer.n_rules'), to: href('rules') },
-        { n: by.critical + by.high, label: t('dash.reviewer.n_high'),
-          // The list filters by one level; with both present it opens the whole list, which starts with the highest risk.
-          to: q(queue, { step: 'to_decide', ...(by.critical && by.high ? {} : { level: by.critical ? 'critical' : 'high' }) }) },
+        { n: desk.can_approve, label: t('dash.reviewer.n_approve'), to: href('approvals') },
+        { n: d.notices.waiting_approval, label: t('dash.reviewer.n_notices'), to: q(href('approvals'), { show: 'notices' }) },
+        { n: desk.rule_drafts, label: t('dash.reviewer.n_rules'), to: q(href('approvals'), { show: 'rules' }) },
+        { n: desk.high, label: t('dash.reviewer.n_high'), to: q(list, { high: '1' }) },
       ]} />
       <div className={s.two} data-solo={top || desk.own_waiting ? undefined : true}>
         <div hidden={!top && !desk.own_waiting}>
@@ -195,7 +192,7 @@ function Reviewer({ d, desk }: { d: CaseDashboard; desk: ReviewerDesk }) {
               <ul className={s.list} aria-labelledby="d-wait">
                 {desk.approvals.map((a) => (
                   <li key={a.record_id}>
-                    <Link to={href('case', { id: a.record_id })}>
+                    <Link to={q(href('approvals'), { a: String(a.record_id) })}>
                       <span><b>{a.website}</b><span className={s.sub}>{a.decided_by}, {when(a.decided_at)}</span></span>
                       <span>{(i18n.language === 'ta' ? a.type_ta : a.type_ps) ?? t(`case.state.${a.state}`, { defaultValue: a.state })}</span>
                       <span><Level level={a.level} /></span>
