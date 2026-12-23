@@ -561,7 +561,9 @@
       "stored": "stored",
       "remove": "Remove {{name}}",
       "remove_short": "Remove",
-      "save_next": "Save and open next"
+      "save_next": "Save and open next",
+      "remarks_optional": "Remarks (optional)",
+      "attach_open": "Attach files (optional)"
     },
     "a": {
       "waits": "A Reviewer who has not decided here must approve this.",
@@ -695,7 +697,16 @@
       "notice": "Notice steps",
       "watch": "Watch this website"
     },
-    "evidence_hide": "Hide the evidence"
+    "evidence_hide": "Hide the evidence",
+    "hint": {
+      "accept": "The AI suggestion is right.",
+      "reject": "The AI suggestion is wrong.",
+      "modify": "Keep the suggestion, but change the type.",
+      "select_other_category": "Choose the type of website yourself.",
+      "requires_further_examination": "Not enough to decide yet. Keep it open.",
+      "mark_benign_false_positive": "This is a normal website, not a scam.",
+      "add_remark": "Write a note. The decision does not change."
+    }
   },
   "family": {
     "domain_infrastructure": "Domain and infrastructure",
@@ -2165,6 +2176,7 @@
     "shot_error": "The picture could not be loaded.",
     "shot_none": "No picture. Result of the visit: {{why}}",
     "not_visited": "THADAM has not visited this website.",
-    "unread": "{{n}} checks could not be done. They count as unknown, not as safe."
+    "unread": "{{n}} checks could not be done. They count as unknown, not as safe.",
+    "again": "Change the decision"
   }
 }

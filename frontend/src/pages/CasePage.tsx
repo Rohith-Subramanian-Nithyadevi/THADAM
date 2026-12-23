@@ -527,6 +527,7 @@ export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, sen
   const { t } = useTranslation()
   const label = useLabel()
   const refusal = useRefusal()
+  const simple = send !== undefined // on the complaint page: each choice explained, files folded away, no key hints
   const queryClient = useQueryClient()
   const [types, setTypes] = useState<WebsiteType[]>([])
   const [frauds, setFrauds] = useState<FraudTypes | null>(null)
@@ -605,15 +606,39 @@ export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, sen
     }
   }
 
+  const attachPart = (
+    <div className="attach">
+      <label htmlFor="d-files">{t('case.d.attach')}</label>
+      <input id="d-files" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
+        onChange={(e) => void attach(e)} />
+      <p className="small">{t('case.d.attach_note')}</p>
+      {uploading > 0 && <p className="small" role="status">{t('case.d.uploading')}</p>}
+      {files.length > 0 && (
+        <ul className="vals" aria-label={t('case.d.attached')}>
+          {files.map((f) => (
+            <li key={f.sha256}>
+              <span className="wrap">{f.name}</span>{' '}
+              <span className="small">{f.mime.replace(/^.*\//, '').toUpperCase()} · {f.size.toLocaleString('en-US')} B · {t('case.d.stored')}</span>
+              <Hash value={f.sha256} />
+              <button type="button" className="linkish" aria-label={t('case.d.remove', { name: f.name })}
+                onClick={() => setFiles((old) => old.filter((x) => x.sha256 !== f.sha256))}>{t('case.d.remove_short')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(false) }} noValidate>
       <fieldset>
         <legend>{t('case.d.title')}</legend>
-        {!record.proposal && <p className="small">{t('case.d.no_ai')}</p>}
+        {!simple && !record.proposal && <p className="small">{t('case.d.no_ai')}</p>}
         {offered.map((a) => (
           <label key={a} className="radio">
             <input id={`d-action-${a}`} type="radio" name="action" value={a} checked={action === a} onChange={() => { setAction(a); setError(null) }} />
-            <kbd aria-hidden="true">{ACTIONS.indexOf(a) + 1}</kbd> {t(`case.action.${a}`)}
+            {simple ? <span><b>{t(`case.action.${a}`)}</b><span className="small">{t(`case.hint.${a}`)}</span></span>
+              : <><kbd aria-hidden="true">{ACTIONS.indexOf(a) + 1}</kbd> {t(`case.action.${a}`)}</>}
           </label>
         ))}
         {files.length > 0 && (
@@ -644,34 +669,15 @@ export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, sen
           <p className="small">{t('case.d.fraud_note')}</p>
         </>
       )}
-      <label htmlFor="d-remarks">{t('case.d.remarks')}</label>
+      <label htmlFor="d-remarks">{t(simple && action !== 'add_remark' ? 'case.d.remarks_optional' : 'case.d.remarks')}</label>
       <textarea id="d-remarks" className="field" rows={2} maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-      <div className="attach">
-        <label htmlFor="d-files">{t('case.d.attach')}</label>
-        <input id="d-files" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
-          onChange={(e) => void attach(e)} />
-        <p className="small">{t('case.d.attach_note')}</p>
-        {uploading > 0 && <p className="small" role="status">{t('case.d.uploading')}</p>}
-        {files.length > 0 && (
-          <ul className="vals" aria-label={t('case.d.attached')}>
-            {files.map((f) => (
-              <li key={f.sha256}>
-                <span className="wrap">{f.name}</span>{' '}
-                <span className="small">{f.mime.replace(/^.*\//, '').toUpperCase()} · {f.size.toLocaleString('en-US')} B · {t('case.d.stored')}</span>
-                <Hash value={f.sha256} />
-                <button type="button" className="linkish" aria-label={t('case.d.remove', { name: f.name })}
-                  onClick={() => setFiles((old) => old.filter((x) => x.sha256 !== f.sha256))}>{t('case.d.remove_short')}</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {simple ? <details className="attachbox" open={files.length > 0 || undefined}><summary>{t('case.d.attach_open')}</summary>{attachPart}</details> : attachPart}
       {error && <p className="err" role="alert">{error}</p>}
       <div className="actions">
         <button type="submit" className="act" aria-disabled={busy || uploading > 0}>{t('case.d.save')}</button>
         {next !== null && (
           <button type="button" className="plain" aria-disabled={busy || uploading > 0} onClick={() => void save(true)}>
-            {t('case.d.save_next')} <kbd>Ctrl+Enter</kbd></button>
+            {t('case.d.save_next')}{!simple && <> <kbd>Ctrl+Enter</kbd></>}</button>
         )}
       </div>
     </form>

@@ -112,3 +112,20 @@ it('records decided differently are both shown', async () => {
   expect(await screen.findByText(/were decided differently/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'http://loan.test/a' })).toBeTruthy()
 })
+
+it('step 4 explains each choice, keeps files folded, and shows no empty history', async () => {
+  steps({ 'GET /api/v1/complaints/1/websites': [{ websites: [SITE] }, 200] })
+  expect(await screen.findByText('This is a normal website, not a scam.')).toBeTruthy()
+  expect(screen.getByText('Attach files (optional)').closest('details')!.open).toBe(false)
+  expect(screen.queryByRole('heading', { name: 'History' })).toBeNull()
+})
+
+it('a website already decided shows the decision; the form opens only when asked', async () => {
+  const decided = { ...RECORD, state: 'benign_false_positive', decisions: [{ id: 1, action: 'mark_benign_false_positive', by: 'someone', at: '2026-12-20T04:00:00Z', remarks: 'SYNTHETIC note', evidence: [] }] }
+  steps({ 'GET /api/v1/complaints/1/websites': [{ websites: [{ ...SITE, step: 'done' }] }, 200], 'GET /api/v1/records/5': [{ record: decided }, 200] })
+  const change = await screen.findByRole('button', { name: 'Change the decision' })
+  expect(screen.getByText('SYNTHETIC note')).toBeTruthy()
+  expect(screen.queryByRole('radio')).toBeNull()
+  await userEvent.click(change)
+  expect(screen.getAllByRole('radio').length).toBeGreaterThan(2)
+})

@@ -54,6 +54,8 @@ export default function WebsiteSteps({ complaint, batch, me, onSessionEnded }: {
 function Check({ site }: { site: ComplaintSite }) {
   const { t } = useTranslation()
   const label = useLabel()
+  // The stored reason names two kinds of report by their code; the same words as elsewhere are shown.
+  const plain = (x: string) => x.replace(/\((previously_reported|under_monitoring)(, source [^)]*)?\)/, (_, code: string) => `(${t(`status_label.${code}`)})`)
   const best = site.records.find((r) => r.id === site.record_id)!
   const q = useQuery({ queryKey: ['score', best.website_id], queryFn: () => unwrap(getScore(best.website_id)) })
   const score = q.data?.score ?? null
@@ -79,7 +81,7 @@ function Check({ site }: { site: ComplaintSite }) {
         {q.data && !score && <p>{t('steps.not_checked')}</p>}
         {flags.length > 0 && (
           <ul className={s.reasons} aria-label={t('steps.reasons')}>
-            {flags.slice(0, REASONS).map((f) => <li key={f.rule_code}>{label.pick(f.reason_en, f.reason_ta)}</li>)}
+            {flags.slice(0, REASONS).map((f) => <li key={f.rule_code}>{plain(label.pick(f.reason_en, f.reason_ta))}</li>)}
           </ul>
         )}
         {score && flags.length === 0 && <p>{t('steps.no_flags')}</p>}
@@ -95,6 +97,7 @@ function Decide({ complaint, batch, site, last, me, onSessionEnded }: {
 }) {
   const { t } = useTranslation()
   const label = useLabel()
+  const [again, setAgain] = useState(false)
   const client = useQueryClient()
   const rec = useQuery({ queryKey: ['record', site.record_id], queryFn: () => unwrap(getRecord(site.record_id)) })
   const next = useQuery({
@@ -106,28 +109,32 @@ function Decide({ complaint, batch, site, last, me, onSessionEnded }: {
   if (!record) return <LoadingState lines={3} />
   const following = next.data?.complaints.find((c) => c.id !== complaint)?.revision_id ?? null
   const done = () => {
+    setAgain(false)
     for (const k of ['record', 'complaint-sites', 'complaints', 'next-complaint']) void client.invalidateQueries({ queryKey: [k] })
   }
   return (
-    <div className="box body pad">
+    <div className={`box body pad ${s.decide}`}>
       {!site.same && (
         <div className="warn2">{t('steps.differ')}
           <ul>{site.records.map((r) => <li key={r.id}><Link to={href('case', { id: r.id })}>{r.value}</Link>: {t(`case.state.${r.state}`)}</li>)}</ul>
         </div>
       )}
-      <p className={s.state}><Badge tone={site.step === 'done' ? 'ok' : 'neutral'} family="review">{t(`list.status.${site.step}`)}</Badge>
-        <b>{t(`case.state.${record.state}`)}</b>{record.website_type && <span>{label.type(record.website_type)}</span>}</p>
-      <SuggestionBox record={record.id} me={me} onSessionEnded={onSessionEnded} />
+      <div className={s.state}>
+        <h3>{site.site}</h3>
+        <Badge tone={site.step === 'done' ? 'ok' : 'neutral'} family="review">{t(`list.status.${site.step}`)}</Badge>
+        {record.decisions.length > 0 && <span>{t(`case.state.${record.state}`)}{record.website_type && <>: <b>{label.type(record.website_type)}</b></>}</span>}
+      </div>
       {me.role !== 'auditor' && (
-        <>
-          <Approval record={record} me={me} onDone={done} onSessionEnded={onSessionEnded}
-            send={(d, remark) => approveSite(complaint, record.id, d, remark)} />
-          <DecisionForm key={record.decisions.length} record={record} next={last ? following : null}
-            onNext={(rev) => { done(); navigate(href('complaint', { id: rev })) }} onDone={done} onSessionEnded={onSessionEnded}
-            send={(body) => decideSite(complaint, record.id, body)} />
-        </>
+        <Approval record={record} me={me} onDone={done} onSessionEnded={onSessionEnded}
+          send={(d, remark) => approveSite(complaint, record.id, d, remark)} />
       )}
-      <History record={record} />
+      <SuggestionBox record={record.id} me={me} onSessionEnded={onSessionEnded} />
+      {me.role !== 'auditor' && (site.step === 'to_decide' || again ? (
+        <DecisionForm key={record.decisions.length} record={record} next={last ? following : null}
+          onNext={(rev) => { done(); navigate(href('complaint', { id: rev })) }} onDone={done} onSessionEnded={onSessionEnded}
+          send={(body) => decideSite(complaint, record.id, body)} />
+      ) : <button type="button" className="plain" onClick={() => setAgain(true)}>{t('steps.again')}</button>)}
+      {record.decisions.length + record.approvals.length > 0 && <History record={record} />}
     </div>
   )
 }

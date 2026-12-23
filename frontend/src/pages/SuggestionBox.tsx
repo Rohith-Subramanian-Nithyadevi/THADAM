@@ -62,7 +62,7 @@ export default function SuggestionBox({ record, me, onSessionEnded }: { record: 
         {me.role !== 'auditor' && (
           <p className="askrow">
             {!state.data?.requested && <button type="button" className="plain" onClick={() => void ask()}>{t(s ? 'ai.again' : 'ai.ask')}</button>}{' '}
-            <button type="button" className="linkish" onClick={() => void state.reload()}>{t('ai.refresh')}</button>
+            {state.data?.requested && <button type="button" className="linkish" onClick={() => void state.reload()}>{t('ai.refresh')}</button>}
           </p>
         )}
         {msg && <p className="err" role="alert">{msg}</p>}
