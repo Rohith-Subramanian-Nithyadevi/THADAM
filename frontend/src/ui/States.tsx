@@ -47,7 +47,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const { t } = useTranslation()
   const text = useErrorText()
   return (
-    <Message tone="error" action={onRetry && <Button kind="text" size="sm" onClick={onRetry}>{t('queue.again')}</Button>}>
+    <Message tone="error" action={onRetry && <Button kind="text" size="sm" onClick={onRetry}>{t('ui.again')}</Button>}>
       {text(error)}
     </Message>
   )

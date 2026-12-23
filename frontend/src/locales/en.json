@@ -17,7 +17,6 @@
     "health": "System health",
     "users": "Users",
     "intake": "Complaints",
-    "queue": "To decide",
     "blacklists": "Blacklists",
     "campaigns": "Linked scams",
     "monitoring": "Watchlist",
@@ -362,63 +361,9 @@
     "previously_actioned": "Previously actioned",
     "whitelisted_benign": "Allow-listed"
   },
-  "queue": {
-    "title": "To decide",
-    "what": "Websites named in complaints that need a person, highest risk first.",
-    "next": "Open a case to see the reasons and evidence, then record your decision.",
-    "steps": "What is waiting",
-    "step": {
-      "to_decide": "To decide",
-      "to_approve": "To approve",
-      "done": "Approved",
-      "all": "All",
-      "returned": "Returned",
-      "further": "Further examination"
-    },
-    "find": "Website or acknowledgement number",
-    "level": "Risk level",
-    "any_level": "Any level",
-    "sort": "Order",
-    "sorts": {
-      "risk": "Highest risk first",
-      "newest": "Newest first",
-      "oldest": "Oldest first"
-    },
-    "search": "Search",
-    "loading": "Loading the queue…",
-    "load_failed": "The queue could not be loaded.",
-    "again": "Try again",
-    "none_match": "No website matches this search.",
-    "empty": {
-      "to_decide": "Nothing is waiting for a decision. Upload a file in Intake to add complaints.",
-      "to_approve": "Nothing is waiting for approval.",
-      "done": "No decision has been approved yet.",
-      "all": "No website has been found in complaints yet.",
-      "returned": "No decision is waiting after being returned.",
-      "further": "No case is waiting for further examination."
-    },
-    "col_risk": "Risk",
-    "col_site": "Website and complaint",
-    "col_status": "Known before",
-    "col_review": "Review",
-    "returned": "Returned by the Reviewer",
-    "open": "Open case",
-    "open_one": "Open case: {{site}}",
-    "prev": "Previous page",
-    "more": "Next page",
-    "note": "\"Not scored yet\" and \"Not enough data\" do not mean safe. Website addresses are shown as text and never open.",
-    "export": "Export this list:",
-    "export_limit": "At most 2,000 records at a time: narrow the list first.",
-    "batch": "Daily file number",
-    "batch_on": "Showing only daily file {{id}}.",
-    "file": "file {{id}}",
-    "clear": "Clear filters",
-    "keys": "Keys: J and K move down and up the list; Enter opens the case."
-  },
   "case": {
     "yes": "Yes",
     "no": "No",
-    "back": "Back to the queue",
     "not_found": "There is no such case.",
     "meta": "Complaint {{ack}}",
     "synthetic": "SYNTHETIC practice data",
@@ -451,11 +396,6 @@
       "returned": "Returned by {{by}}, {{when}}."
     },
     "n": {
-      "pct": "red flag score",
-      "flags": "red flags found",
-      "of": "{{a}} of {{b}}",
-      "checked": "criteria checked",
-      "coverage": "coverage",
       "reports": "{{n}} complaint(s) name it"
     },
     "hard_rule": "Rule {{code}} alone sets this level, whatever the percentage.",
@@ -513,7 +453,13 @@
       "hops": "Redirects",
       "blocked": "Requests blocked by THADAM",
       "blocked_none": "None",
-      "files": "Stored files"
+      "files": "Stored files",
+      "kind": {
+        "dom_html": "Page code (HTML)",
+        "visible_text": "Text on the page",
+        "screenshot": "Picture of the page",
+        "har": "Network log (HAR)"
+      }
     },
     "domain": {
       "again": "Look up the domain again",
@@ -670,25 +616,15 @@
         "back": "Back to the details"
       }
     },
-    "crumbs": "Breadcrumb",
-    "crumb_here": "Case",
-    "nav": {
-      "label": "Position in the list",
-      "position": "Case {{n}} of {{total}} in “{{list}}”",
-      "prev": "Previous",
-      "next": "Next"
-    },
     "keys": {
       "button": "Keyboard keys (?)",
       "title": "Keyboard keys",
-      "next": "Next case in the list",
-      "prev": "Previous case in the list",
       "tabs": "G, then a letter: Reasons, Payment, Visit, Domain, Complaint, Evidence, Record",
       "pick": "Choose a decision (its number is shown next to it)",
-      "save_next": "Save the decision and open the next case",
       "help": "Show or hide this list",
       "note": "Single keys do nothing while you type in a box. Every key also has a button.",
-      "close": "Close"
+      "close": "Close",
+      "save": "Save the decision"
     },
     "act": {
       "title": "Act",
@@ -833,7 +769,13 @@
     "no_sources": "No source is switched on.",
     "src_listed": "lists it",
     "src_clear": "does not list it",
-    "src_old": "no current copy"
+    "src_old": "no current copy",
+    "why": {
+      "same_address": "Uses the same internet address",
+      "lookalike": "Its name looks alike",
+      "same_site": "Part of the same website",
+      "listed_address": "An address on this website is listed"
+    }
   },
   "blacklists": {
     "title": "Blacklists",
@@ -1016,12 +958,9 @@
     "what": "Websites that share something strong, such as the same payment ID, grouped together.",
     "next": "Open one to see why its websites are linked.",
     "none": "No linked scams yet. One appears when two or more websites share something strong, such as a payment ID.",
-    "summary": "{{websites}} websites, {{complaints}} complaints",
-    "amount": "Reported loss: Rs {{amount}}",
     "lead": "A link is a lead to check, not proof that the same people run these websites.",
     "legend": "Solid line: strong link. Dashed line: weak link, which never joins websites on its own.",
     "links": "Why linked",
-    "strong": "Strong",
     "weak": "Weak",
     "reason": "Reason for the change (kept in the history)",
     "reason_needed": "Write a reason first.",
@@ -1535,11 +1474,6 @@
       "copied": "Copied.",
       "not_copied": "Could not copy. Select the value instead."
     },
-    "evidence": {
-      "size": "{{size}} bytes",
-      "download": "Download",
-      "logged": "Every download is recorded in the activity log."
-    },
     "state": {
       "loading": "Loading…",
       "failed": "This part could not be loaded.",
@@ -1558,12 +1492,11 @@
       "previous": "Previous",
       "next": "Next"
     },
-    "info": "About: {{about}}"
+    "info": "About: {{about}}",
+    "again": "Try again"
   },
   "ci": {
-    "title": "Complaint",
     "open": "Open complaint",
-    "crumbs": "You are here",
     "synthetic": "SYNTHETIC",
     "older": "An older copy: a newer file updated this complaint",
     "cancel": "Cancel",
@@ -1735,7 +1668,6 @@
       }
     },
     "ids": {
-      "title": "Scam details found",
       "none": "Nothing was found in this complaint. Add it if you see one.",
       "by_form": "from the form",
       "how": "Found by:",
@@ -1878,7 +1810,6 @@
       "ai": "Likely type (AI)",
       "payment": "Payment risk",
       "status": "Known before",
-      "blacklist": "Blacklist",
       "visit": "Last visit",
       "review": "Decisions"
     },
@@ -1970,9 +1901,6 @@
       "ack": "Acknowledgement no.",
       "address": "Address",
       "step": "Review",
-      "state": "State",
-      "case": "Case",
-      "open": "Open case",
       "caption": "Complaints that named this website",
       "none": "No complaint has named this website."
     },
@@ -1989,6 +1917,28 @@
         "change": "Change seen",
         "bundle": "Evidence file created",
         "notice": "Draft notice"
+      },
+      "value": {
+        "ip_change": "IP change",
+        "dns_change": "DNS change",
+        "hosting_change": "Hosting change",
+        "registrar_change": "Registrar change",
+        "ssl_certificate_change": "SSL certificate change",
+        "website_content_change": "Website content change",
+        "payment_gateway_change": "Payment gateway change",
+        "payment_identifier_change": "Payment identifier change",
+        "new_related_domain": "New related domain",
+        "blacklist_status_change": "Blacklist status change",
+        "availability_status_change": "Availability status change",
+        "switched_off": "Switched off",
+        "ok": "Answered",
+        "offline": "Offline",
+        "error": "Failed",
+        "timeout": "No answer in time",
+        "no_record": "No record",
+        "refused": "Refused",
+        "not_built": "Not built yet",
+        "skipped": "Skipped"
       }
     },
     "more": "More filters",
@@ -2024,7 +1974,6 @@
       "value": "Value",
       "type": "Kind",
       "complaints": "Complaints",
-      "sightings": "Times found",
       "status": "Status",
       "last": "Last seen"
     },
@@ -2032,8 +1981,6 @@
       "count_one": "found {{count}} time",
       "count_other": "found {{count}} times",
       "ack": "Complaint",
-      "where": "Where",
-      "in_text": "In the complaint text",
       "how": "How it was found",
       "role": "Belongs to",
       "officer": "Checked by an officer",
@@ -2079,28 +2026,6 @@
     "note": "Every download and every check is written to the activity log. Website addresses never open the website."
   },
   "today": {
-    "title": "Today",
-    "what": "What needs a person now. Every number opens the list behind it, already filtered.",
-    "what_admin": "How the system is doing. Case counts are not shown to the Admin.",
-    "reading": "Reading the counts…",
-    "read_at": "Counts read at {{at}}",
-    "again": "Read again",
-    "needs_you": "Needs you",
-    "needs_person": "Waiting for a person",
-    "by_level": "To decide, by risk level",
-    "to_decide_one": "case to decide",
-    "to_decide_other": "cases to decide",
-    "to_approve_one": "decision waits for a Reviewer's approval",
-    "to_approve_other": "decisions wait for a Reviewer's approval",
-    "to_approve_you_one": "decision waits for approval by a Reviewer who did not make it",
-    "to_approve_you_other": "decisions wait for approval by a Reviewer who did not make them",
-    "returned_one": "case returned by a Reviewer",
-    "returned_other": "cases returned by a Reviewer",
-    "further_one": "case needs further examination",
-    "further_other": "cases need further examination",
-    "done_all": "{{done}} approved, {{all}} cases in all.",
-    "files": "Daily files",
-    "no_files": "No daily file yet.",
     "batch": {
       "received": "Received",
       "mapping_required": "Needs column matching",
@@ -2109,42 +2034,14 @@
       "completed": "Done",
       "completed_with_errors": "Done, some rows not saved",
       "failed": "Stopped"
-    },
-    "rows_one": "{{count}} row, {{ok}} saved",
-    "rows_other": "{{count}} rows, {{ok}} saved",
-    "rows_not_saved_one": "{{count}} row not saved",
-    "rows_not_saved_other": "{{count}} rows not saved",
-    "open_intake": "Open Intake",
-    "watching": "Watching",
-    "alerts_one": "alert not yet acknowledged",
-    "alerts_other": "alerts not yet acknowledged",
-    "watched_one": "website watched",
-    "watched_other": "websites watched",
-    "next_check": "Next check: {{at}}",
-    "notices": "Notices",
-    "notices_waiting_one": "draft waits for approval by a third person",
-    "notices_waiting_other": "drafts wait for approval by a third person",
-    "could_not": "Could not check (last 24 hours)",
-    "visits": "Visits that could not check the site: {{failed}}. Visits that worked: {{ok}}.",
-    "unknown_note": "A site that could not be checked is Unknown, not safe. Each reason opens the websites whose last visit ended that way.",
-    "ai": "Local AI",
-    "ai_none": "No complaint is waiting for the local model.",
-    "ai_waiting_one": "{{count}} complaint waits for the local model.",
-    "ai_waiting_other": "{{count}} complaints wait for the local model.",
-    "open_health": "Open System health",
-    "last_file": "Last file: {{state}}, {{at}}",
-    "admin_no_cases": "Case counts are not shown to the Admin (decision C19).",
-    "unknown_short": "A site that could not be checked is Unknown, not safe."
+    }
   },
   "reports": {
     "title": "Reports",
     "what": "Every file THADAM can give out, in one place. Each download is written to the activity log.",
     "rec": {
       "title": "Website records",
-      "what": "The 24 fields of PS section C, in the PS order, one row for each website in each complaint. Excel has five sheets.",
-      "all": "All records",
-      "to_decide": "Records to decide",
-      "done": "Approved records"
+      "what": "The 24 fields of PS section C, in the PS order, one row for each website in each complaint. Excel has five sheets."
     },
     "al": {
       "title": "Changes on watched websites",
@@ -2166,7 +2063,26 @@
       "notice": "Draft notice in Word and PDF"
     },
     "note": "THADAM sends nothing to anybody. A file leaves this computer only when an officer downloads it.",
-    "open": "Open {{what}}"
+    "open": "Open {{what}}",
+    "step": {
+      "all": "All records",
+      "to_decide": "Records to decide",
+      "to_approve": "Records waiting for approval",
+      "returned": "Sent back by a Reviewer",
+      "further": "Need more checking",
+      "done": "Approved records"
+    },
+    "f": {
+      "list": "Which records",
+      "level": "Risk level",
+      "any_level": "Any level",
+      "batch": "File number (optional)",
+      "find": "Website or complaint number (optional)",
+      "counting": "Counting…",
+      "too_many": "{{n}} records. One file holds at most {{max}}: choose a risk level or a file number.",
+      "count_one": "{{shown}} record",
+      "count_other": "{{shown}} records"
+    }
   },
   "reference": {
     "title": "Reference lists",
@@ -2442,5 +2358,49 @@
     "open_notice": "Check the notice",
     "rule": "Rules, version {{n}}",
     "open_rules": "Open the rules"
+  },
+  "ps_field": {
+    "Domain registrar": "Domain registrar",
+    "Registration details": "Registration details",
+    "Domain creation date": "Domain creation date",
+    "Domain expiry date": "Domain expiry date",
+    "Domain status": "Domain status",
+    "Abuse contact email": "Abuse contact email",
+    "Legal/contact email, where available": "Legal/contact email, where available",
+    "DNS information": "DNS information",
+    "Nameservers": "Nameservers",
+    "MX records": "MX records",
+    "Resolved IP address": "Resolved IP address",
+    "Hosting provider/organisation": "Hosting provider/organisation",
+    "ASN": "ASN",
+    "CDN/proxy information, where available": "CDN/proxy information, where available",
+    "SSL/TLS certificate information": "SSL/TLS certificate information",
+    "Certificate issuer": "Certificate issuer",
+    "Certificate validity": "Certificate validity",
+    "Historical DNS/IP information, where authorised sources are available": "Historical DNS/IP information, where authorised sources are available",
+    "Complaint ID": "Complaint ID",
+    "URL": "URL",
+    "Final URL": "Final URL",
+    "Domain": "Domain",
+    "Website Type": "Website Type",
+    "Fraud Type": "Fraud Type",
+    "Blacklist Status": "Blacklist Status",
+    "Blacklist Source": "Blacklist Source",
+    "Domain Age": "Domain Age",
+    "Hosting/IP": "Hosting/IP",
+    "Payment Mode": "Payment Mode",
+    "Payment Gateway": "Payment Gateway",
+    "Anonymous Transfer": "Anonymous Transfer",
+    "Suspicious Payment Indicator": "Suspicious Payment Indicator",
+    "Payment Red Flags": "Payment Red Flags",
+    "Website Red Flags": "Website Red Flags",
+    "Red-Flag Percentage": "Red-Flag Percentage",
+    "Risk Level": "Risk Level",
+    "AI Confidence": "AI Confidence",
+    "Evidence Available": "Evidence Available",
+    "Human Verification": "Human Verification",
+    "Reviewer Remarks": "Reviewer Remarks",
+    "Action Recommended": "Action Recommended",
+    "Date/Time": "Date/Time"
   }
 }

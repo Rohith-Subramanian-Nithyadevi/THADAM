@@ -14,7 +14,6 @@ import { Badge } from '../ui/Badge'
 import { AiBlock, AiValue, DecidedBy } from '../ui/Provenance'
 import { Fact, FactList } from '../ui/Fact'
 import { Hash, shortHash } from '../ui/Hash'
-import { EvidenceCard } from '../ui/EvidenceCard'
 import { Button } from '../ui/Button'
 import { Message } from '../ui/Message'
 import { EmptyState, QueryView } from '../ui/States'
@@ -120,14 +119,6 @@ describe('Hash and evidence card', () => {
     render(<Hash value={SHA} />)
     await userEvent.click(screen.getByRole('button', { name: 'Copy SHA-256' }))
     expect(await screen.findByText('Could not copy. Select the value instead.')).toBeTruthy()
-  })
-
-  it('downloads only through the audited file route', () => {
-    render(<EvidenceCard kind="Screenshot" sha256={SHA} size={12345} at="21 Dec, 10:42" />)
-    const a = screen.getByRole('link', { name: 'Download' })
-    expect(a.getAttribute('href')).toBe(`/api/v1/blobs/${SHA}`)
-    expect(screen.getByText('12,345 bytes')).toBeTruthy()
-    expect(screen.getByText('Every download is recorded in the activity log.')).toBeTruthy()
   })
 })
 

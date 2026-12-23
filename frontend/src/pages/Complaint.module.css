@@ -6,10 +6,6 @@
 .pn { display: flex; align-items: center; gap: var(--s-3); }
 .pn a, .off { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-2); }
 .off { color: var(--color-text-2); }
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
-.col { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
-.col > :global(.box) { margin: 0; }
-@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* progress */
 .steps { list-style: none; margin: var(--s-3) 0; padding: 0; counter-reset: step; }
@@ -43,7 +39,6 @@
 .id:focus { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .id[data-on] { border-color: var(--color-primary); }
 .id[data-rejected] .value { text-decoration: line-through; color: var(--color-text-2); }
-.idTop { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2); }
 .value { overflow-wrap: anywhere; font-weight: 600; }
 .idMeta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); margin-top: var(--s-1); }
 .officer { margin: var(--s-2) 0 0; padding-left: var(--s-2); border-left: 3px solid var(--human-edge, var(--color-primary));

@@ -6,7 +6,7 @@ import type { Role } from '../api'
 import { build, compile, paramNames } from './router'
 
 export type RouteName =
-  | 'health' | 'complaints' | 'intake' | 'intake_batch' | 'complaint' | 'approvals' | 'queue' | 'case' | 'campaigns' | 'monitoring' | 'notices' | 'verify'
+  | 'health' | 'complaints' | 'intake' | 'intake_batch' | 'complaint' | 'approvals' | 'case' | 'campaigns' | 'monitoring' | 'notices' | 'verify'
   | 'websites' | 'website' | 'identifiers' | 'identifier' | 'evidence'
   | 'today' | 'search' | 'reports' | 'reference'
   | 'rules' | 'audit' | 'users' | 'blacklists'
@@ -38,8 +38,6 @@ export const ROUTES: readonly RouteDef[] = [
   // Auditors may open a complaint's facts and identifiers (not its text, suspect details or AI reading).
   { name: 'complaint', path: '/complaints/:id', roles: READERS, under: 'complaints' },
   { name: 'approvals', path: '/approvals', roles: ['reviewer'], menu: { label: 'nav.approvals' } },
-  // The list of single records from before the redesign: no menu item, its old address still opens it.
-  { name: 'queue', path: '/queue', roles: READERS, under: 'complaints' },
   { name: 'websites', path: '/websites', roles: READERS, menu: { label: 'nav.websites' } },
   { name: 'website', path: '/websites/:id', roles: READERS, under: 'websites' },
   { name: 'identifiers', path: '/identifiers', roles: READERS, menu: { label: 'nav.identifiers' } },

@@ -28,7 +28,7 @@ export default function BlacklistBox({ site, onSessionEnded }: { site: number; o
     ['actions', b.items.previous_actions],
     ['related', b.items.related_blacklisted.length === 0 ? none : (
       <ul className="vals">{b.items.related_blacklisted.map((r) => (
-        <li key={r.domain + r.link}><span className="mono wrap">{r.domain}</span> <span className="small">{r.why}</span></li>))}</ul>)],
+        <li key={r.domain + r.link}><span className="mono wrap">{r.domain}</span> <span className="small">{t(`blacklist.why.${r.link}`, { defaultValue: r.why })}</span></li>))}</ul>)],
     ['asked', b.sources.length === 0 ? t('blacklist.no_sources') : (
       <ul className="vals">{b.sources.map((s) => (
         <li key={s.source}>{s.name}: {t(!s.current ? 'blacklist.src_old' : s.listed ? 'blacklist.src_listed' : 'blacklist.src_clear')}

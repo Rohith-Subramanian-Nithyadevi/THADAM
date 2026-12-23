@@ -37,6 +37,13 @@ export function useLabel() {
   }
 }
 
+/** A field name from the problem statement: always its exact English words; in Tamil its meaning is written under it. */
+export function PsField({ name }: { name: string }) {
+  const { t, i18n } = useTranslation()
+  const key = `ps_field.${name}`
+  return <>{name}{i18n.language === 'ta' && i18n.exists(key) && <span className="small meaning">{t(key)}</span>}</>
+}
+
 /** Evidence and lookup values are data from outside: shown as plain text, never as a link or as HTML. */
 export function Value({ v }: { v: unknown }) {
   const { t } = useTranslation()

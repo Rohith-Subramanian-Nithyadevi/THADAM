@@ -42,7 +42,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; }
   border: 1px solid var(--lab-line); border-radius: 4px; padding: 1px 7px; }
 
 /* Signed-in layout: menu column and work area. */
-.main-wrap { flex: 1; display: grid; min-height: 0; }
+
 main { padding: var(--s-8) var(--s-8) var(--s-10); overflow: auto; min-height: 0; }
 footer { flex: none; border-top: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
   font-size: 12.5px; line-height: 1.5; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); }
@@ -195,7 +195,7 @@ button.plain:hover { background: var(--sand-1); border-color: var(--navy-ink); }
 .pad { padding: 8px 12px; margin: 8px 0; }
 a { color: var(--navy-ink); text-underline-offset: 3px; }
 a:hover { color: var(--navy); }
-.queue .badge, .case .badge { white-space: normal; }
+.case .badge { white-space: normal; }
 .nw { white-space: nowrap; }
 .box.list { overflow-x: auto; }
 .case .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s-6); align-items: start; }
@@ -257,10 +257,9 @@ label.radio { display: flex; gap: var(--s-3); font-weight: 400; margin: var(--s-
 .graph .edge-strong { stroke: currentColor; stroke-width: 2; }
 .graph .edge-weak { stroke: currentColor; stroke-width: 1; stroke-dasharray: 5 5; }
 /* F29 audit log: dates on one line, long ids and details wrap inside their column */
-.nowrap { white-space: nowrap; }
+
 table.audit td { vertical-align: top; }
 td.wrap { overflow-wrap: anywhere; }
-
 
 /* C50 Components after the UX4G patterns (button, input, tabs, chips, context alert, badge, breadcrumb, text size),
    read on ux4g.gov.in on 17 Dec. Own CSS written from the measured sizes; no UX4G file, class or colour is copied.
@@ -321,13 +320,6 @@ textarea.field { min-height: 88px; }
 /* Badges: pills. */
 
 /* Breadcrumb on the Case view. */
-nav.crumbs { display: block; background: none; border: 0; padding: 0; margin: 0; overflow: visible; }
-.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2);
-  margin: 0 0 var(--s-3); padding: 0; font-size: 14px; color: var(--ink-2); }
-.crumbs li { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
-.crumbs li + li::before { content: '/'; margin-right: var(--s-2); color: var(--line-strong); }
-.crumbs li[aria-current] { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 48ch; }
-.crumbs button.linkish { font-size: 14px; }
 
 /* Text size (header). Scales the work area only, so the menu and header keep their place. */
 main { zoom: var(--text-zoom, 1); }
@@ -340,7 +332,6 @@ main { zoom: var(--text-zoom, 1); }
 
 /* Cards lift one level on hover only where the whole card is a link target. */
 .box.list tr:hover td { background: var(--sand-1); }
-
 
 /* C49 Tamil. Tamil letters stack vowel signs above and below the line, so Tamil text needs more line height than
    English (UX4G asks 1.8 for Devanagari for the same reason). Headings and buttons get a little extra too. */
@@ -359,22 +350,22 @@ html { -webkit-text-size-adjust: 100%; }
 body { overflow-wrap: break-word; }
 img, svg { max-width: 100%; }
 @media (max-width: 900px) {
-  .crumbs li[aria-current] { display: none; }   /* the page title sits right under it */
+   /* the page title sits right under it */
   :root { --gutter: 16px; }
   .app { height: auto; min-height: 100%; }
-  .main-wrap { display: block; flex: 1; }
+
   .tabs:not(.sub) { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
   .tabs:not(.sub) button { flex: none; white-space: nowrap; }
   main { padding: 18px var(--gutter) 24px; overflow: visible; }
   .split, .case .cols, .visit { grid-template-columns: minmax(0, 1fr); }
   .split .narr, .case .right { position: static; max-height: none; }
-  .queue .filters, .addrow, .addrow.edit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .addrow, .addrow.edit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
   .band { padding-top: 10px; padding-bottom: 10px; }
   .brand { flex-direction: column; gap: 2px; }
   .who { width: 100%; justify-content: space-between; }
-  .queue .filters, .addrow, .addrow.edit, .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .addrow, .addrow.edit, .grid2 { grid-template-columns: minmax(0, 1fr); }
   .up, .savebar, .overall { flex-wrap: wrap; }
   .field.narrow, .map select.field { width: 100%; }
   dl.vals > div { grid-template-columns: minmax(0, 1fr); gap: 0; }

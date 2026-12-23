@@ -23,7 +23,7 @@ export function Loading({ state, children }: { state: { loading: boolean; error:
   if (state.error) {
     return (
       <p className="err" role="alert">{t('case.load_failed')}{' '}
-        <button type="button" className="linkish" onClick={() => state.reload()}>{t('queue.again')}</button>
+        <button type="button" className="linkish" onClick={() => state.reload()}>{t('ui.again')}</button>
       </p>
     )
   }

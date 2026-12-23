@@ -2,6 +2,8 @@
 
 import csv
 import io
+import itertools
+import re
 
 import pytest
 
@@ -52,6 +54,21 @@ def test_the_24_columns_have_the_exact_ps_names_and_order():
 def test_the_first_rule_that_fits_wins(change, want, rule):
     action, n, why = O.recommend({**OPEN, **change})
     assert (action, n) == (want, rule) and why.endswith(".")
+
+
+def test_every_reason_has_a_tamil_text():
+    seen = set()
+    for level, listed, gateway, contact, state, abstained, coverage, wall in itertools.product(
+            (None, "low", "medium", "high", "critical"), (True, False), (True, False), (True, False),
+            ("under_review", "confirmed", "rejected"), (True, False), (None, 1.0, 99.0), (None, *O.WALLS.values())):
+        seen.add(O.recommend({**OPEN, "level": level, "listed": listed, "illegal_gateway": gateway, "contact": contact,
+                              "state": state, "abstained": abstained, "coverage": coverage, "wall": wall})[2])
+    seen |= {O.recommend({**OPEN, **c})[2] for c in ({"status": "whitelisted_benign"}, {"statuses": ["previously_actioned"]})}
+    assert len(seen) == 25
+    for why in seen:
+        ta = O.reason_ta(why)
+        assert ta != why and not re.search(r"[A-Za-z]{3,}", ta.replace("CAPTCHA", "")), why
+    assert O.reason_ta("Something new.") == "Something new."
 
 
 def test_every_ps_action_can_be_reached():
@@ -140,6 +157,13 @@ def test_the_export_follows_the_queue_filters(visited, client, db):  # noqa: F81
     rows = client.get(f"{API}/output-records.csv", params={"step": "to_approve"}).content.decode("utf-8-sig").splitlines()
     assert len(rows) == 2 and URL in rows[1]
     assert len(client.get(f"{API}/output-records.csv", params={"record_id": rid}).content.decode("utf-8-sig").splitlines()) == 2
+    def count(**params):
+        got = client.get(f"{API}/output-records.csv", params=params)
+        return 0 if got.status_code == 404 else len(list(csv.reader(io.StringIO(got.content.decode("utf-8-sig"))))) - 1
+
+    levels = [count(level=x) for x in ("critical", "high", "medium", "low", "not_scored")]
+    assert count() == 6 and levels == [0, 0, 0, 0, 6]  # nothing is scored yet in this fixture
+    assert count(batch_id=q(db, "SELECT max(id) FROM app.batch")[0][0]) == 6 and count(batch_id=999999) == 0
     r = client.get(f"{API}/output-records.csv", params={"find": "no-such-website"})
     assert r.status_code == 404 and r.json()["detail"] == "no_records"
 

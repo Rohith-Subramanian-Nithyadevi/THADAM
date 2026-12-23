@@ -12,14 +12,7 @@ import { HEALTHY, ME_ADMIN, ME_ANALYST, ME_AUDITOR, ME_REVIEWER, jsonResponse, s
 const fetchMock = vi.fn()
 const AT = '2026-12-15T06:00:00+00:00'
 const SITE = 'https://quickprofit-trade.test/join'
-const Q = (rest = '') => `GET /api/v1/records?step=to_decide&sort=risk&offset=0&limit=50${rest}`
 const score = { level: 'high', red_flag_pct: '62.50', pct_label: '62.5%', coverage_pct: '40.00', red_flags: 3, evaluated_criteria: 9, applicable_criteria: 27 }
-const row = (id: number, extra: Record<string, unknown> = {}) => ({
-  id, ncrp_ack_no: `SYNTHETIC-20261213${id}`, website: { id: 100 + id, type: 'url', value: id === 1 ? SITE : `site${id}.test` },
-  batch_id: 7, created_at: AT, step: 'to_decide', returned: false, state: 'under_review', website_type: null, score, status: 'new', ...extra,
-})
-const COUNTS = { to_decide: 3, to_approve: 1, done: 2, all: 6, returned: 1, further: 0 }
-const list = (records: unknown[], counts: Record<string, number> = COUNTS) => ({ counts, records, offset: 0, limit: 50 })
 const TYPE = { code: 'fake_investment_trading', label_ps: 'Fake investment/trading website', label_ta: 'போலி முதலீட்டு இணையதளம்' }
 const record = (id: number, extra: Record<string, unknown> = {}) => ({
   id, created_at: AT, complaint: { id: 9, ncrp_ack_no: `SYNTHETIC-20261213${id}`, revision_id: 7, synthetic: true },
@@ -56,7 +49,7 @@ const caseRoutes = (id: number, rec: unknown = record(id)): Record<string, Reply
 
 beforeEach(async () => {
   localStorage.clear()
-  window.history.replaceState(null, '', '/queue')
+  window.history.replaceState(null, '', '/case/1')
   await i18n.changeLanguage('en')
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
@@ -76,110 +69,9 @@ const open = (path: string, routes: Record<string, Reply>, me: unknown = ME_ANAL
   render(<App />)
 }
 
-describe('Review queue (S10)', () => {
-  it('has six lists with their counts; Returned and Further examination ask the server for those lists', async () => {
-    open('/queue', {
-      [Q()]: [list([row(1)]), 200],
-      'GET /api/v1/records?step=returned&sort=risk&offset=0&limit=50': [list([row(3, { returned: true, state: 'modified', website_type: TYPE })]), 200],
-      'GET /api/v1/records?step=further&sort=risk&offset=0&limit=50': [list([]), 200],
-    })
-    await screen.findByText(SITE)
-    const tabs = within(screen.getByRole('group', { name: 'What is waiting' })).getAllByRole('button').map((b) => b.textContent)
-    expect(tabs).toEqual(['To decide (3)', 'To approve (1)', 'Returned (1)', 'Further examination (0)', 'Approved (2)', 'All (6)'])
-    const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Returned (1)' }))
-    expect(await screen.findByText('Returned by the Reviewer')).toBeTruthy()
-    expect(window.location.search).toBe('?step=returned')
-    await user.click(screen.getByRole('button', { name: 'Further examination (0)' }))
-    expect(await screen.findByText('No case is waiting for further examination.')).toBeTruthy()
-  })
-
-  it('keeps the list in the address, so a reload asks the same question, and filters by daily file', async () => {
-    const wanted = 'GET /api/v1/records?step=to_approve&sort=newest&offset=0&limit=50&level=high&batch_id=7'
-    open('/queue?step=to_approve&level=high&sort=newest', {
-      'GET /api/v1/records?step=to_approve&sort=newest&offset=0&limit=50&level=high': [list([row(1)]), 200],
-      [wanted]: [list([row(1)]), 200],
-    })
-    await screen.findByText(SITE)
-    expect((screen.getByLabelText('Risk level') as HTMLSelectElement).value).toBe('high')
-    const user = userEvent.setup()
-    await user.type(screen.getByLabelText('Daily file number'), '7x{Enter}')     // digits only
-    expect(await screen.findByText('Showing only daily file 7.')).toBeTruthy()
-    await waitFor(() => expect(calls('GET', wanted.slice(4)).length).toBe(1))
-    expect(screen.getByText(/file 7/, { selector: 'div' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Download CSV' }).getAttribute('href')).toBe('/api/v1/output-records.csv?step=to_approve&level=high&batch_id=7')
-  })
-
-  it('an older server without the two new counts still shows its lists', async () => {
-    open('/queue', { [Q()]: [list([row(1)], { to_decide: 1, to_approve: 0, done: 0, all: 1 }), 200] })
-    await screen.findByText(SITE)
-    expect(screen.getByRole('button', { name: 'Returned' })).toBeTruthy()
-  })
-
-  it('J and K move between rows, never while typing', async () => {
-    open('/queue', { [Q()]: [list([row(1), row(2), row(3)]), 200] })
-    await screen.findByText(SITE)
-    const user = userEvent.setup()
-    const links = screen.getAllByRole('link', { name: /^Open case:/ })
-    await user.keyboard('j')
-    expect(document.activeElement).toBe(links[0])
-    await user.keyboard('jj')
-    expect(document.activeElement).toBe(links[2])
-    await user.keyboard('k')
-    expect(document.activeElement).toBe(links[1])
-    await user.click(screen.getByLabelText('Website or acknowledgement number'))
-    await user.keyboard('j')
-    expect(document.activeElement).toBe(screen.getByLabelText('Website or acknowledgement number'))
-  })
-})
-
-/** The place in the list ("Case 2 of 3") is shown only for a case opened from that list. */
-async function fromList(id: number, routes: Record<string, Reply>) {
-  open('/queue', routes)
-  await userEvent.click((await screen.findAllByRole('link', { name: /Open/ })).find((a) => a.getAttribute('href') === `/case/${id}`)!)
-}
-
 describe('Review workspace (S11)', () => {
-  const three = { [Q()]: [list([row(1), row(2), row(3)]), 200] as Reply }
-
-  it('says where the case is in the list and steps through it with buttons and J / K', async () => {
-    await fromList(2, { ...three, ...caseRoutes(2), ...caseRoutes(1), ...caseRoutes(3) })
-    await screen.findByRole('heading', { level: 1, name: 'site2.test' })
-    expect(await screen.findByText('Case 2 of 3 in “To decide”')).toBeTruthy()
-    const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /^Next/ }))
-    expect(window.location.pathname).toBe('/case/3')
-    expect(await screen.findByText('Case 3 of 3 in “To decide”')).toBeTruthy()
-    expect((screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement).disabled).toBe(true)
-    await user.keyboard('k')
-    expect(window.location.pathname).toBe('/case/2')
-    await screen.findByRole('heading', { level: 1, name: 'site2.test' })
-    await user.keyboard('kj')
-    await waitFor(() => expect(window.location.pathname).toBe('/case/2'))
-  })
-
-  it('steps from the last case of a page to the first of the next page, and back', async () => {
-    const many = Array.from({ length: 50 }, (_, i) => row(i + 1))
-    const counts = { ...COUNTS, to_decide: 52 }
-    open('/queue', { [Q()]: [list(many, counts), 200],
-      'GET /api/v1/records?step=to_decide&sort=risk&offset=50&limit=50': [list([row(51), row(52)], counts), 200],
-      ...caseRoutes(50), ...caseRoutes(51) })
-    const user = userEvent.setup()
-    await user.click((await screen.findAllByRole('link', { name: /Open/ })).find((a) => a.getAttribute('href') === '/case/50')!)
-    expect(await screen.findByText('Case 50 of 52 in “To decide”')).toBeTruthy()
-    const next = screen.getByRole('button', { name: /^Next/ }) as HTMLButtonElement
-    await waitFor(() => expect(next.disabled).toBe(false))
-    await user.click(next)
-    expect(window.location.pathname).toBe('/case/51')
-    expect(await screen.findByText('Case 51 of 52 in “To decide”')).toBeTruthy()
-    await waitFor(() => expect((screen.getByRole('button', { name: /^Previous/ }) as HTMLButtonElement).disabled).toBe(false))
-    await user.keyboard('k')
-    expect(window.location.pathname).toBe('/case/50')
-    expect(await screen.findByText('Case 50 of 52 in “To decide”')).toBeTruthy()
-  })
-
   it('G then a letter opens a tab, the tab is kept in the address, and ? lists the keys', async () => {
-    open('/case/1', { ...three, ...caseRoutes(1), 'GET /api/v1/websites/101/payment': [{ detail: 'x' }, 500] })
+    open('/case/1', { ...caseRoutes(1), 'GET /api/v1/websites/101/payment': [{ detail: 'x' }, 500] })
     await screen.findByRole('table', { name: 'Red flags' })
     const user = userEvent.setup()
     await user.keyboard('gp')
@@ -187,23 +79,23 @@ describe('Review workspace (S11)', () => {
     expect(screen.getByRole('button', { name: 'Payment' }).getAttribute('aria-pressed')).toBe('true')
     await user.keyboard('?')
     const keys = screen.getByRole('region', { name: 'Keyboard keys' })
-    expect(within(keys).getByText('Save the decision and open the next case')).toBeTruthy()
+    expect(within(keys).getByText('Save the decision')).toBeTruthy()
     await user.click(within(keys).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('region', { name: 'Keyboard keys' })).toBeNull()
   })
 
-  it('a number picks a decision; Ctrl+Enter saves it and opens the next case', async () => {
-    await fromList(1, { ...three, ...caseRoutes(1), ...caseRoutes(2),
+  it('a number picks a decision; Ctrl+Enter saves it', async () => {
+    open('/case/1', { ...caseRoutes(1),
       'POST /api/v1/records/1/decisions': [{ decision_id: 3, state: 'needs_examination' }, 201] })
     await screen.findByRole('table', { name: 'Red flags' })
-    await screen.findByText('Case 1 of 3 in “To decide”')
     const user = userEvent.setup()
     await user.keyboard('5')
     expect((screen.getByRole('radio', { name: 'Requires further examination' }) as HTMLInputElement).checked).toBe(true)
     await user.keyboard('1') // "Accept" needs an AI proposal; without one the key does nothing
     expect((screen.getByRole('radio', { name: 'Requires further examination' }) as HTMLInputElement).checked).toBe(true)
     await user.type(screen.getByLabelText('Remarks'), 'SYNTHETIC payment page to check{Control>}{Enter}{/Control}')
-    await waitFor(() => expect(window.location.pathname).toBe('/case/2'))
+    await waitFor(() => expect(calls('POST', '/api/v1/records/1/decisions').length).toBe(1))
+    expect(window.location.pathname).toBe('/case/1')
     expect(bodyOf('POST', '/api/v1/records/1/decisions')).toEqual({ action: 'requires_further_examination', remarks: 'SYNTHETIC payment page to check' })
   })
 

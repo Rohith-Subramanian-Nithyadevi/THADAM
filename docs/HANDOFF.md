@@ -1,6 +1,12 @@
 # Handoff: how a new Claude session continues THADAM
 
-Written 12 Dec 2026 (evening), in the middle of **F07**. Read this file first, then the files in "Read in this order".
+Written 12 Dec 2026 (evening), in the middle of **F07**; the box below is the newest part. Read this file first, then the files in "Read in this order".
+
+> **Where we are, 23 Dec 2026.** F00-F29 are built (F05, F07 and F22 PARTIAL). The screens were redesigned around the complaint (DECISIONS C66, C67; parts 1-5 done): menu Dashboard, Complaints, Approvals, Websites, Scam details, Linked scams, Watchlist, Notices, Evidence, Reports, Activity log, Users, Settings. Colours are final: graphite and amber (C63). The old Triage queue screen is gone. Older notes below still use the old screen names (Intake, Triage queue, Campaigns, Monitoring, Today).
+>
+> **Next:** the Lab / Offline / Online switch and hiding the SYNTHETIC lab data outside Lab mode (number C64 is kept for it; code `app/netmode.py`, `app/labdata.py`). Owner's answers: the app decides, no limit in `.env`; only the four files uploaded before 22 Dec (batches 1-4) are lab data; Lab mode shows lab data plus uploads, Offline and Online hide it; the lab containers always run. `python -m app.labdata 1 2 3 4` has not been run on the owner's database.
+>
+> The owner runs git themself: give the commands, do not commit or push. A teammate pushes to the same repository, so `git fetch` first.
 
 ## 1. Read in this order
 
@@ -118,7 +124,7 @@ The design also names llama.cpp `llama-server` (CUDA) for the demo (DECISIONS). 
 .\scripts\seed-demo.ps1    # SYNTHETIC demo accounts -> demo-accounts.txt (git-ignored; do not print the passwords)
 .\scripts\test.ps1         # UI + backend tests on throwaway databases
 .\scripts\start.ps1 -Lab   # lab mode with the SYNTHETIC scam lab
-.\scripts\lab-ncrp.ps1 -Seed 1 -Rows 200   # SYNTHETIC NCRP file (CSV + XLSX) in .\lab-output, to upload on the Intake screen
+.\scripts\lab-ncrp.ps1 -Seed 1 -Rows 200   # SYNTHETIC NCRP file (CSV + XLSX) in .\lab-output, to upload with Complaints, Upload a file
 ```
 
 A fresh clone starts with an **empty database**. The owner's laptop had 20,037 SYNTHETIC complaints waiting for the model; a new machine has none until a SYNTHETIC file is uploaded. Real complaint data is not allowed until the real-data gate in CLAUDE.md is passed.

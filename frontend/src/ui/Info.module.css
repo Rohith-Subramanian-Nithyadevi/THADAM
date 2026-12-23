@@ -10,4 +10,5 @@
 .head h1 { margin: 0 !important; }
 .acts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .with { display: flex; align-items: center; gap: 12px; }
+.with > :first-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .card { max-width: calc(100vw - 24px) !important; } }

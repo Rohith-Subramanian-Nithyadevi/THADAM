@@ -46,3 +46,4 @@
   .nums li:nth-child(odd) { padding-left: 0; border-left: 0; }
   .list a { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
 }
+@media (max-width: 900px) { .go2 { min-height: 44px; } }

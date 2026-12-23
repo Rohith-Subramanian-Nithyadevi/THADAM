@@ -71,6 +71,41 @@ def recommend(f: dict) -> tuple[str, int, str]:
     return "Verify", 2, "Too little could be checked to give a risk level."
 
 
+_TA = {
+    "An officer found no fraud category to act on.": "நடவடிக்கை எடுக்க வேண்டிய மோசடி வகை இல்லை என ஒரு அதிகாரி கண்டறிந்தார்.",
+    "The website is on the allow list.": "இந்த இணையதளம் அனுமதிப் பட்டியலில் உள்ளது.",
+    "Action was already taken on this website: check whether it is still needed.":
+        "இந்த இணையதளத்தின் மீது ஏற்கெனவே நடவடிக்கை எடுக்கப்பட்டது: இன்னும் தேவையா எனச் சரிபார்க்கவும்.",
+    "Too little could be checked to recommend more.": "மேலும் பரிந்துரைக்கப் போதுமான அளவு சரிபார்க்க முடியவில்லை.",
+    "Not scored yet.": "இன்னும் மதிப்பிடப்படவில்லை.",
+    "The AI could not name a type: an officer must decide.": "AI ஆல் வகையைக் கூற முடியவில்லை: ஒரு அதிகாரி முடிவு செய்ய வேண்டும்.",
+    "Medium risk.": "நடுத்தர ஆபத்து.", "Low risk.": "குறைந்த ஆபத்து.",
+    "Too little could be checked to give a risk level.": "ஆபத்து நிலையைக் கூறப் போதுமான அளவு சரிபார்க்க முடியவில்லை.",
+    " risk and on a blacklist.": "; கருப்புப் பட்டியலிலும் உள்ளது.",
+    " risk and an unauthorised payment gateway.": "; அங்கீகரிக்கப்படாத கட்டண வழியும் உள்ளது.",
+    " risk, decided by an officer, and an address for a notice is known.":
+        "; ஒரு அதிகாரி முடிவு செய்துள்ளார்; அறிவிப்பு அனுப்பும் முகவரி தெரியும்.",
+    " risk: no address for a notice is known.": "; அறிவிப்பு அனுப்பும் முகவரி தெரியவில்லை.",
+    " risk: an officer must decide first.": "; முதலில் ஒரு அதிகாரி முடிவு செய்ய வேண்டும்.",
+}
+_TA_LEVEL = {"High": "அதிக ஆபத்து", "Critical": "மிக அதிக ஆபத்து"}
+_TA_WALL = {"a sign-in page": "உள்நுழைவுப் பக்கம்", "a private profile": "தனிப்பட்ட சுயவிவரம்", "a suspended account": "இடைநிறுத்தப்பட்ட கணக்கு",
+            "an access-denied page": "அனுமதி மறுக்கும் பக்கம்", "a CAPTCHA": "CAPTCHA", "a suspected country block": "நாடு சார்ந்த தடை (சந்தேகம்)"}
+
+
+def reason_ta(why: str) -> str:
+    """The same reason in Tamil, for the screen. A reason without a translation stays in English, never blank."""
+    if why in _TA:
+        return _TA[why]
+    for level, ta in _TA_LEVEL.items():
+        if why.startswith(level) and why[len(level):] in _TA:
+            return ta + _TA[why[len(level):]]
+    for wall, ta in _TA_WALL.items():
+        if why == f"The visit met {wall}: an officer must look at the website.":
+            return f"வருகையின்போது எதிர்கொண்டது: {ta}. ஒரு அதிகாரி இணையதளத்தைப் பார்க்க வேண்டும்."
+    return why
+
+
 # ------------------------------------------------------------------ facts of one website (shared by its records)
 
 def _age(value, now: datetime) -> str:
@@ -196,7 +231,7 @@ def record(conn: psycopg.Connection, settings: Settings, rid: int, now: datetime
         f"{more['cap_at'].astimezone(timezone.utc):%Y-%m-%d %H:%M:%S}" if more["cap_at"] else "",
         (more["outcome"] or "not visited").replace("_", " "), "Yes" if rec["complaint"]["synthetic"] else "No")))
     return {"record_id": rid, "fields": {k: fields[k] for k in FIELDS}, "extended": ext, "flags": more["red"],
-            "parameters": more["parameters"], "action": {"value": action, "rule": rule, "reason": why}}
+            "parameters": more["parameters"], "action": {"value": action, "rule": rule, "reason": why, "reason_ta": reason_ta(why)}}
 
 
 def records(conn: psycopg.Connection, settings: Settings, ids: list[int], now: datetime | None = None) -> list[dict]:

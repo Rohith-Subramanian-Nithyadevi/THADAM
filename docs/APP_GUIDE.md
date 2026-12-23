@@ -14,7 +14,7 @@ THADAM (Cyber Patrol Workbench) helps Cyber Crime Wing officers go through the d
 
 ```mermaid
 flowchart TD
-  A["Officer uploads the daily NCRP file<br/>(Intake screen)"] --> B["Ingest<br/>rows checked, complainant details hashed,<br/>narrative redacted + encrypted, file thrown away"]
+  A["Officer uploads the daily NCRP file<br/>(Complaints, Upload a file)"] --> B["Ingest<br/>rows checked, complainant details hashed,<br/>narrative redacted + encrypted, file thrown away"]
   B --> C["Extract<br/>rules find URLs, domains, phones, UPI IDs,<br/>accounts, IFSC, emails, wa.me, t.me ..."]
   C --> D["AI role labelling (local model)<br/>is this the scam site? where money went?<br/>the complainant's own number?"]
   C --> E["Correlate<br/>normalise, seen before?, look-alike of a bank?,<br/>status: New / Previously reported / Blacklisted ..."]
@@ -28,15 +28,15 @@ flowchart TD
   I --> K
   J --> K["Score (rule engine, no AI)<br/>44 rules: TRUE / FALSE / UNKNOWN<br/>% , coverage, level, reasons"]
   K --> L["AI suggests Website Type + Fraud Type<br/>(top 3, or 'undetermined')"]
-  K --> M["Campaigns<br/>websites sharing strong links grouped"]
-  L --> N["Triage queue: highest risk first"]
-  N --> O["Case view: officer 1 decides<br/>(accept / reject / modify / other ...)"]
-  O --> P["Officer 2 (a Reviewer) approves or returns"]
+  K --> M["Linked scams<br/>websites sharing strong links grouped"]
+  L --> N["Complaints list: decide the high risk ones first"]
+  N --> O["Complaint page, step 4: officer 1 decides<br/>(accept / reject / modify / other ...)"]
+  O --> P["Approvals: officer 2 (a Reviewer) approves or sends back"]
   P --> Q["Outputs<br/>24-field record (CSV/XLSX), sealed evidence bundle,<br/>draft notice DOCX/PDF, s.63 certificate draft"]
-  K --> R["Monitoring<br/>watched sites re-checked on a schedule,<br/>alerts on change"]
+  K --> R["Watchlist<br/>watched sites re-checked on a schedule,<br/>alerts on change"]
 ```
 
-Everything after the upload happens **by itself in the background** (workers + timers). The officer's work starts at the Triage queue.
+Everything after the upload happens **by itself in the background** (workers + timers). The officer's work starts at the Dashboard and the Complaints list.
 
 ---
 
@@ -44,26 +44,27 @@ Everything after the upload happens **by itself in the background** (workers + t
 
 Every account signs in with **password + 6-digit authenticator code** (TOTP). There are four roles. The menu only shows screens the role may use, and the server refuses the rest even if someone types the address.
 
-| Screen | Analyst | Reviewer | Auditor | Admin |
+| Menu item (address) | Analyst | Reviewer | Auditor | Admin |
 |---|---|---|---|---|
-| Today (home page, `/`) | ✔ | ✔ | ✔ (same cards, not addressed to them) | ✔ (system counts only, no case counts) |
-| Search box (header) | ✔ | ✔ | ✔ | |
-| System health (`/health`) | ✔ | ✔ | ✔ | ✔ |
-| Intake: Daily files, one file's page | ✔ | ✔ | | |
-| One complaint (`/complaints/…`) | ✔ | ✔ | facts and identifiers only | |
-| Websites, website profile, Identifiers | ✔ | ✔ | read only | |
-| Triage queue + Case view | ✔ | ✔ | read only | |
-| Campaigns | ✔ | ✔ | read only | |
-| Monitoring | ✔ | ✔ | read only | |
-| Notices | ✔ | ✔ | read only | |
-| Evidence (every sealed bundle) | ✔ | ✔ | read only | |
-| Verify a bundle | ✔ | ✔ | ✔ | |
-| Reports (every download in one place) | ✔ (records, alerts) | ✔ (records, alerts) | ✔ (records, alerts, audit log) | ✔ (audit log only) |
-| Reference lists | | ✔ | ✔ | ✔ |
-| Rules | | ✔ (turns a draft on) | read only | ✔ (writes drafts) |
-| Audit log | | | ✔ | ✔ |
-| Users | | | | ✔ |
-| Blacklists | | | | ✔ |
+| Dashboard (`/`) | ✔ | ✔ | ✔ | ✔ (system only, no complaints) |
+| Complaints (`/complaints`), one complaint | ✔ | ✔ | read only; no complaint text or suspect details | |
+| Upload a file, Files uploaded (`/intake`) | ✔ | ✔ | | |
+| Approvals (`/approvals`) | | ✔ | | |
+| Websites (`/websites`) | ✔ | ✔ | read only | |
+| Scam details (`/identifiers`) | ✔ | ✔ | read only | |
+| Linked scams (`/campaigns`) | ✔ | ✔ | read only | |
+| Watchlist (`/monitoring`) | ✔ | ✔ | read only | |
+| Notices (`/notices`) | ✔ | ✔ | read only | |
+| Evidence (`/evidence`), Check a file (`/verify`) | ✔ | ✔ | read only | |
+| Reports (`/reports`) | records, watchlist changes | records, watchlist changes | records, watchlist changes, activity log | activity log only |
+| Activity log (`/audit`) | | | ✔ | ✔ |
+| Users (`/users`) | | | | ✔ |
+| Settings: System health (`/health`) | ✔ | ✔ | ✔ | ✔ |
+| Settings: Rules (`/rules`) | | ✔ (turns a draft on) | read only | ✔ (writes drafts) |
+| Settings: Reference lists (`/reference`) | | ✔ | ✔ | ✔ |
+| Settings: Blacklists (`/blacklists`) | | | | ✔ |
+| Full website check (`/case/<number>`, opened from other screens) | ✔ | ✔ | read only | |
+| Search box (top) | ✔ | ✔ | ✔ | |
 
 Why Admin sees no cases: the Admin manages the system but must not read evidence (DECISIONS C19). Why an Auditor sees but cannot change: they check that others followed the rules.
 
@@ -73,42 +74,39 @@ Demo accounts (made by `scripts/seed-demo.ps1`, passwords in the git-ignored `de
 
 ## 4. Screen by screen
 
-### 4.0 Finding your way (frontend upgrade, 21-22 Dec)
-- **Menu in groups**, in the order of the day's work: *Today* · *Intake* (Daily files) · *Investigate* (Websites, Identifiers, Campaigns) · *Review* (Triage queue) · *Act* (Monitoring, Notices, Evidence, Verify a bundle, Reports) · *Administration* (System health, Rules, Reference lists, Audit log, Users, Blacklists). Each role sees only its own items (section 3).
+### 4.0 Finding your way (redesign, 22-23 Dec)
+- **One plain menu** in the order of the work: *Dashboard, Complaints, Approvals, Websites, Scam details, Linked scams, Watchlist*, then the records: *Notices, Evidence, Reports, Activity log, Users, Settings*. Each role sees only its own items (section 3). The signed-in person, their role and **Sign out** are at the foot of the menu.
+- **"i" buttons** hold the longer explanations. Press Escape or anywhere else to close one. Warnings an officer must see before acting are never hidden there.
 - **The address keeps your place.** The tab, list, filters, order and page number are in the address bar, so Back, reload, a bookmark or a link sent to a colleague open the same view.
-- **Keyboard.** The first Tab stop is "Skip to the work area". Every control shows a focus ring. The queue and the case view have single-key shortcuts (4.5, 4.6); they do nothing while you type in a box, and every key also has a button.
-- **Phone or small window** (down to 360 px): the menu becomes one row that scrolls sideways, tables scroll inside their own box, every button and link is at least 44 × 44 px, long Tamil labels wrap.
-- **Text size** A / A+ / A++ and **English / தமிழ்** in the header, remembered on this computer.
-- **A screen that cannot load** (for example THADAM was updated while the page was open) says so with a **Reload page** button; it is never a blank page.
-- **Speed:** each screen's code is fetched the first time it is opened, and the files are sent compressed (the main script travels as 156 kB; before the upgrade's Stage 8 it was one 794 kB file sent uncompressed; MEASURED 22 Dec).
+- **Keyboard.** The first Tab stop is "Skip to the work area". Every control shows a focus ring. The full website check has a few keys (4.6); they do nothing while you type in a box, and every key also has a button.
+- **Phone or small window** (down to 360 px): the menu moves to the top, wide tables scroll inside their own box, buttons and links have a press area of at least 44 × 44 px, long Tamil labels wrap.
+- **Text size** A / A+ / A++ and **English / தமிழ்**, remembered on this computer. Field names of the problem statement always stay in English; in Tamil their meaning is written under them.
+- **A screen that cannot load** says so with a **Reload page** button; it is never a blank page.
 
-### 4.1 Header (on every screen)
-- THADAM name, the signed-in person and role, **Sign out**.
+### 4.1 Top bar and footer (on every screen)
 - **Search box** (Analyst, Reviewer, Auditor): see 4.3a.
-- **Text size** (Normal / Large / Larger) and **English / தமிழ்** switch. Both are remembered on this computer.
-- **LAB MODE** banner when the app runs against the SYNTHETIC scam lab.
-- Footer: "Runs on this computer only · Decision support only: an officer verifies every result."
+- **Internet use** (Online / Offline / Lab): opens Settings, System health.
+- Text size and language.
+- **LAB MODE** line when the app runs against the SYNTHETIC scam lab.
+- Footer: "Runs on this computer only · Internet: … · Decision support only: an officer verifies every result."
 
 ### 4.2 Sign in
 1. User name + password. 2. The 6-digit code from the authenticator app. First sign-in of a new account shows **code setup**: the setup key to type into the app (no QR on purpose in the app; use `demo-totp-qr.html` for the demo).
 - 5 wrong tries lock the account for 15 minutes. There is no "forgot password" by e-mail: the Admin resets it.
 - Output: a session cookie. Every sign-in attempt, good or bad, goes into the audit log.
 
-### 4.3 Today (`/`, the home page since frontend Stage 7, C59)
-What needs a person now. **Every number is a link to the list behind it, already filtered**, and the line at the top says when the counts were read (they are read again every minute, or with **Read again**).
-- **Needs you** (Analyst, Reviewer; an Auditor sees the same card as "Waiting for a person"): cases to decide, split by risk level (Critical, High, Medium, Low, Not scored yet; a level with none is left out), decisions waiting for a Reviewer's approval (for a Reviewer: by a Reviewer who did not make them), cases returned by a Reviewer, cases that need further examination. These are the same counts as the Triage queue tabs.
-- **Daily files**: the last 5 files with their state and rows saved / not saved; each opens its Intake page.
-- **Watching**: alerts not yet acknowledged (by level) → Monitoring; websites watched → Monitoring, Watched websites tab; when the next check is due.
-- **Notices**: drafts waiting for approval by a third person → Notices.
-- **Could not check (last 24 hours)**: visits that could not check the site, by reason. A site that could not be checked is **Unknown, not safe**. Each reason opens the Websites list filtered to websites whose *last* visit ended that way (so the list can be shorter than the 24-hour count).
-- **Local AI**: how many complaints wait for the model → System health.
-- The **Admin** sees only system counts: files by state, the last file's state and time (no file names), failed visits by reason (not linked), the AI queue. No case counts (C19).
-- An address THADAM does not have, or a screen the role may not open, now shows Today (it used to show System health).
+### 4.3 Dashboard (`/`)
+What needs a person now, different for each role. The counts are read again every minute, or with **Refresh**; each number opens its list.
+- **Analyst**: how many complaints wait for a decision, the most urgent one with **Open and decide**, the next ones (scam type, money lost, place, website, risk), complaints a Reviewer sent back, those that need more checking, rows to correct in the newest file, the newest file, and the watchlist. **Upload a file** is here too.
+- **Reviewer**: decisions, notices and rule changes waiting for approval, high risk complaints nobody has decided, linked scams that are growing, and the watchlist.
+- **Auditor**: what was done and whether the activity log is unbroken. Read only.
+- **Admin**: whether everything needed is working, locked accounts, accounts not set up yet, complaints waiting for the AI, files that stopped, internet use, blacklists. No complaints or cases (C19).
+- An address THADAM does not have, or a screen the role may not open, shows the Dashboard. This includes the old `/queue`.
 
 ### 4.3a Search (header box, `/search?q=…`) – Analyst, Reviewer, Auditor
-Type at least 2 characters and press **Search**. The text is matched as written anywhere in the value (no wildcards). Results come in groups: Complaints (acknowledgement number), Websites, Identifiers (UPI ID, phone, account…), Draft notices (reference number), Campaigns (by a member website). Each group says how many it found and shows the first 5, with **See all** to the full filtered list. Website addresses are text that opens THADAM's own page, never the site.
+Type at least 2 characters and press **Search**. The text is matched as written anywhere in the value (no wildcards). Results come in groups: Complaints (acknowledgement number), Websites, Scam details (UPI ID, phone, account…), Draft notices (reference number), Linked scams (by a member website). Each group says how many it found and shows the first 5, with **See all** to the full filtered list. Website addresses are text that opens THADAM's own page, never the site.
 
-### 4.3b System health (`/health`; it was `/` before frontend Stage 7)
+### 4.3b Settings: System health (`/health`)
 Shows whether each part is running right now, with a **Check again** button (no automatic refresh):
 
 | Row | What it means |
@@ -123,46 +121,45 @@ Shows whether each part is running right now, with a **Check again** button (no 
 
 Also shows the **network mode**: `offline` (nothing goes to the internet; lookups answer *Unknown*), `lab` (only the SYNTHETIC lab), or `online`. If `.env` says `online`, an **Online / Offline switch** appears here so an officer can pause all internet use at once (newest commit, `app/netmode.py`). The switch can never go beyond what `.env` allows. Today `.env` is `offline`.
 
-### 4.4 Intake (`/intake`) – Analyst, Reviewer
-Where the day starts: **upload the NCRP file** (XLSX or CSV, up to 50 MB / 200,000 rows).
+### 4.4 Upload a file (`/intake`) – Analyst, Reviewer
+Opened with **Upload a file** on the Dashboard or on Complaints. Takes the NCRP file (XLSX or CSV, up to 50 MB / 200,000 rows).
 
 What happens on upload:
 1. **Same file twice = same batch** (its SHA-256 is compared), so nothing is counted twice.
 2. **Column layout**: if the header is new, the officer maps each column once to THADAM's fields (labelled `PLACEHOLDER - NOT THE OFFICIAL SCHEMA`, because the official NCRP layout was not supplied). The layout is remembered for the next file.
 3. **Real-data guard**: while the real-data gate is closed, only rows whose acknowledgement number starts with `SYNTHETIC-` are accepted.
-4. Each row is checked. Bad rows go to **quarantine with a reason**; good rows continue.
+4. Each row is checked. Bad rows are put under **Needs correction with a reason**; good rows continue.
 5. Complainant name / mobile / e-mail are replaced by a keyed hash + a mask (e.g. `98******21`). The complaint story (narrative) is cleaned of the complainant's own details, then **encrypted**. **The uploaded file itself is then thrown away.**
 
-On screen: each batch with its state, row counts (accepted / quarantined), and the quarantined rows with reasons. **Open** goes to the file's own page (4.4a). Output: complaints in the database, and the background chain (section 5) starts.
+On screen: the recent files with *Rows in the file, Accepted, Needs correction* and *Status*. **Open** goes to the file's own page (4.4a).
 
-### 4.4a One file (`/intake/<number>`) – Analyst, Reviewer
+### 4.4a One uploaded file (`/intake/<number>`) – Analyst, Reviewer
 Three tabs:
-- **Progress**: the eight steps after upload (rows, identifiers found, whose they are (AI), compared with earlier complaints, website visits, domain lookups, scored, website type (AI)), each with a word and a plain sentence. The page reads again every 5 s only while something is still waiting, and says so. In offline mode visits are *not attempted*, never "safe". An empty count never means "clean".
-- **Complaints**: one row per complaint with what was found in words ("2 websites · 3 payment details · 1 contact"), *Nothing found* and *AI unsure* marks, seen before, new or updated, checked by an officer. Filter chips with counts (kept in the address), find, pages. Each row opens the complaint (4.4b).
-- **Rows and set aside**: every row of the file, the rows set aside with the reason, and an **Open complaint** link per row.
+- **Progress**: the eight steps after upload (rows, identifiers found, whose they are (AI), compared with earlier complaints, website visits, domain lookups, scored, website type (AI)), each with a word and a plain sentence. The page updates by itself only while something is still waiting, and says so. In offline mode visits are *not attempted*, never "safe". An empty count never means "clean".
+- **Complaints**: the complaints of this file. Each opens the complaint (4.4b).
+- **Rows and corrections**: every row of the file and the rows that need correction, with the reason. Row 1 of the Excel file is the header, so complaint 1 is Excel row 2; both numbers are shown.
 
-### 4.4b One complaint (`/complaints/<revision>`) – the Complaint Intelligence layer
-What THADAM found in one complaint, before any website is judged.
-- **Facts**: category, when, where, amount, masked mobile, NCRP status, first seen, and the websites it named (each opens its case). *SYNTHETIC* and *older copy* marks. **Previous / Next** step through the list you came from, also from one page of 50 to the next.
-- **Complaint text** only when asked (each opening is in the audit log): identifiers are highlighted where the rules found them, one style per group (website, money, contact, complainant's own; never red/amber/green).
-- **Suspect and payment details** only when asked (audited), with the warning that they may name other people.
-- **Identifiers** in four groups (Websites · Money went to · Contacts · The complainant's own): how each was found ("Text, rules · Form field"), whose it is (an AI role carries the AI mark), seen before in other complaints. An officer can **Confirm**, **Reject** (reason required), **Change whose**, or **Add a missed identifier**; a new website then goes through visits, lookups and scoring like the others. Every mark shows the officer's name, time and reason. *Partial:* later steps do not yet follow a rejection or a changed role (Stage 4 report).
-- **AI reading** (grey dashed box, "AI · Suggestion: check before use"): on request only, a short summary, quoted points checked against the text, a fraud type with the model's own estimate, the model and prompt version. It changes no score, role or decision.
-- The **Auditor** sees facts and identifiers only; no text, suspect details, AI reading or buttons.
+### 4.4b One complaint (`/complaints/<revision>`) – the main working page
+Four steps on one page, with **Previous / Next** through the list you came from:
+1. **What happened**: category, when, police station, amount lost, masked mobile, NCRP status. The **complaint text** and the **suspect details** open only when asked, and each opening is in the activity log. *AI reading* (on request) is a short summary to check; it changes no score, role or decision.
+2. **Scam details found**: websites, where the money went, contacts, and the complainant's own details: how each was found, whose it is, seen before. An officer can **Confirm**, **Reject** (reason required), **Change whose**, or add **one that was missed**; a new website then goes through visits, lookups and scoring like the others. *Partial:* later steps do not yet follow a rejection or a changed role.
+3. **Website check**: each website with its risk and the main reasons in words, and how many checks could not be done (unknown, not safe). **See the full check** opens 4.6.
+4. **Your decision**: one decision per website, with the AI suggestion beside it, remarks and files. **Save decision** or **Save and open next**.
 
-### 4.5 Triage queue (`/queue`)
-"Websites named in complaints that need a person, highest risk first."
+The **Auditor** sees facts and scam details only: no complaint text, suspect details, AI reading or buttons.
 
-- One row = **one website in one complaint** (a "record"). Today the database has 180 records from 82 complaints.
-- Six lists, each with a count: **To decide**, **To approve**, **Returned** (a Reviewer sent the decision back), **Further examination**, **Approved**, **All**. Returned and Further examination are parts of To decide.
-- Filters: search by website or acknowledgement number, risk level, daily file number, order (highest risk / newest / oldest). The list and filters are in the address; **Clear filters** resets them.
-- Keys: **J / K** move down and up the rows, **Enter** opens the case.
-- Columns: **Risk** (level + percentage + how much could be checked, e.g. `High 62% · 70% checked`), **Website and complaint**, **Known before** (status label: New / Previously reported / Blacklisted / Under monitoring / Previously actioned / Allow-listed), **Review** state.
-- **Export this list** as CSV/XLSX (up to 2,000 at a time): exactly the list on screen.
-- Website addresses are shown as plain text and **never open** (an officer must not visit a scam site by accident).
-- "Not scored yet" and "Not enough data" do **not** mean safe.
+### 4.5 Complaints (`/complaints`) and Approvals (`/approvals`)
+**Complaints** – every complaint of every file, one row each: complaint number and Excel row, what it is about, money lost, the websites with their risk, and the status.
+- Lists with counts: **All, To decide, Sent back, Waiting for approval, Needs more checking, Finished, No website**. Filter by file, by text, or *Only high risk that nobody has decided*. All of it stays in the address.
+- "Not enough data" does **not** mean safe.
 
-### 4.6 Case view (`/case/<number>`) – the main working screen
+**Approvals** (Reviewer only) – three lists: **Decisions**, **Notices**, **Rule changes** that wait for a second person. A Reviewer cannot approve what they made themself (also refused by the database).
+
+The old Triage queue (`/queue`) was removed on 23 Dec: Complaints and Approvals replace its lists, and its filtered download is now on Reports (4.10a).
+
+### 4.6 Full website check (`/case/<number>`)
+One website in one complaint, with every reason and its evidence. Opened with **See the full check** on a complaint, and from Approvals, Notices and Evidence.
+
 Top part: the website, its complaint, status labels, the **score** (level, %, coverage), and the **AI suggestion box**. Then seven tabs:
 
 | Tab | What it shows | Where it comes from |
@@ -175,9 +172,9 @@ Top part: the website, its complaint, status labels, the **score** (level, %, co
 | **Evidence and notice** | Make a **sealed evidence bundle** (ZIP: the 12 PS (n) items, every file hashed, manifest, WACZ web archive), download the **s.63 certificate draft**, and write the **draft Section 79(3)(b) notice** (DOCX + PDF) once allowed | `evidence.py`, `certificate.py`, `notice.py` |
 | **Record** | The **consolidated record**: the 24 fields of the PS section C, with the PS names and order, as they are exported, including **Action Recommended** | `output.py` |
 
-Above the title: **Case n of m in "To decide"** with **Previous / Next**, in the list you came from (also across its pages of 50), and **Open the website profile** (4.6b).
+**The complaint** goes back to the complaint; **Open the website profile** opens 4.6b.
 
-**Keys** (press **?** to see them): **J / K** next / previous case · **G** then **R / P / V / D / C / E / O** opens a tab · **1-7** picks a decision · **Ctrl + Enter** saves and opens the next case. No single key works while you type in a box.
+**Keys** (press **?** to see them): **G** then a letter opens a tab · **1-7** picks a decision · **Ctrl + Enter** saves. No single key works while you type in a box.
 
 Right/bottom part: **the decision panel**, the **Act panel** and the **history**.
 - **Supporting evidence**: attach PNG, JPEG or PDF files (up to 20 of 20 MB) to a decision; each is shown with its SHA-256 and can be removed before saving.
@@ -196,14 +193,16 @@ One row per website (registrable domain) that complaints named: risk (meter, lev
 
 ### 4.6b Website profile (`/websites/<number>`)
 Everything about one website in one place; **no decision is taken here** (decisions stay on the case view, per complaint).
-- Header: status, watching, campaign (opens it), the **address picker** (which of the site's addresses the per-address tabs show), risk meter and the last visit.
-- Nine tabs (kept in the address): **Summary** (red flags heaviest first in the rules' own words, status, strong links, latest screenshot with its SHA-256, the AI type suggestion marked as AI, the officers' decisions, the watch box) · **Visits** · **Domain** (with the AI investigator) · **Blacklist** · **Payment** · **Risk** (all 37 PS (i) checks) · **Links** (table or picture: solid line = strong link, dashed = weak; weak links hidden until asked; a weak link proves nothing alone) · **Complaints** (each opens the complaint and its case) · **History** (visits, scores, lookups, blacklist checks, decisions, approvals, changes, bundles, draft notices).
+- Header: status, watching, linked scam (opens it), the **address picker** (which of the site's addresses the per-address tabs show), risk meter and the last visit.
+- Four parts: **Overview**, **Checks** (Reasons, Visits, Who registered it, Blacklists, Payments, Linked websites), **Complaints** and **History**. What they hold: **Overview** (red flags heaviest first in the rules' own words, status, strong links, latest screenshot with its SHA-256, the AI type suggestion marked as AI, the officers' decisions, the watch box) · **Reasons** (all 37 PS (i) checks) · **Visits** · **Who registered it** (with the AI investigator) · **Blacklists** · **Payments** · **Linked websites** (table or picture: solid line = strong link, dashed = weak; weak links hidden until asked; a weak link proves nothing alone) · **Complaints** (each opens the complaint and its case) · **History** (visits, scores, lookups, blacklist checks, decisions, approvals, changes, bundles, draft notices).
 - On the case view's Domain tab, a look-alike is shown **side by side** with the genuine name, the differing letters bold and underlined.
 
-### 4.6c Identifiers (`/identifiers`, `/identifiers/<number>`)
+### 4.6c Scam details (`/identifiers`, `/identifiers/<number>`)
 Every phone number, UPI ID, account, e-mail and web address THADAM found, stored once however often it appears. Type chips with counts, find, "only those in more than one complaint". One identifier's page lists every complaint that named it: where (text or which form field), how it was found (text rules / form field / text model / officer), whose it is, the officer's mark, and when; a web address links to its website profile.
 
-### 4.7 Campaigns (`/campaigns`)
+### 4.7 Linked scams (`/campaigns`)
+*(called "campaigns" in the code and in the exported files)*
+
 "Websites that share something strong, such as the same payment ID, grouped together."
 - **Strong links** put websites in one campaign: for example the same UPI ID or bank account named as where the money went, or the same scam contact. **Weak links** (same server, same registrar, a shared CDN IP that thousands of sites use, an ID with no confirmed role) are shown but **never** join campaigns. The list of link types and their strength is in `cfg.edge_type`.
 - Open a campaign: its websites, complaints, and **why each link exists** with its evidence.
@@ -211,10 +210,11 @@ Every phone number, UPI ID, account, e-mail and web address THADAM found, stored
 - **Re-emergence leads** (F24): when a site in an already-actioned campaign shows up again under a new domain, it is listed as a lead with the reasons and time gap. A lead is not proof.
 - Today: 2 campaigns.
 
-### 4.8 Monitoring (`/monitoring`)
+### 4.8 Watchlist (`/monitoring`)
 Watched websites are visited and looked up again on a schedule (every 30 s the timer checks what is due). A change between two checks raises an **alert** with a level. The 11 PS (p) change types: IP, DNS, hosting, registrar, SSL certificate, website content, payment gateway, payment identifier (e.g. the UPI ID on the page), new related domain, blacklist status, availability (site up/down). "Unknown" is never counted as a change.
-- Two tabs (frontend Stage 7): **Alerts** (open / acknowledged / all, kept in the address) and **Watched websites**. Each website opens its profile in THADAM.
-- Read alerts, **acknowledge** them (once, by name), export history to CSV/XLSX.
+- Two tabs: **Changes** (new / seen / all, kept in the address) and **Watched websites**. Each website opens its profile in THADAM.
+- **Mark as seen** (once, by name, with a note if useful), download the history as CSV/XLSX.
+- Being on the watchlist does not raise a website's risk score (C65).
 - Start watching from a case (Domain tab → Watch box).
 
 ### 4.9 Notices (`/notices`)
@@ -227,30 +227,34 @@ How a notice becomes possible (all checked in the database):
 4. A **third person** approves the notice itself; the approver must not be one who reviewed its records.
 5. The `doc-worker` writes the DOCX, converts it to PDF with LibreOffice, both with **DRAFT** watermark and the evidence hashes. Today: 1 notice exists.
 
-### 4.10 Evidence (`/evidence`) and Verify a bundle (`/verify`)
+### 4.10 Evidence (`/evidence`) and Check a file (`/verify`)
 **Evidence** lists every sealed bundle, newest first, with its case, who sealed it and the draft notice it was sealed for. From there: check the seal, download the ZIP, or the DRAFT s.63 certificate (frontend Stage 6, DECISIONS C58).
 
-**Verify a bundle**: Choose an evidence bundle ZIP made by THADAM. Every file is hashed again and compared with the sealed list and the audit log. If one byte was changed, a file added or removed, it **names the file**. This is the tamper check for court use. (A standalone checker, `app/bundlecheck.py`, does the same without the app.)
+**Check a file**: Choose an evidence bundle ZIP made by THADAM. Every file is hashed again and compared with the sealed list and the audit log. If one byte was changed, a file added or removed, it **names the file**. This is the tamper check for court use. (A standalone checker, `app/bundlecheck.py`, does the same without the app.)
 
 ### 4.10a Reports (`/reports`) – every role, each sees only its own downloads
-One page with every file THADAM can give out: the review records (PS section C, 24 fields; all / to decide / approved, CSV or Excel), the monitoring alert history (open or all, CSV or Excel), the audit log CSV (Auditor, Admin), and where to find the files of one item (a case's record, a website's payment risk, an evidence bundle and DRAFT certificate, draft notice files). Each download is written to the audit log. THADAM sends nothing to anybody.
+- **Website records** (PS section C, 24 fields, CSV or Excel): choose which records, the risk level, a file number, or a website / complaint number. THADAM counts them first. One file holds at most **2,000** records: a longer list must be narrowed, and an empty one offers no download. A list that is still over 2,000 with every filter set cannot be downloaded whole.
+- **Changes on watched websites** (new or all, CSV or Excel); the **activity log** as CSV (Auditor, Admin).
+- Links to the files of one website or complaint: its record, payment risk, evidence ZIP and DRAFT certificate, draft notice.
 
-### 4.11 Rules (`/rules`) – Admin writes, Reviewer turns on
+Each download is written to the activity log. THADAM sends nothing to anybody.
+
+### 4.11 Settings: Rules (`/rules`) – Admin writes, Reviewer turns on
 The rule configuration: the 44 red-flag rules, their weights, the level thresholds, the hard rules. All values are PLACEHOLDER starting values for the Wing to change.
 - A change is a **new draft**. **What-if / back-test**: before turning it on, see how every stored case's level and rank would change.
 - A **Reviewer who did not write it** turns it on. Activation is **refused with the reason** if the draft makes an action impossible (e.g. Block could never be recommended).
 - Every config has a hash; every stored score names the config it used, so any old score can be recomputed exactly.
 
-### 4.11a Reference lists (`/reference`) – Reviewer, Auditor, Admin
+### 4.11a Settings: Reference lists (`/reference`) – Reviewer, Auditor, Admin
 The lists THADAM works from, read only: the 21 website types (PS words and order), fraud types (PLACEHOLDER, owner's list), payment modes (PS), link types (strong links group websites, weak never), status order, visit outcomes, monitoring change types and their levels (levels PLACEHOLDER), brands with their genuine sites and the allow list (SYNTHETIC lab entries marked). Nothing is edited here: a list changes only when the Wing gives its official version.
 
-### 4.12 Audit log (`/audit`) – Auditor, Admin
+### 4.12 Activity log (`/audit`) – Auditor, Admin
 Every action, newest first, with filters and CSV export. Each entry is linked to the previous one by a hash (a chain), so a changed or removed entry is found by **Check the chain**. Nothing can be changed or deleted, not even by the database owner role without breaking the chain.
 
 ### 4.13 Users (`/users`) – Admin
 Create accounts (role, name), deactivate (no delete), unlock after lockout, reset the authenticator.
 
-### 4.14 Blacklists (`/blacklists`) – Admin
+### 4.14 Settings: Blacklists (`/blacklists`) – Admin
 Lists of known bad websites that complaints are compared with. Load a list file the Wing is allowed to use, then switch it on. Only the SYNTHETIC lab list exists; internet feeds are not built until their terms of use are confirmed. Five result states (PS (f)): Confirmed Blacklisted / Reported / Suspected / Not Found / Unknown. A stale or unreachable list gives **Unknown**, never "Not Found", and "Not Found" never means "safe". A match is a lead for the officer, not a final finding.
 
 ---
@@ -288,18 +292,18 @@ Timers (beat): capture every 5 s, domain lookups 10 s, scoring 10 s, monitoring 
 2. **Ingest**: the complainant's name and number are hashed; their own number is removed from the story; the story is encrypted.
 3. **Extract**: finds the domain `sbi-kyc-update.test`, the UPI ID `fastloan@okaxis`, the phone.
 4. **AI roles**: domain = *Scam website*, UPI = *Money was sent here*.
-5. **Correlate**: domain is new; it **looks like** the SYNTHETIC brand `sbi` (skeleton match) → look-alike flag. A record "this website in this complaint" goes into the queue.
+5. **Correlate**: domain is new; it **looks like** the SYNTHETIC brand `sbi` (skeleton match) → look-alike flag. A record "this website in this complaint" waits for a decision.
 6. **Visit**: capture opens it through the proxy: screenshot, page text, a form asking for card number → content flags; a QR code on the page → `doc-worker` decodes UPI fields.
 7. **Domain lookups**: registered 5 days ago (lab RDAP) → "recently registered" flag; hosting country, name servers …
 8. **Blacklist**: listed on the lab feed → Confirmed blacklisted → hard rule H1: level at least **High**.
 9. **Score**: e.g. 9 flags TRUE, 20 FALSE, 15 UNKNOWN → percentage from the weights of TRUE vs checked rules, coverage = how many could be checked, level **High**.
 10. **AI suggestion**: "Fake bank / KYC update site" (confidence) + fraud type.
-11. **Campaign**: another complaint paid the same UPI ID on a different domain → both websites in one campaign, link "same UPI ID", with evidence.
-12. **Officer 1** (demo.reviewer1) opens the case, reads Reasons, confirms flags, **accepts** the AI category.
-13. **Officer 2** (demo.reviewer2) **approves**.
+11. **Linked scam**: another complaint paid the same UPI ID on a different domain → both websites in one linked scam, link "same UPI ID", with evidence.
+12. **Officer 1** (demo.reviewer1) opens the complaint, reads the website check, confirms flags, **accepts** the AI category.
+13. **Officer 2** (demo.reviewer2) **approves** it on Approvals.
 14. **Record** tab: Action Recommended = **Block** ("High risk and on a blacklist").
 15. Evidence tab: **seal the bundle** → download ZIP + s.63 certificate draft; draft the **notice** → a third person approves → DOCX/PDF.
-16. Start **watching** the site: if the UPI ID on the page changes next week, a High alert appears in Monitoring.
+16. Start **watching** the site: if the UPI ID on the page changes next week, a High change appears on the Watchlist.
 
 ---
 
@@ -361,7 +365,7 @@ THADAM only *recommends*: it never blocks or sends anything.
 |---|---|
 | Batch | One uploaded file |
 | Complaint / revision | One NCRP row; a later file can update it (new revision) |
-| Indicator | One identifier (website, phone, UPI ID, account …), stored once however often it appears |
+| Scam detail (indicator, identifier) | One detail (website, phone, UPI ID, account …), stored once however often it appears |
 | Sighting | One place an indicator appears in a complaint |
 | Record | One website in one complaint: the unit an officer decides |
 | Capture | One visit to a website |
@@ -369,4 +373,4 @@ THADAM only *recommends*: it never blocks or sends anything.
 | Coverage | How much could actually be checked |
 | Maker / checker | The officer who decides / the different Reviewer who approves |
 | Bundle | Sealed ZIP of evidence with hashes |
-| Campaign | Websites joined by strong links |
+| Linked scam (campaign) | Websites joined by strong links |

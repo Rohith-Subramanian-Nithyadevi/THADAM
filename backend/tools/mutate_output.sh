@@ -36,4 +36,7 @@ run "O14 XLSX cells not neutralised" $O '            ws.append([safe_cell(v) for
 run "O15 a long list is cut silently" $A '    if len(ids) > output.MAX_RECORDS:' '    if False:' "refused_not_cut"
 run "O16 the export is not audited" $A '    record_event(conn, action="output.exported"' '    (lambda *a, **k: None)(conn, action="output.exported"' "exactly_the_24"
 run "O17 Admin may export" $A 'require_role("analyst", "reviewer", "auditor")' 'require_role("analyst", "reviewer", "auditor", "admin")' "who_may"
-run "O18 the queue filter is ignored" $A "WHERE (%(step)s = 'all' OR step = %(step)s) " "WHERE true " "queue_filters"
+run "O18 the queue filter is ignored" $A 'WHERE {STEP_WHERE} "' 'WHERE true "' "queue_filters"
+run "O19 the risk level filter is ignored" $A '"level": level, "step": step, "rid"' '"level": None, "step": step, "rid"' "queue_filters"
+run "O20 the file filter is ignored" $A '{"batch": batch_id,' '{"batch": None,' "queue_filters"
+run "O21 a reason has no Tamil text" $O '"Not scored yet.": "' '"Not scored.": "' "tamil"

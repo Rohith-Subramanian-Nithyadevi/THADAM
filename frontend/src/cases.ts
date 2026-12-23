@@ -36,7 +36,7 @@ export interface QueueRow {
   status: string
 }
 
-/** The queue tabs (Stage 6). "returned" and "further" are parts of "to_decide" that the server lists on their own. */
+/** The lists of records (Stage 6). "returned" and "further" are parts of "to_decide" that the server lists on their own. */
 export type QueueStep = Step | 'all' | 'returned' | 'further'
 export const QUEUE_STEPS: readonly QueueStep[] = ['to_decide', 'to_approve', 'returned', 'further', 'done', 'all']
 
@@ -48,22 +48,22 @@ export interface Queue {
   limit: number
 }
 
-export interface QueueFilter {
+export interface ExportFilter {
   step: QueueStep
   level: Level | 'not_scored' | ''
   find: string
-  sort: 'risk' | 'newest' | 'oldest'
-  offset: number
   /** The daily file (batch) number; empty for every file. */
   batch?: string
 }
-export const QUEUE_PAGE = 50
+/** The server gives out at most this many records in one file (app/output.py). */
+export const EXPORT_LIMIT = 2000
 
 const isQueue = (x: unknown): x is Queue =>
   has('counts', 'records')(x) && Array.isArray((x as Queue).records) && obj((x as Queue).counts)
 
-export async function getQueue(f: QueueFilter): Promise<Call<Queue>> {
-  const q = new URLSearchParams({ step: f.step, sort: f.sort, offset: String(f.offset), limit: String(QUEUE_PAGE) })
+/** How many records each list holds with these filters (one row is read with them). */
+export async function getRecordCounts(f: ExportFilter): Promise<Call<Queue>> {
+  const q = new URLSearchParams({ step: f.step, sort: 'newest', offset: '0', limit: '1' })
   if (f.level) q.set('level', f.level)
   if (f.find.trim()) q.set('find', f.find.trim())
   if (f.batch && /^\d+$/.test(f.batch)) q.set('batch_id', f.batch)
@@ -208,7 +208,7 @@ export interface RiskProfile {
 // F21: the consolidated record of PS section C, 24 fields with the PS names.
 export interface OutputRecord {
   fields: { name: string; value: string }[]
-  action: { value: string; rule: number; reason: string }
+  action: { value: string; rule: number; reason: string; reason_ta?: string }
   synthetic: boolean
 }
 // F20: what the local model suggested. Advice only: a person decides.
@@ -282,7 +282,7 @@ export const getRiskProfile = (site: number) =>
 export const getOutput = (record: number) =>
   get(`/api/v1/records/${record}/output`, has<OutputRecord>('fields', 'action'))
 /** The address of the PS section C export of the list as it is filtered now. */
-export function exportUrl(kind: 'csv' | 'xlsx', f: Pick<QueueFilter, 'step' | 'level' | 'find' | 'batch'>): string {
+export function exportUrl(kind: 'csv' | 'xlsx', f: ExportFilter): string {
   const q = new URLSearchParams({ step: f.step })
   if (f.level) q.set('level', f.level)
   if (f.find.trim()) q.set('find', f.find.trim())

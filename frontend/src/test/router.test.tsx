@@ -28,15 +28,15 @@ describe('route table', () => {
   it('finds each address, with the record number as a parameter', () => {
     expect(matchRoute('/')?.route.name).toBe('today')
     expect(matchRoute('/health')?.route.name).toBe('health')
-    expect(matchRoute('/queue')?.route.name).toBe('queue')
-    expect(matchRoute('/queue/')?.route.name).toBe('queue')
+    expect(matchRoute('/complaints')?.route.name).toBe('complaints')
+    expect(matchRoute('/complaints/')?.route.name).toBe('complaints')
     expect(matchRoute('/case/12')).toEqual({ route: expect.objectContaining({ name: 'case' }), params: { id: '12' } })
     expect(matchRoute('/intake/7')).toEqual({ route: expect.objectContaining({ name: 'intake_batch' }), params: { id: '7' } })
     expect(matchRoute('/complaints/1002')?.route.name).toBe('complaint')
   })
 
   it('does not match addresses THADAM does not have, or numbers that are not record numbers', () => {
-    for (const p of ['/nope', '/case', '/case/abc', '/case/-1', '/case/1234567890123456', '/case/1/x', '/queue.html', '/QUEUE']) {
+    for (const p of ['/nope', '/case', '/case/abc', '/case/-1', '/case/1234567890123456', '/case/1/x', '/queue', '/complaints.html', '/COMPLAINTS']) {
       expect(matchRoute(p), p).toBeNull()
     }
   })
@@ -56,7 +56,7 @@ describe('route table', () => {
       complaints: ['analyst', 'reviewer', 'auditor'], intake: ['analyst', 'reviewer'],
       // Redesign part 3: what waits for a second officer; the server lets only a Reviewer approve.
       approvals: ['reviewer'],
-      queue: ['analyst', 'reviewer', 'auditor'], case: ['analyst', 'reviewer', 'auditor'],
+      case: ['analyst', 'reviewer', 'auditor'],
       campaigns: ['analyst', 'reviewer', 'auditor'], monitoring: ['analyst', 'reviewer', 'auditor'],
       verify: ['analyst', 'reviewer', 'auditor'], notices: ['analyst', 'reviewer', 'auditor'],
       rules: ['reviewer', 'auditor', 'admin'], audit: ['auditor', 'admin'],
@@ -107,29 +107,29 @@ describe('router', () => {
   it('re-renders on navigate and on Back', async () => {
     render(<Where />)
     expect(screen.getByTestId('where').textContent).toBe('/|')
-    act(() => navigate('/queue?level=high'))
-    expect(screen.getByTestId('where').textContent).toBe('/queue|level=high')
+    act(() => navigate('/complaints?level=high'))
+    expect(screen.getByTestId('where').textContent).toBe('/complaints|level=high')
     act(() => window.history.back())
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/|'))
   })
 
   it('setSearch changes the query string in place: no extra Back steps, empty values removed', () => {
-    window.history.replaceState(null, '', '/queue?level=high&find=x')
+    window.history.replaceState(null, '', '/complaints?level=high&find=x')
     render(<Where />)
     const steps = window.history.length
     act(() => setSearch({ find: 'abc' }))
     act(() => setSearch({ find: 'abcd', level: null }))
-    expect(screen.getByTestId('where').textContent).toBe('/queue|find=abcd')
+    expect(screen.getByTestId('where').textContent).toBe('/complaints|find=abcd')
     expect(window.history.length).toBe(steps)
   })
 
   it('setSearch with push adds one Back step', async () => {
-    window.history.replaceState(null, '', '/queue?find=abcd')
+    window.history.replaceState(null, '', '/complaints?find=abcd')
     render(<Where />)
     act(() => setSearch({ find: '' }, { push: true }))
-    expect(screen.getByTestId('where').textContent).toBe('/queue|')
+    expect(screen.getByTestId('where').textContent).toBe('/complaints|')
     act(() => window.history.back())
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/queue|find=abcd'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/complaints|find=abcd'))
   })
 
   it('a link is a real link; a plain click stays in the page, Ctrl+click is left to the browser', async () => {

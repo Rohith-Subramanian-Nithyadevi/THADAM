@@ -40,7 +40,7 @@ export default function InvestigatorBox({ site, me, onSessionEnded, level = 3 }:
           {last.steps.length > 0 && (
             <details className="fold">
               <summary>{t('inv.trace', { n: last.steps.length, max: last.max_steps })}</summary>
-              <table aria-label={t('inv.trace_table')}>
+              <div className="xscroll"><table aria-label={t('inv.trace_table')}>
                 <thead><tr><th scope="col">#</th><th scope="col">{t('inv.col.step')}</th><th scope="col">{t('inv.col.reason')}</th><th scope="col">{t('inv.col.result')}</th></tr></thead>
                 <tbody>{last.steps.map((s) => (
                   <tr key={s.n}>
@@ -49,7 +49,7 @@ export default function InvestigatorBox({ site, me, onSessionEnded, level = 3 }:
                     <td>{s.reason}</td>
                     <td className="small">{resultText(s.result, t('inv.none'))}</td>
                   </tr>))}</tbody>
-              </table>
+              </table></div>
               <p className="small">{t('inv.model', { model: last.model ?? '-', prompt: last.prompt_version ?? '-' })}</p>
             </details>
           )}

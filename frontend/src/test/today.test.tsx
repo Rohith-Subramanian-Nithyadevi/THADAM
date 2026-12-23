@@ -185,16 +185,51 @@ describe('search', () => {
 })
 
 describe('Reports', () => {
+  const COUNTS = { to_decide: 18642, to_approve: 0, done: 3, all: 18645, returned: 0, further: 0 }
+  const ask = (step: string, more = '') => `GET /api/v1/records?step=${step}&sort=newest&offset=0&limit=1${more}`
+  const NUMBERS: Record<string, Reply> = {
+    [ask('all')]: [{ counts: { ...COUNTS, all: 41 }, records: [], offset: 0, limit: 1 }, 200],
+    [ask('done')]: [{ counts: COUNTS, records: [], offset: 0, limit: 1 }, 200],
+    [ask('to_decide')]: [{ counts: COUNTS, records: [], offset: 0, limit: 1 }, 200],
+    [ask('to_decide', '&level=high&batch_id=7')]: [{ counts: { ...COUNTS, to_decide: 12 }, records: [], offset: 0, limit: 1 }, 200],
+    [ask('to_approve')]: [{ counts: COUNTS, records: [], offset: 0, limit: 1 }, 200],
+  }
   const links = () => screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '')
 
   it('an Analyst gets the record and alert exports, not the audit log', async () => {
-    open(ME_ANALYST, '/reports')
+    open(ME_ANALYST, '/reports', NUMBERS)
     expect(await screen.findByRole('heading', { level: 1, name: 'Reports' })).toBeTruthy()
-    expect(link('All records: CSV').getAttribute('href')).toBe('/api/v1/output-records.csv?step=all')
-    expect(link('Approved records: Excel').getAttribute('href')).toBe('/api/v1/output-records.xlsx?step=done')
+    expect((await screen.findByRole('link', { name: 'All records: CSV' })).getAttribute('href')).toBe('/api/v1/output-records.csv?step=all')
+    expect(screen.getByText('41 records')).toBeTruthy()
+    await userEvent.selectOptions(screen.getByLabelText('Which records'), 'Approved records')
+    expect((await screen.findByRole('link', { name: 'Approved records: Excel' })).getAttribute('href')).toBe('/api/v1/output-records.xlsx?step=done')
     expect(link('New changes: CSV').getAttribute('href')).toBe('/api/v1/alerts.csv?state=open')
     expect(link('All changes: Excel').getAttribute('href')).toBe('/api/v1/alerts.xlsx')
     expect(links()).not.toContain('/api/v1/audit/events.csv')
+  })
+
+  it('a list over the limit or without records offers no file; a filter makes it small enough', async () => {
+    open(ME_ANALYST, '/reports', NUMBERS)
+    await screen.findByRole('link', { name: 'All records: CSV' })
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText('Which records'), 'Records to decide')
+    expect(await screen.findByText('18,642 records. One file holds at most 2,000: choose a risk level or a file number.')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Records to decide: CSV' })).toBeNull()
+    await user.selectOptions(screen.getByLabelText('Risk level'), 'High')
+    await user.type(screen.getByLabelText('File number (optional)'), '7x') // digits only
+    expect((await screen.findByRole('link', { name: 'Records to decide: CSV' })).getAttribute('href'))
+      .toBe('/api/v1/output-records.csv?step=to_decide&level=high&batch_id=7')
+    await user.selectOptions(screen.getByLabelText('Risk level'), 'Any level')
+    await user.clear(screen.getByLabelText('File number (optional)'))
+    await user.selectOptions(screen.getByLabelText('Which records'), 'Records waiting for approval')
+    expect(await screen.findByText('0 records')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Records waiting for approval: CSV' })).toBeNull()
+  })
+
+  it('a count that could not be read is an error with no file, never zero', async () => {
+    open(ME_ANALYST, '/reports', { [ask('all')]: [{ detail: 'x' }, 500] })
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'All records: CSV' })).toBeNull()
   })
 
   it('the Admin gets only the audit log; an Auditor gets everything', async () => {
@@ -203,8 +238,9 @@ describe('Reports', () => {
     expect(link('Activity log: CSV').getAttribute('href')).toBe('/api/v1/audit/events.csv')
     expect(links().some((h) => h.includes('output-records') || h.includes('alerts'))).toBe(false)
     cleanup()
-    open(ME_AUDITOR, '/reports')
+    open(ME_AUDITOR, '/reports', NUMBERS)
     await screen.findByRole('heading', { level: 1, name: 'Reports' })
+    await screen.findByRole('link', { name: 'All records: CSV' })
     expect(links()).toEqual(expect.arrayContaining(['/api/v1/audit/events.csv', '/api/v1/output-records.csv?step=all', '/api/v1/alerts.csv']))
   })
 })

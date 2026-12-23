@@ -9,7 +9,7 @@ import { ROLE_REFUSED_EVENT, fetchHealth, getMe, logout, type HealthResult, type
 import { makeQueryClient } from './api/query'
 import Shell from './app/Shell'
 import { navigate, useLocation } from './app/router'
-import { canOpen, href, matchRoute, routeDef, type RouteName } from './app/routes'
+import { canOpen, matchRoute, routeDef, type RouteName } from './app/routes'
 import SignIn, { type Notice } from './pages/SignIn'
 import { ScreenBoundary } from './app/ScreenBoundary'
 import { LoadingState } from './ui/States'
@@ -31,7 +31,6 @@ const BatchPage = lazy(() => import('./pages/BatchPage'))
 const ComplaintPage = lazy(() => import('./pages/ComplaintPage'))
 const WebsitesPage = lazy(() => import('./pages/WebsitesPage'))
 const WebsitePage = lazy(() => import('./pages/WebsitePage'))
-const QueuePage = lazy(() => import('./pages/QueuePage'))
 const CasePage = lazy(() => import('./pages/CasePage'))
 const EvidencePage = lazy(() => import('./pages/EvidencePage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
@@ -52,9 +51,7 @@ export default function App() {
   const { t } = useTranslation()
   const [health, setHealth] = useState<HealthState>({ loading: true, result: null })
   const [auth, setAuth] = useState<Auth>({ kind: 'checking' })
-  const { pathname, search } = useLocation()
-  // The last queue list the officer looked at (its tab and filters), so a case can step through it and Back returns to it.
-  const [lastQueue, setLastQueue] = useState<string | null>(null)
+  const { pathname } = useLocation()
 
   // Set when the browser turned out to be signed in as another account (another tab); cleared on sign-in or sign-out.
   const [changedTo, setChangedTo] = useState<Me | null>(null)
@@ -108,7 +105,6 @@ export default function App() {
       if (r.kind === 'out') return sessionEnded()
       if (r.kind === 'in' && (r.me.id !== before.me.id || r.me.role !== before.me.role)) {
         queryClient.clear() // what the other account saw does not stay for this one
-        setLastQueue(null)
         setChangedTo(r.me)
         setAuth({ kind: 'in', me: r.me })
       }
@@ -143,10 +139,6 @@ export default function App() {
 
   const caseId = shown === 'case' && hit ? Number(hit.params.id) : null
   const paramId = hit && shown === asked && hit.params.id ? Number(hit.params.id) : null
-  const queueQuery = search.toString()
-  useEffect(() => {
-    if (shown === 'queue') setLastQueue(queueQuery)
-  }, [shown, queueQuery])
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -182,10 +174,8 @@ export default function App() {
               {me && shown === 'identifiers' && <IdentifiersPage />}
               {me && shown === 'identifier' && paramId !== null && <IdentifierPage key={paramId} id={paramId} />}
               {me && shown === 'approvals' && <ApprovalsPage me={me} onSessionEnded={sessionEnded} />}
-              {me && shown === 'queue' && <QueuePage />}
               {me && shown === 'case' && caseId !== null && (
-                <CasePage key={caseId} id={caseId} me={me} queueSearch={lastQueue} onQueueSearch={setLastQueue}
-                  onBack={() => navigate(href('queue') + (lastQueue ? `?${lastQueue}` : ''))} onSessionEnded={sessionEnded} />
+                <CasePage key={caseId} id={caseId} me={me} onSessionEnded={sessionEnded} />
               )}
               {me && shown === 'evidence' && <EvidencePage me={me} />}
               {me && shown === 'today' && <DashboardPage me={me} health={health.result} healthLoading={health.loading} />}

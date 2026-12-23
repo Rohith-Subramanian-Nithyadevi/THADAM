@@ -28,3 +28,13 @@ it('the list export uses the filters of the list', () => {
   expect(exportUrl('csv', { step: 'to_approve', level: 'high', find: ' shop & co ' })).toBe('/api/v1/output-records.csv?step=to_approve&level=high&find=shop+%26+co')
   expect(exportUrl('xlsx', { step: 'all', level: '', find: '' })).toBe('/api/v1/output-records.xlsx?step=all')
 })
+
+it('in Tamil the PS names stay as they are, with their meaning under them, and the reason is Tamil', async () => {
+  await i18n.changeLanguage('ta')
+  serve(fetchMock, { 'GET /api/v1/records/3/output': [{ synthetic: true, action: { value: 'Verify', rule: 5, reason: 'Medium risk.', reason_ta: 'நடுத்தர ஆபத்து.' },
+    fields: [{ name: 'Complaint ID', value: 'SYNTHETIC-1' }] }, 200] })
+  render(<OutputTab record={3} onSessionEnded={() => undefined} />)
+  expect((await screen.findByRole('rowheader')).textContent).toBe('Complaint IDபுகார் எண்')
+  expect(screen.getByText(/நடுத்தர ஆபத்து\./)).toBeTruthy()
+  expect(screen.queryByText(/Medium risk/)).toBeNull()
+})

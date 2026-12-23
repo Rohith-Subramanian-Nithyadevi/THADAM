@@ -6,11 +6,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { readNarrative, type Call, type Me, type Narrative } from '../api'
 import {
   approveRecord, askCapture, askIntel, decide, getCapture, getCaptures, getCorrelation,
-  getFraudTypes, getIndicators, getIntel, getRecord, getScore, getWebsiteTypes, QUEUE_PAGE, type Capture, type CaptureRow,
+  getFraudTypes, getIndicators, getIntel, getRecord, getScore, getWebsiteTypes, type Capture, type CaptureRow,
   type CaseRecord, type Correlation, type EvidenceFile, type Flag, type FraudTypes, type IndicatorRow, type Intel, type Score,
   type WebsiteType, uploadEvidence,
 } from '../cases'
-import { StatusBadge, useLabel, Value, when } from '../components/CaseBits'
+import { PsField, StatusBadge, useLabel, Value, when } from '../components/CaseBits'
 import { RiskFacts } from '../ui/RiskFacts'
 import { Loading, useLoad, useRefusal } from '../components/load'
 import BlacklistBox from './BlacklistBox'
@@ -24,10 +24,9 @@ import RiskProfileTable from './RiskProfileTable'
 import SuggestionBox from './SuggestionBox'
 import { SideBySide } from '../ui/SideBySide'
 import { Hash } from '../ui/Hash'
-import { Link, navigate, setSearch, useLocation } from '../app/router'
+import { Link, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
-import { filterOf, searchOf, useQueue, useQueuePage } from './QueuePage'
-import { neighbours, pagesNeeded, type Neighbour } from '../app/neighbours'
+import { type Neighbour } from '../app/neighbours'
 import { WithInfo } from '../ui/Info'
 
 // Side by side only where the names are spelled alike (Stage 5). A brand lure or a picture/page match has nothing to
@@ -37,6 +36,8 @@ const SPELLING = ['tld_variant', 'edit_distance', 'jaro_winkler', 'confusable_sk
 const TABS = ['reasons', 'payment', 'visit', 'domain', 'complaint', 'evidence', 'record'] as const
 type Tab = (typeof TABS)[number]
 const FINAL = ['confirmed', 'modified', 'rejected', 'benign_false_positive']
+/** Answers that may be out of date after a decision or an approval. */
+const LISTS = ['complaints', 'approvals', 'dashboard', 'record-counts']
 const KEEP = ['add_remark', 'record_evidence']
 
 /** Keys after G that open a tab (Stage 2 design W7). */
@@ -49,14 +50,9 @@ export function typing(target: EventTarget | null): boolean {
   return target.tagName === 'INPUT' && !['radio', 'checkbox', 'button', 'submit', 'reset'].includes((target as HTMLInputElement).type)
 }
 
-export default function CasePage({ id, me, queueSearch = null, onQueueSearch, onBack, onSessionEnded }: {
+export default function CasePage({ id, me, onSessionEnded }: {
   id: number
   me: Me
-  /** The queue list the officer came from (its address query), for "Case 3 of 14" and Previous / Next. */
-  queueSearch?: string | null
-  /** Told when Previous / Next goes to another page of that list. */
-  onQueueSearch?: (search: string) => void
-  onBack: () => void
   onSessionEnded: () => void
 }) {
   const { t } = useTranslation()
@@ -69,30 +65,9 @@ export default function CasePage({ id, me, queueSearch = null, onQueueSearch, on
   const record = rec.data?.record ?? null
   const site = record?.website.id ?? 0
 
-  // Where this case sits in the list the officer is working through. Same question as the queue screen, asked once.
-  const filter = filterOf(new URLSearchParams(queueSearch ?? ''))
-  const list = useQueue(filter, queueSearch !== null)
-  const rows = list.data?.records ?? []
-  const ids = rows.map((r) => r.id)
-  const need = pagesNeeded(id, ids, filter.offset, QUEUE_PAGE)
-  const ready = !!list.data && !list.isPlaceholderData
-  const before = useQueuePage({ ...filter, offset: Math.max(0, filter.offset - QUEUE_PAGE) }, ready && need.before)
-  const after = useQueuePage({ ...filter, offset: filter.offset + QUEUE_PAGE }, ready && need.after)
-  const place = neighbours(id, filter.offset, QUEUE_PAGE, need.before ? before : [], ids, need.after ? after : [])
-  const prev = place?.prev ?? null
-  const next = place?.next ?? null
-  const total = list.data ? list.data.counts[filter.step as keyof typeof list.data.counts] : undefined
-  const go = (to: Neighbour) => {
-    if (to.offset !== filter.offset) onQueueSearch?.(searchOf({ ...filter, offset: to.offset }))
-    navigate(href('case', { id: to.id }))
-  }
-  const goRef = useRef(go)
-  goRef.current = go
-  const nav = useRef({ prev, next })
-  nav.current = { prev, next }
   const [help, setHelp] = useState(false)
 
-  // J next, K previous, G then a letter opens a tab, ? lists the keys. Never while typing; every key has a button too.
+  // G then a letter opens a tab, ? lists the keys. Never while typing; every key has a button too.
   useEffect(() => {
     let afterG = false
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -106,9 +81,7 @@ export default function CasePage({ id, me, queueSearch = null, onQueueSearch, on
         return
       }
       if (k === 'g') { afterG = true; clearTimeout(timer); timer = setTimeout(() => { afterG = false }, 1500); return }
-      if (k === 'j' && nav.current.next) { e.preventDefault(); goRef.current(nav.current.next) }
-      else if (k === 'k' && nav.current.prev) { e.preventDefault(); goRef.current(nav.current.prev) }
-      else if (e.key === '?') { e.preventDefault(); setHelp((h) => !h) }
+      if (e.key === '?') { e.preventDefault(); setHelp((h) => !h) }
     }
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('keydown', onKey); clearTimeout(timer) }
@@ -116,19 +89,8 @@ export default function CasePage({ id, me, queueSearch = null, onQueueSearch, on
 
   return (
     <div className="case">
-      <p className="back">{queueSearch !== null ? <button type="button" className="linkish" onClick={onBack}>{t('nav.queue')}</button>
-        : <Link to={record ? href('complaint', { id: record.complaint.revision_id }) : href('complaints')}>{t(record ? 'case.to_complaint' : 'nav.intake')}</Link>}</p>
-      <div className="casenav" role="group" aria-label={t('case.nav.label')}>
-        {place && (
-          <>
-            <span>{t('case.nav.position', { n: place.position.toLocaleString('en-US'),
-              total: (total ?? rows.length).toLocaleString('en-US'), list: t(`queue.step.${filter.step}`) })}</span>
-            <button type="button" className="plain" disabled={prev === null} onClick={() => prev !== null && go(prev)}>
-              {t('case.nav.prev')} <kbd>K</kbd></button>
-            <button type="button" className="plain" disabled={next === null} onClick={() => next !== null && go(next)}>
-              {t('case.nav.next')} <kbd>J</kbd></button>
-          </>
-        )}
+      <p className="back"><Link to={record ? href('complaint', { id: record.complaint.revision_id }) : href('complaints')}>{t(record ? 'case.to_complaint' : 'nav.intake')}</Link></p>
+      <div className="casenav">
         <button type="button" className="linkish" aria-expanded={help} onClick={() => setHelp((h) => !h)}>{t('case.keys.button')}</button>
       </div>
       {help && <Shortcuts canDecide={me.role !== 'auditor'} onClose={() => setHelp(false)} />}
@@ -181,7 +143,7 @@ export default function CasePage({ id, me, queueSearch = null, onQueueSearch, on
                 {me.role !== 'auditor' && (
                   <>
                     <Approval record={record} me={me} onDone={() => void rec.reload()} onSessionEnded={onSessionEnded} />
-                    <DecisionForm key={record.decisions.length} record={record} next={next} onNext={go}
+                    <DecisionForm key={record.decisions.length} record={record}
                       onDone={() => void rec.reload()} onSessionEnded={onSessionEnded} />
                   </>
                 )}
@@ -199,9 +161,8 @@ export default function CasePage({ id, me, queueSearch = null, onQueueSearch, on
 function Shortcuts({ canDecide, onClose }: { canDecide: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const keys: [string, string][] = [
-    ['J', t('case.keys.next')], ['K', t('case.keys.prev')],
     ['G R / P / V / D / C / E / O', t('case.keys.tabs')],
-    ...(canDecide ? [['1 – 7', t('case.keys.pick')], ['Ctrl + Enter', t('case.keys.save_next')]] as [string, string][] : []),
+    ...(canDecide ? [['1 – 7', t('case.keys.pick')], ['Ctrl + Enter', t('case.keys.save')]] as [string, string][] : []),
     ['?', t('case.keys.help')],
   ]
   return (
@@ -388,7 +349,7 @@ function OneVisit({ id, onSessionEnded }: { id: number; onSessionEnded: () => vo
               : <ul className="vals">{c.blocked_requests.slice(0, 20).map((b, i) => <li key={i} className="mono wrap">{b.method} {b.url}</li>)}</ul>}</dd></div>
             <div><dt>{t('case.visit.files')}</dt>
               <dd><ul className="vals">{c.files.map((f) => (
-                <li key={f.sha256 + f.kind}><a href={`/api/v1/blobs/${f.sha256}`} target="_blank" rel="noreferrer">{f.kind.replace(/_/g, ' ')}</a>{' '}
+                <li key={f.sha256 + f.kind}><a href={`/api/v1/blobs/${f.sha256}`} target="_blank" rel="noreferrer">{t(`case.visit.kind.${f.kind}`, { defaultValue: f.kind.replace(/_/g, ' ') })}</a>{' '}
                   <span className="small">{f.size.toLocaleString('en-US')} B</span></li>))}</ul></dd></div>
           </dl>
         </div>
@@ -439,7 +400,7 @@ export function Domain({ site, me, onSessionEnded, bare = false }: { site: numbe
               <tbody>
                 {intel.data.fields.map((f) => (
                   <tr key={f.field}>
-                    <th scope="row">{f.field}</th>
+                    <th scope="row"><PsField name={f.field} /></th>
                     <td>
                       {f.state === 'available' ? <Value v={f.value} /> : (
                         <>
@@ -525,13 +486,13 @@ const TYPED: Action[] = ['modify', 'select_other_category']
 const MAX_FILES = 20 // the server takes at most 20 evidence files on one decision
 const MAX_FILE_BYTES = 20 * 1024 * 1024 // the server's evidence file limit (EVIDENCE_MAX_BYTES)
 
-export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, send }: {
+export function DecisionForm({ record, next = null, onNext, onDone, onSessionEnded, send }: {
   /** Where the decision goes; without it, to this one record. */
   send?: (body: Record<string, unknown>) => Promise<Call<unknown>>
   record: CaseRecord
   /** The next case in the officer's list, for "Save and open next". */
-  next: Neighbour | null
-  onNext: (to: Neighbour) => void
+  next?: Neighbour | null
+  onNext?: (to: Neighbour) => void
   onDone: () => void
   onSessionEnded: () => void
 }) {
@@ -574,8 +535,8 @@ export function DecisionForm({ record, next, onNext, onDone, onSessionEnded, sen
     setBusy(false)
     if (r.kind === 'signed_out') return onSessionEnded()
     if (r.kind !== 'ok') return setError(refusal(r))
-    void queryClient.invalidateQueries({ queryKey: ['queue'] }) // the case may have moved to another list
-    if (andNext && next !== null) return onNext(next)
+    for (const k of LISTS) void queryClient.invalidateQueries({ queryKey: [k] }) // the case may have moved to another list
+    if (andNext && next !== null) return onNext?.(next)
     onDone()
   }
   // The latest `save` for the key handler below, without adding and removing the handler on every key press.
@@ -714,7 +675,7 @@ export function Approval({ record, me, onDone, onSessionEnded, send: post }: { s
     const r = await (post ?? ((d, words) => approveRecord(record.id, d, words)))(decision, remark.trim() || undefined)
     if (r.kind === 'signed_out') return onSessionEnded()
     if (r.kind !== 'ok') return setError(refusal(r))
-    void queryClient.invalidateQueries({ queryKey: ['queue'] })
+    for (const k of LISTS) void queryClient.invalidateQueries({ queryKey: [k] })
     onDone()
   }
   return (

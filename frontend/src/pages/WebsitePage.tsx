@@ -359,7 +359,7 @@ function History({ site }: { site: Site }) {
       case 'blacklist': return t(`blacklist.state.${h.value}`, { defaultValue: h.value ?? '' })
       case 'decision': return t(`case.action.${h.value}`, { defaultValue: h.value ?? '' })
       case 'approval': return t(`case.h.${h.value}`, { defaultValue: h.value ?? '' })
-      default: return (h.value ?? '').replace(/_/g, ' ')
+      default: return h.value ? t(`site.h.value.${h.value}`, { defaultValue: h.value.replace(/_/g, ' ') }) : ''
     }
   }
   if (site.history.length === 0) return <p className="box body pad">{t('site.h.none')}</p>
