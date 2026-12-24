@@ -1,3 +1,6 @@
+/* Six columns on a 1366 px screen, also in Tamil at the largest text size: headings may take two lines, cells stand closer. */
+.listing table thead th { white-space: normal; }
+@media (max-width: 1500px) { .listing table :is(th, td) { padding-left: 9px; padding-right: 9px; } .listing table :is(th, td):first-child { padding-left: 15px; } .listing table :is(th, td):last-child { padding-right: 15px; } }
 .sites { display: grid; gap: 8px; }
 .site { display: grid; gap: 4px; justify-items: start; overflow-wrap: anywhere; }
 /* The trail: a line joins the four numbered steps of one complaint. */

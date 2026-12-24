@@ -312,3 +312,10 @@ def test_the_document_converter_is_locked_in():
     assert not {k for k in _env("doc-worker") if "KEY" in k or "CAPTURE" in k or "OWNER" in k}
     assert d["command"][d["command"].index("-Q") + 1] == "docs"
     assert "ports" not in d and d["volumes"] == ["blobs:/data/blobs"]
+
+
+def test_one_setting_decides_how_many_reports_are_made_at_once():
+    docs = COMPOSE["services"]["doc-worker"]
+    assert "--concurrency=${REPORT_PROCESSES:-1}" in docs["command"]
+    for name in ("worker", "doc-worker"):
+        assert COMPOSE["services"][name]["environment"]["REPORT_PROCESSES"] == "${REPORT_PROCESSES:-1}"

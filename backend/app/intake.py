@@ -554,7 +554,7 @@ def reap(settings: Settings) -> list[int]:
     """Re-queue ingest, extraction, role-labelling and correlation work whose lease ran out (or that was never
     picked up); give up after max_attempts. A dead ingest fails the batch; the later stages do not (its
     complaints are saved)."""
-    from app import correlate, extract, roles
+    from app import correlate, extract, report, roles
 
     stages = ("ingest", "extract", "llm_label", "correlate")
 
@@ -582,4 +582,5 @@ def reap(settings: Settings) -> list[int]:
     for stage, batch_id in again:
         {"ingest": dispatch, "extract": extract.dispatch, "llm_label": roles.dispatch,
          "correlate": correlate.dispatch}[stage](settings, batch_id)
+    report.reap(settings)  # F30b: complaint reports wait in the same table, but have rules of their own
     return [batch_id for _, batch_id in again]

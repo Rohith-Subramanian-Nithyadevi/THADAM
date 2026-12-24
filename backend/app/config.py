@@ -104,6 +104,9 @@ class Settings(BaseSettings):
     # F12: officer evidence uploads (PNG, JPEG, PDF only)
     evidence_max_bytes: int = 20 * 1024 * 1024
     score_max_attempts: int = 2
+    # F30b: how many complaint reports are laid out at the same time (one LibreOffice each). docker-compose.yml gives
+    # the same number to doc-worker as --concurrency. Never more than 2: this is a laptop.
+    report_processes: int = Field(default=1, ge=1, le=2)
     lease_seconds: int = 300
     requeue_after_seconds: int = 120
     # Built UI (frontend/dist copied in by the Dockerfile).

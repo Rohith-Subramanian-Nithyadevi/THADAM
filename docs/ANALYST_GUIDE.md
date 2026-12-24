@@ -139,8 +139,11 @@ certificate. **Check a file** checks a ZIP someone gives you: if one byte was ch
 - **Linked scams**: websites joined by strong links. Split or merge them with a reason.
 - **Reports**: every download in one place (records, watchlist changes). One records file holds at most 2,000; narrow
   a longer list by list, risk level or file number. Each download is recorded.
-- **Generate report** (top right on a complaint): a PDF of everything THADAM holds about that complaint, in English or Tamil.
+- **Generate report** (on every row of Complaints): a PDF of everything THADAM holds about that complaint, in English or Tamil.
   Choose whether to include the complaint text; that is recorded. Read page 1 first. Unknown means not checked, never safe.
+- **Generate all reports** (top right on Complaints): a separate PDF for every complaint in the list you see, also on its
+  other pages, in one ZIP. Narrow the list first; at most 100 at a time. You can go on working while they are made.
+  `INDEX.csv` in the ZIP lists every complaint and names any report that could not be made.
 
 ## 11. Words you will see
 

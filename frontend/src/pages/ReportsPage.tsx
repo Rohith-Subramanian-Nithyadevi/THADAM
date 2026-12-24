@@ -10,7 +10,8 @@ import { Link } from '../app/router'
 import { canOpen, href } from '../app/routes'
 import { EXPORT_LIMIT, exportUrl, getRecordCounts, QUEUE_STEPS, type ExportFilter } from '../cases'
 import { ErrorState, QueryView } from '../ui/States'
-import { getNewestReports } from '../reports'
+import { getBatches, getNewestReports } from '../reports'
+import { BatchList, over } from './AllReports'
 import { ReportList } from './ReportBox'
 import s from './Today.module.css'
 import { PageHead, WithInfo } from '../ui/Info'
@@ -66,6 +67,7 @@ export default function ReportsPage({ me }: { me: Me }) {
           <section className={`${s.card} ${s.wide}`} aria-labelledby="r-crep">
             <WithInfo about={t('creport.page.title')} info={t('creport.page.what')}><h2 id="r-crep" className={s.cardTitle}>{t('creport.page.title')}</h2></WithInfo>
             <CaseReports />
+            <section className={s.sub} aria-labelledby="r-all"><h3 id="r-all">{t('creport.all.lists')}</h3><ListReports /></section>
           </section>
         )}
         {reader && (
@@ -83,10 +85,21 @@ export default function ReportsPage({ me }: { me: Me }) {
   )
 }
 
-/** F30: the newest finished complaint reports; they are made on the complaint's own page. */
+/** F30b: every report of a list, as one ZIP each; made with "Generate all reports" on the complaints list. */
+function ListReports() {
+  const { t } = useTranslation()
+  const q = useQuery({ queryKey: ['report-batches', 'newest'], queryFn: () => unwrap(getBatches(10)), staleTime: 0 })
+  return (
+    <QueryView query={q} lines={1} isEmpty={(x) => !x.batches.some(over)} empty={<p>{t('creport.all.none')}</p>}>
+      {(x) => <BatchList batches={x.batches} />}
+    </QueryView>
+  )
+}
+
+/** F30: the newest finished complaint reports; they are made on the complaints list. */
 function CaseReports() {
   const { t } = useTranslation()
-  const q = useQuery({ queryKey: ['reports', 'newest'], queryFn: () => unwrap(getNewestReports(20)) })
+  const q = useQuery({ queryKey: ['reports', 'newest'], queryFn: () => unwrap(getNewestReports(20)), staleTime: 0 })
   return (
     <QueryView query={q} lines={2} isEmpty={(x) => !x.reports.some((r) => r.state === 'ready')} empty={<p>{t('creport.page.none')}</p>}>
       {(x) => <ReportList reports={x.reports.filter((r) => r.state === 'ready').slice(0, 10)}

@@ -2,11 +2,11 @@
 
 Written 12 Dec 2026 (evening), in the middle of **F07**; the box below is the newest part. Read this file first, then the files in "Read in this order".
 
-> **Where we are, 23 Dec 2026.** F00-F30 are built (F05, F07 and F22 PARTIAL). The screens were redesigned around the complaint (DECISIONS C66, C67; parts 1-5 done): menu Dashboard, Complaints, Approvals, Websites, Scam details, Linked scams, Watchlist, Notices, Evidence, Reports, Activity log, Users, Settings. Colours are final: graphite and amber (C63). The old Triage queue screen is gone. Older notes below still use the old screen names (Intake, Triage queue, Campaigns, Monitoring, Today).
+> **Where we are, 24 Dec 2026.** F00-F30 and F30b are built (F05, F07 and F22 PARTIAL). The screens were redesigned around the complaint (DECISIONS C66, C67; parts 1-5 done): menu Dashboard, Complaints, Approvals, Websites, Scam details, Linked scams, Watchlist, Notices, Evidence, Reports, Activity log, Users, Settings. Colours are final: graphite and amber (C63). The old Triage queue screen is gone. Older notes below still use the old screen names (Intake, Triage queue, Campaigns, Monitoring, Today).
 >
 > **Lab / Offline / Online switch: done** (C64, migrations 0028 and 0029, `app/netmode.py`, `app/labdata.py`). Chosen in the app on System health; `.env` is only the starting mode; the lab containers always run. On the owner's database files 1-4 are marked as lab data and are shown only in Lab mode. `start.ps1 -Lab` in older notes below no longer does anything.
 >
-> **F30 complaint report: done 24 Dec** (C68, migration 0030), not committed. The Wing logo is in place. Waiting for the owner: where the logo picture came from; a Tamil speaker for the wording. The Dashboard "Quiet cards" design is written (`docs/superpowers/specs/2026-12-23-dashboard-quiet-cards-design.md`) and waits for the owner's go-ahead.
+> **F30 complaint report: done 24 Dec** (C68, migration 0030, commit b1c8c43). **F30b reports from the complaints list, one or all: done 24 Dec** (C69, migration 0031), not committed. The Wing logo is in place. Waiting for the owner: where the logo picture came from; a Tamil speaker for the wording. The Dashboard "Quiet cards" design is written (`docs/superpowers/specs/2026-12-23-dashboard-quiet-cards-design.md`) and waits for the owner's go-ahead.
 >
 > **Next:** the F07 comparison with qwen3.5:4b (section 6) and the owner's open answers.
 >

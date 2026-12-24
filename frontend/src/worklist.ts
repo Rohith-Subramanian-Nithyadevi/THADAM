@@ -1,6 +1,7 @@
 // The complaints list (redesign part 2). Same rule as api.ts: an answer that is not well formed is an error, never a result.
 import { request, toCall, type Call } from './api'
 import type { ReviewState } from './cases'
+import { isBatch, isLatest, type LatestReport, type ReportBatch } from './reports'
 
 export const SHOWS = ['all', 'to_decide', 'returned', 'to_approve', 'further', 'done', 'no_website'] as const
 export type Show = (typeof SHOWS)[number]
@@ -21,6 +22,10 @@ export interface ComplaintSite {
 export interface ComplaintRow {
   id: number
   revision_id: number
+  /** A report is always made of this one, also when the row shows an older version (F30b). */
+  latest_revision_id: number
+  has_text: boolean
+  latest_report: LatestReport | null
   ack_no: string
   file_name: string
   number: number
@@ -34,15 +39,21 @@ export interface ComplaintRow {
   complaint_at: string | null
   websites: ComplaintSite[]
 }
-export interface ComplaintList { counts: Record<Show, number>; complaints: ComplaintRow[] }
+export interface ComplaintList {
+  counts: Record<Show, number>
+  complaints: ComplaintRow[]
+  /** The most reports "Generate all reports" makes at a time, and this person's newest such batch. */
+  report_limit: number
+  report_batch: ReportBatch | null
+}
 
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const isRow = (x: unknown): x is ComplaintRow =>
   obj(x) && typeof x.id === 'number' && typeof x.revision_id === 'number' && typeof x.ack_no === 'string' &&
-  typeof x.number === 'number' && typeof x.status === 'string' && Array.isArray(x.websites) &&
+  typeof x.number === 'number' && typeof x.status === 'string' && typeof x.latest_revision_id === 'number' && isLatest(x.latest_report) && Array.isArray(x.websites) &&
   x.websites.every((w) => obj(w) && typeof w.site === 'string' && (w.level === null || typeof w.level === 'string'))
 const isList = (x: unknown): x is ComplaintList => {
-  if (!obj(x) || !obj(x.counts) || !Array.isArray(x.complaints)) return false
+  if (!obj(x) || !obj(x.counts) || !Array.isArray(x.complaints) || typeof x.report_limit !== 'number' || !(x.report_batch === null || isBatch(x.report_batch))) return false
   const counts = x.counts
   return SHOWS.every((k) => typeof counts[k] === 'number') && x.complaints.every(isRow)
 }

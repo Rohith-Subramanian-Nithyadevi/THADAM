@@ -106,6 +106,7 @@ erDiagram
   RECORD ||--o{ NOTICE_ITEM : ""
   RECORD ||--o{ EVIDENCE_BUNDLE : ""
   COMPLAINT_REVISION ||--o{ REPORT : "PDF about one version (F30)"
+  REPORT_BATCH |o--o{ REPORT : "all reports of a list (F30b)"
   EVIDENCE_BUNDLE ||--o{ BUNDLE_FILE : contains
   ARTIFACT_BLOB ||--o{ BUNDLE_FILE : ""
   FRAUD_TYPE ||--o{ LEGAL_MAPPING : "PLACEHOLDER provisions"
@@ -802,9 +803,9 @@ A trigger refuses INSERT unless every linked record's latest review state is con
 ### 4.11b Schema `app` — the switch and hidden lab data (migrations 0026, 0028, 0029, C64)
 `app.network_switch` (insert-only; the newest row is the mode). `app.batch.is_lab` marks a practice file; only `app.mark_lab_batches()` sets it. `app.lab_revision` and `app.lab_indicator` list what comes **only** from such files; triggers take an entry off as soon as an ordinary file has it too. Row-level security hides those rows from a connection that has set `thadam.hide_lab = 'on'` (the api, outside Lab mode) on batch, complaint, complaint_revision, record, sighting, indicator, lookalike_match, edge, capture_job, capture, score_run, investigation, monitor_target, change_event, alert, campaign, campaign_member, reemergence_lead, evidence_bundle and notice. `app.batch_row` has no such rule (intake uses COPY); its readers join `app.batch`. Index `batch_row_revision` serves "which file is this complaint in". A display rule, not an access control.
 
-### 4.11c Schema `app` — complaint reports (F30, migration 0030, C68)
+### 4.11c Schema `app` — complaint reports (F30 and F30b, migrations 0030 and 0031, C68, C69)
 
-**app.report**: one row per report asked for; it is the queue, the state and the result.
+**app.report**: one row per report asked for; it holds the state and the result. The waiting line and the retries are in `app.work_item` (stage and subject_type `report`, two tries) since 0031.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
@@ -813,14 +814,27 @@ A trigger refuses INSERT unless every linked record's latest review state is con
 | language, options | text (`en`, `ta`), jsonb | no | Options: complaint text, pictures, full links |
 | officers_only, is_synthetic | boolean | no | Set by the trigger, never by the caller. `officers_only` = made by an Analyst or Reviewer: not for Auditors |
 | state | text | no | queued, building, rendering, ready, failed, cancelled |
-| attempts, lease_until | smallint, timestamptz | no / yes | A lost worker is tried once more |
+| report_batch_id | bigint FK report_batch | yes | The "all reports" request it belongs to; empty for a single report |
 | error_code, warnings | text, text[] | yes / no | Codes only, never an error text: `logo_missing`, `integrity_failed` |
 | key_enc | bytea | yes | This report's own key, encrypted with the text key |
 | model_blob, pdf_blob | bytea FK artifact_blob | yes | Collected data and PDF, both stored encrypted with that key |
 | data_fingerprint, pdf_sha256, pdf_size, pages | bytea, bytea, integer, integer | yes | `pdf_sha256` is the hash of the readable PDF, `pdf_blob` that of the encrypted file |
 | created_by, created_at, finished_at | uuid FK, timestamptz | no / no / yes | |
 
-Trigger `app.report_guard`: `created_by` must be the transaction user, an active Analyst, Reviewer or Auditor; an Auditor may not include the complaint text; a finished report never changes. No delete, no truncate. Unique index: one running report per person. Row-level security hides reports of lab complaints outside Lab mode.
+Trigger `app.report_guard`: `created_by` must be the transaction user, an active Analyst, Reviewer or Auditor; an Auditor may not include the complaint text; a finished report never changes. No delete, no truncate. A report joins a batch only when it is made, only by the same person and only while the batch runs. Unique index: one running single report per person and complaint. Row-level security hides reports of lab complaints outside Lab mode.
+
+**app.report_batch**: one press of *Generate all reports* (F30b).
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| id, ref_no | bigint PK, text UNIQUE | no | `THADAM-RPB-<year>-<6 digits>` |
+| created_by, created_at | uuid FK, timestamptz | no | Must be the transaction user |
+| options | jsonb | no | Language and report options. The search words of the list are **not** kept: they can be personal data |
+| total | integer | no | Number of complaints, at least 1; the app allows at most 100 |
+| state, finished_at | text, timestamptz | no / yes | running, done, cancelled. Worked out from the reports; how many are ready or failed is always counted, never stored |
+| is_synthetic, officers_only | boolean | no | `is_synthetic`: at least one complaint is synthetic. `officers_only` is set by the trigger, as for a report |
+
+Trigger `app.report_batch_guard`: the same role and complaint-text rules as for one report; a finished batch never changes. No delete, no truncate. Unique index: one running batch per person. Outside Lab mode a batch shows only when at least one of its reports does. The app role may update only `state` and `finished_at`.
 
 ### 4.12 Schema `cfg` — other configuration
 

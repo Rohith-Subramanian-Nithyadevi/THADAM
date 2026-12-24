@@ -13,11 +13,16 @@ import { DataTable, Pager, type Column } from '../ui/DataTable'
 import { PageHead } from '../ui/Info'
 import { ErrorState, LoadingState } from '../ui/States'
 import { COMPLAINTS_PAGE, getComplaints, SHOWS, type ComplaintRow, type Show } from '../worklist'
+import { isOpen } from '../reports'
+import AllReports from './AllReports'
+import ReportBox from './ReportBox'
 import s from './Complaints.module.css'
 
 const n = (x: number) => x.toLocaleString('en-IN')
 const TONE: Record<string, Tone> = { critical: 'bad', high: 'bad', medium: 'warn', low: 'ok' }
 const MOST = 2
+/** While a report is being made, this list alone is asked again: one question for every row and the batch. */
+export const REPORT_POLL_MS = 2000
 
 export default function ComplaintsPage({ me }: { me: Me }) {
   const { t } = useTranslation()
@@ -34,6 +39,9 @@ export default function ComplaintsPage({ me }: { me: Me }) {
     queryKey: ['complaints', show, batch, find, high, offset],
     queryFn: () => unwrap(getComplaints({ show, batch, find, high, offset })),
     placeholderData: (prev) => prev,
+    refetchInterval: ({ state: { data } }) => (data && (data.report_batch?.state === 'running' || data.complaints.some((c) => c.latest_report && isOpen(c.latest_report.state)))
+      ? REPORT_POLL_MS : false),
+    refetchIntervalInBackground: true,
   })
   const files = useQuery({ queryKey: ['files'], queryFn: () => unwrap(listBatches()), enabled: officer })
   const go = (values: Record<string, string | null>) => setSearch({ ...values, offset: null }, { push: true })
@@ -44,7 +52,7 @@ export default function ComplaintsPage({ me }: { me: Me }) {
 
   const columns: Column<ComplaintRow>[] = [
     {
-      key: 'complaint', header: t('list.col.complaint'), width: '27%',
+      key: 'complaint', header: t('list.col.complaint'), width: '22%',
       cell: (c) => (
         <>
           <Link to={href('complaint', { id: c.revision_id })}>{c.ack_no}</Link>
@@ -53,7 +61,7 @@ export default function ComplaintsPage({ me }: { me: Me }) {
       ),
     },
     {
-      key: 'about', header: t('list.col.about'), width: '23%',
+      key: 'about', header: t('list.col.about'), width: '17%',
       cell: (c) => (
         <>
           {c.sub_category ?? c.category ?? t('list.no_type')}
@@ -62,11 +70,11 @@ export default function ComplaintsPage({ me }: { me: Me }) {
       ),
     },
     {
-      key: 'lost', header: t('list.col.lost'), width: '13%', align: 'end',
+      key: 'lost', header: t('list.col.lost'), width: '11%', align: 'end',
       cell: (c) => <span className="nw">{c.amount === null ? '–' : `₹${Number(c.amount).toLocaleString('en-IN')}`}</span>,
     },
     {
-      key: 'website', header: t('list.col.website'), width: '22%',
+      key: 'website', header: t('list.col.website'), width: '19%',
       cell: (c) => (
         <div className={s.sites}>
           {c.websites.length === 0 && <span className="small">{t(c.status === 'reading' ? 'list.not_read' : 'list.none')}</span>}
@@ -81,10 +89,14 @@ export default function ComplaintsPage({ me }: { me: Me }) {
       ),
     },
     {
-      key: 'status', header: t('list.col.status'), width: '15%',
+      key: 'status', header: t('list.col.status'), width: '12%',
       cell: (c) => <Badge tone={c.status === 'done' ? 'ok' : c.returned ? 'warn' : 'neutral'} family="review">
         {t(c.returned && c.status === 'to_decide' ? 'list.status.returned' : c.further && c.status === 'to_decide' ? 'list.status.further' : `list.status.${c.status}`)}
       </Badge>,
+    },
+    {
+      key: 'report', header: t('list.col.report'), width: '19%', align: 'end',
+      cell: (c) => <ReportBox revision={c.latest_revision_id} ack={c.ack_no} role={me.role} hasText={c.has_text} latest={c.latest_report} />,
     },
   ]
 
@@ -92,6 +104,7 @@ export default function ComplaintsPage({ me }: { me: Me }) {
     <>
       <PageHead title={t('list.title')} info={[t('list.what'), t('list.order'), t('list.risk')]}>
         {officer && <button type="button" className="act" onClick={() => navigate(href('intake'))}>{t('list.upload')}</button>}
+        {q.data && !q.isPlaceholderData && <AllReports filter={{ show, batch, find, high }} count={q.data.counts[show]} limit={q.data.report_limit} batch={q.data.report_batch} role={me.role} />}
       </PageHead>
       <form className="filters" role="search" aria-label={t('list.filters')} onSubmit={submit}>
         <div className="wide">
@@ -120,12 +133,12 @@ export default function ComplaintsPage({ me }: { me: Me }) {
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.isPending && <LoadingState lines={8} />}
       {q.data && (
-        <>
-          <DataTable quiet caption={t('list.title')} columns={columns} rows={q.data.complaints} rowKey={(c) => String(c.id)} busy={q.isFetching}
+        <div className={s.listing}>
+          <DataTable quiet caption={t('list.title')} columns={columns} rows={q.data.complaints} rowKey={(c) => String(c.id)} busy={q.isPlaceholderData}
             empty={<p className="box body pad">{t(show !== 'all' || find || batch || high ? 'list.empty_filter' : 'list.empty')}</p>} />
           <Pager offset={offset} limit={COMPLAINTS_PAGE} shown={q.data.complaints.length} total={q.data.counts[show]}
             onPage={(o) => setSearch({ offset: o ? String(o) : null }, { push: true })} />
-        </>
+        </div>
       )}
     </>
   )

@@ -11,6 +11,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   const { t } = useTranslation()
   const box = useRef<HTMLDialogElement>(null)
   const id = useId()
+  const last = useRef<Element | null>(null)
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null
     const el = box.current!
@@ -21,6 +22,10 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       from?.focus()
     }
   }, [])
+  // The control that had the focus may be gone with the next step ("Make" becomes progress): stay in the dialog, at its title.
+  useEffect(() => {
+    if (last.current && !last.current.isConnected) box.current!.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+  })
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -37,6 +42,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   }
   return (
     <dialog ref={box} className={s.box} aria-labelledby={id} aria-modal="true" onKeyDown={key}
+      onFocus={(e) => { last.current = e.target }}
       onCancel={(e) => { e.preventDefault(); onClose() }}>
       <div className={s.head}>
         <h2 id={id} tabIndex={-1}>{title}</h2>

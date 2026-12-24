@@ -1,13 +1,13 @@
-// F30 (DECISIONS C68): the "Generate report" button of one complaint and its dialog: choose, wait, download.
-// The server decides what a role may put in; the dialog only says it beforehand. The report keeps being made when the
-// dialog is closed, and the button then shows how far it is.
-import { useEffect, useState } from 'react'
+// F30, F30b (DECISIONS C68, C69): the report button of one complaint in the list, and its dialog: choose, wait, download.
+// The state comes from the list the server sends (this person's newest report of the latest version), so it survives a reload and
+// paging, and the page asks one question for all rows. The server decides what a role may put in; the dialog only says it beforehand.
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Role } from '../api'
 import { unwrap } from '../api/query'
 import {
-  askReport, cancelReport, getReport, getReportsOf, isOpen, pdfUrl, savePdf, showPdf, type Report, type ReportChoice, type ReportLanguage,
+  askReport, cancelReport, getReport, getReportsOf, isOpen, pdfUrl, savePdf, showPdf, type LatestReport, type Report, type ReportChoice, type ReportLanguage,
 } from '../reports'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -17,103 +17,106 @@ import { Message } from '../ui/Message'
 import { ErrorState, LoadingState, QueryView } from '../ui/States'
 import s from './Report.module.css'
 
-export const REPORT_POLL_MS = 1500
-const NAMES: Record<ReportLanguage, string> = { en: 'English', ta: 'தமிழ்' }
+export const NAMES: Record<ReportLanguage, string> = { en: 'English', ta: 'தமிழ்' }
 /** Indian time, whatever the browser is set to: the PDF and its file name use it too. */
 export const reportTime = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
+export const isOfficer = (role: Role) => role === 'analyst' || role === 'reviewer'
+export const firstChoice = (language: string, text: boolean): ReportChoice =>
+  ({ language: language === 'ta' ? 'ta' : 'en', include_narrative: text, include_screenshots: true, full_links: false })
 
-/** `revision` must also be the React key: another complaint starts again with "Generate report". */
-export default function ReportBox({ revision, role, hasText }: { revision: number; role: Role; hasText: boolean }) {
-  const { i18n } = useTranslation()
-  const officer = role === 'analyst' || role === 'reviewer'
-  const [open, setOpen] = useState(false)
-  const [id, setId] = useState<number | null>(null)
-  const [choice, setChoice] = useState<ReportChoice>({
-    language: i18n.language === 'ta' ? 'ta' : 'en', include_narrative: officer && hasText, include_screenshots: true, full_links: false,
-  })
+export default function ReportBox({ revision, ack, role, hasText, latest }: {
+  revision: number; ack: string; role: Role; hasText: boolean; latest: LatestReport | null
+}) {
+  const { t, i18n } = useTranslation()
+  const text = isOfficer(role) && hasText
   const client = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [again, setAgain] = useState(false)                       // "Make another report": the choices, although one is ready
+  const [asked, setAsked] = useState<LatestReport | null>(null)   // asked for in this visit; counts until the list knows it
+  const [choice, setChoice] = useState<ReportChoice>(() => firstChoice(i18n.language, text))
+  const now = asked && isOpen(asked.state) && (!latest || latest.id < asked.id) ? asked : latest
   const job = useQuery({
-    queryKey: ['report', id], queryFn: () => unwrap(getReport(id!)), enabled: id !== null, staleTime: 0,
-    refetchInterval: (q) => (q.state.data && isOpen(q.state.data.state) ? REPORT_POLL_MS : false), refetchIntervalInBackground: true,
+    queryKey: ['report', now?.id, now?.state], queryFn: () => unwrap(getReport(now!.id)), enabled: open && now !== null && !again, staleTime: 0,
+    placeholderData: (prev) => (prev?.id === now?.id ? prev : undefined),
   })
+  const reload = () => void client.invalidateQueries({ queryKey: ['complaints'] })
   const ask = useMutation({
-    mutationFn: () => unwrap(askReport(revision, choice)),
-    onSuccess: (r) => { client.setQueryData(['report', r.id], r); setId(r.id) },
+    mutationFn: (c: ReportChoice) => unwrap(askReport(revision, c)),
+    onSuccess: (r) => { client.setQueryData(['report', r.id, r.state], r); setAsked(r); setAgain(false); reload() },
   })
-  const report = id === null ? null : job.data ?? null
-  const ended = report && !isOpen(report.state) ? report.id : null
-  useEffect(() => { if (ended !== null) void client.invalidateQueries({ queryKey: ['reports'] }) }, [ended, client])
+  const stop = useMutation({ mutationFn: () => unwrap(cancelReport(now!.id)), onSuccess: () => setAsked(null), onSettled: reload })
 
-  const again = () => { setId(null); ask.reset() }
-  const state: GlowState = ask.isPending || (report && isOpen(report.state)) ? 'busy'
-    : report?.state === 'ready' ? 'ready' : report?.state === 'failed' || (ask.isError && !open) ? 'error' : 'idle'
+  const state: GlowState = ask.isPending || (now && isOpen(now.state)) ? 'busy'
+    : now?.state === 'ready' ? 'ready' : now?.state === 'failed' || (ask.isError && !open) ? 'error' : 'idle'
+  const words = state === 'busy' && now?.state === 'queued' ? 'queued' : state
   const press = () => {
-    if (!i18n.language.startsWith(choice.language) && id === null && !open) setChoice((c) => ({ ...c, language: i18n.language === 'ta' ? 'ta' : 'en' }))
-    if (state === 'ready') savePdf(report!.id) // the label says Download; the dialog offers the rest
+    if (!open && now === null) setChoice(firstChoice(i18n.language, text))
+    if (state === 'ready') savePdf(now!.id) // the label says Download; the dialog offers the rest
     setOpen(true)
+  }
+  const report = now && !again ? job.data ?? null : null
+  const failed = ask.error ?? (now && !again && job.isError ? job.error : null)
+
+  let body: ReactNode
+  if (!now || again) body = <Choose officer={isOfficer(role)} canText={text} choice={choice} onChoice={setChoice} starting={ask.isPending} onStart={() => ask.mutate(choice)} />
+  else if (isOpen(now.state)) body = <Working state={now.state} stopping={stop.isPending} onStop={() => stop.mutate()} />
+  else if (!report) body = job.isError ? null : <LoadingState lines={2} />
+  else if (report.state === 'ready') body = <Ready report={report} onAgain={() => setAgain(true)} />
+  else {
+    const same = { ...firstChoice(report.language, false), ...report.options }
+    body = (
+      <>
+        <Message tone="error">{t(`creport.err.${report.error}`, { defaultValue: t('creport.err.convert_failed') })}</Message>
+        <div className={s.acts}>
+          <Button kind="primary" busy={ask.isPending} onClick={() => ask.mutate(same)}>{t('creport.retry')}</Button>
+          <Button kind="text" onClick={() => { setChoice(same); setAgain(true) }}>{t('creport.change')}</Button>
+        </div>
+      </>
+    )
   }
   return (
     <>
-      <GlowButton state={state} onClick={press} />
+      {/* read out only what was asked for here: after "Generate all reports" 25 rows would speak at once */}
+      <GlowButton variant="quiet" size="compact" state={state} waiting={words === 'queued'} onClick={press} label={t(`creport.row.${words}`)} name={t(`creport.name.${words}`, { id: ack })}
+        say={asked && now?.id === asked.id && state !== 'idle' ? undefined : ''} />
       {open && (
-        <ReportDialog revision={revision} officer={officer} hasText={hasText} choice={choice} onChoice={setChoice} report={report}
-          starting={ask.isPending} failed={ask.error ?? (id !== null && job.isError ? job.error : null)} onStart={() => ask.mutate()}
-          onRecheck={() => (ask.isError ? ask.mutate() : void job.refetch())} onAgain={again} onFound={setId} onClose={() => setOpen(false)} />
+        <Dialog title={t('creport.title')} onClose={() => { setOpen(false); setAgain(false) }}>
+          <p className="small">{ack}</p>
+          {failed ? <ErrorState error={failed} onRetry={() => (ask.isError ? ask.mutate(choice) : void job.refetch())} /> : null}
+          {body}
+          <Earlier revision={revision} mark={`${now?.id}-${now?.state}`} />
+        </Dialog>
       )}
     </>
   )
 }
 
-function ReportDialog(p: {
-  revision: number; officer: boolean; hasText: boolean; choice: ReportChoice; onChoice: (c: ReportChoice) => void; report: Report | null
-  starting: boolean; failed: unknown; onStart: () => void; onRecheck: () => void; onAgain: () => void; onFound: (id: number) => void; onClose: () => void
-}) {
+function Earlier({ revision, mark }: { revision: number; mark: string }) {
   const { t } = useTranslation()
-  const { report, onFound } = p
-  const earlier = useQuery({ queryKey: ['reports', p.revision], queryFn: () => unwrap(getReportsOf(p.revision)) })
-  // a report of mine that is still being made (started before the page was reloaded) is picked up again
-  const running = report ? undefined : earlier.data?.reports.find((r) => r.mine && r.revision_id === p.revision && isOpen(r.state))?.id
-  useEffect(() => { if (running !== undefined) onFound(running) }, [running, onFound])
-
-  let body
-  if (report && isOpen(report.state)) body = <Working report={report} />
-  else if (report?.state === 'ready') body = <Ready report={report} onAgain={p.onAgain} />
-  else if (report?.state === 'failed') {
-    body = (
-      <>
-        <Message tone="error">{t(`creport.err.${report.error}`, { defaultValue: t('creport.err.convert_failed') })}</Message>
-        <div className={s.acts}>
-          <Button kind="primary" busy={p.starting} onClick={p.onStart}>{t('creport.retry')}</Button>
-          <Button kind="text" onClick={p.onAgain}>{t('creport.change')}</Button>
-        </div>
-      </>
-    )
-  } else body = <Choose {...p} />
+  const earlier = useQuery({ queryKey: ['reports', revision, mark], queryFn: () => unwrap(getReportsOf(revision)), staleTime: 0 })
   return (
-    <Dialog title={t('creport.title')} onClose={p.onClose}>
-      {p.failed ? <ErrorState error={p.failed} onRetry={p.onRecheck} /> : null}
-      {body}
-      <section className={s.earlier} aria-labelledby="rep-earlier">
-        <h3 id="rep-earlier">{t('creport.earlier')}</h3>
-        <QueryView query={earlier} lines={1} isEmpty={(x) => !x.reports.some((r) => r.state === 'ready')} empty={<p className="small">{t('creport.none')}</p>}>
-          {(x) => <ReportList reports={x.reports.filter((r) => r.state === 'ready')} />}
-        </QueryView>
-      </section>
-    </Dialog>
+    <section className={s.earlier} aria-labelledby="rep-earlier">
+      <h3 id="rep-earlier">{t('creport.earlier')}</h3>
+      <QueryView query={earlier} lines={1} isEmpty={(x) => !x.reports.some((r) => r.state === 'ready')} empty={<p className="small">{t('creport.none')}</p>}>
+        {(x) => <ReportList reports={x.reports.filter((r) => r.state === 'ready')} />}
+      </QueryView>
+    </section>
   )
 }
 
-function Choose({ officer, hasText, choice, onChoice, starting, onStart }: Parameters<typeof ReportDialog>[0]) {
+/** The choices of one report, or of `many` (then the complaint text is said to be opened for every one of them). */
+export function Choose({ officer, canText, choice, onChoice, starting, onStart, many }: {
+  officer: boolean; canText: boolean; choice: ReportChoice; onChoice: (c: ReportChoice) => void; starting: boolean; onStart: () => void; many?: string
+}) {
   const { t } = useTranslation()
   const set = (part: Partial<ReportChoice>) => onChoice({ ...choice, ...part })
-  const canText = officer && hasText
-  const tick = (key: 'include_narrative' | 'include_screenshots' | 'full_links', name: string, note: string, can = true) => (
+  const tick = (key: 'include_narrative' | 'include_screenshots' | 'full_links', name: string, note: string, can = true, strong = false) => (
     <div className={s.opt}>
       <input type="checkbox" id={`rep-${name}`} checked={can && choice[key]} disabled={!can} aria-describedby={`rep-${name}-n`}
         onChange={(e) => set({ [key]: e.target.checked })} />
       <div>
         <label htmlFor={`rep-${name}`}>{t(`creport.${name}`)}</label>
-        <p id={`rep-${name}-n`} className="small">{note}</p>
+        <p id={`rep-${name}-n`} className={strong ? s.strong : 'small'}>{note}</p>
       </div>
     </div>
   )
@@ -127,25 +130,23 @@ function Choose({ officer, hasText, choice, onChoice, starting, onStart }: Param
           </label>
         ))}
       </fieldset>
-      {tick('include_narrative', 'text', t(!officer ? 'creport.text_no' : hasText ? 'creport.text_n' : 'creport.text_none'), canText)}
+      {tick('include_narrative', 'text', !officer ? t('creport.text_no') : many ? t('creport.all.text_n', { n: many }) : t(canText ? 'creport.text_n' : 'creport.text_none'),
+        canText, officer && !!many)}
       {tick('include_screenshots', 'pictures', t('creport.pictures_n'))}
       {tick('full_links', 'links', t('creport.links_n'))}
-      <div className={s.acts}><Button kind="primary" type="submit" busy={starting}>{t('creport.make')}</Button></div>
+      <div className={s.acts}><Button kind="primary" type="submit" busy={starting}>{many ? t('creport.all.make', { n: many }) : t('creport.make')}</Button></div>
     </form>
   )
 }
 
-function Working({ report }: { report: Report }) {
+function Working({ state, stopping, onStop }: { state: string; stopping: boolean; onStop: () => void }) {
   const { t } = useTranslation()
-  const client = useQueryClient()
-  const stop = useMutation({ mutationFn: () => unwrap(cancelReport(report.id)), onSuccess: (r) => client.setQueryData(['report', r.id], r),
-    onError: () => void client.invalidateQueries({ queryKey: ['report', report.id] }) })
   return (
     <>
-      <p role="status">{t(`creport.now.${report.state}`)}</p>
+      <p role="status">{t(`creport.now.${state}`)}</p>
       <LoadingState lines={2} label={t('creport.btn.busy')} />
       <p className="small">{t('creport.leave')}</p>
-      <div className={s.acts}><Button busy={stop.isPending} onClick={() => stop.mutate()}>{t('creport.cancel')}</Button></div>
+      <div className={s.acts}><Button busy={stopping} onClick={onStop}>{t('creport.cancel')}</Button></div>
     </>
   )
 }

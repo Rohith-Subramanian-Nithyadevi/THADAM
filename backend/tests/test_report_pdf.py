@@ -250,6 +250,8 @@ def test_the_worst_first_page_is_still_one_page(tmp_path):
         docx = reportdoc.build_docx(m, "ta", {**INFO, "fingerprint": "0" * 64}, lambda x: b"", logo_png())
         pages = [p.extract_text() for p in PdfReader(io.BytesIO(reportdoc.to_pdf(docx))).pages]
     assert "INTEGRITY CHECK FAILED" in pages[0] and "0" * 64 in squash(pages[0]) and "1.என்" in squash(pages[1])
+    first = squash(pages[0])                                         # the banner takes the room of the third website
+    assert "quickprofit-trade" in first and "labbank-official" in first and "refund-helpdesk" not in first
 
 
 def test_a_note_stays_with_its_table(made):

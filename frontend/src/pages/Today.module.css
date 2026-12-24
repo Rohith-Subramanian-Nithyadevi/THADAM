@@ -32,3 +32,5 @@
 .pick label { display: block; margin: 0 0 6px; }
 .pick :is(select, input) { width: 100%; }
 @media (max-width: 480px) { .pick { grid-template-columns: minmax(0, 1fr); } }
+
+.sub { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); } .sub h3 { margin: 0 0 4px; font-size: 15px; }

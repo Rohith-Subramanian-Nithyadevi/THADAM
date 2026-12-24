@@ -1,6 +1,6 @@
 /* F30: the only glowing control. A round sweep of amber sits behind an inset face, so only a 2 px ring of it shows; a blurred copy
    behind makes the glow. Only transform and opacity ever move. Sizes in em, so A / A+ / A++ scale it. */
-.wrap { display: inline-flex; }
+.wrap { position: relative; display: inline-flex; } /* holds the spoken text too, or a scrolling table would widen the page */
 .glow {
   --dark: color-mix(in srgb, var(--gold) 66%, black);
   --light: color-mix(in srgb, var(--gold) 38%, white);
@@ -42,6 +42,21 @@
 .a[data-state='error'] { --mark: var(--bad-line); }
 .glow[data-state='error'] .halo::before, .glow[data-state='error'] .ring::before { background: var(--bad-ink); animation: none; }
 .glow[data-state='error'] .halo { opacity: .35; animation: flash .9s ease-out 1; }
+
+/* Table rows (F30b). At rest: a plain border. The ring says "making" and "ready"; the soft glow only follows the mouse or the focus. */
+.quiet { --fill: var(--surface); --label: var(--ink); --mark: var(--ink-2); --edge: var(--line-strong); }
+.quiet .halo, .quiet .ring { opacity: 0; animation: none; }
+.quiet[data-state='busy'] .halo, .quiet[data-state='ready'] .halo, .quiet[data-state='error'] .halo { opacity: 0; animation: none; }
+.quiet:hover .halo, .quiet:focus-visible .halo { opacity: .5; }
+.quiet:hover .ring, .quiet:focus-visible .ring, .quiet[data-state='busy'] .ring, .quiet[data-state='ready'] .ring, .quiet[data-state='error'] .ring { opacity: 1; }
+.quiet[data-state='ready'] { --mark: var(--ok-ink); }
+.quiet[data-state='error'] { --mark: var(--bad-ink); }
+.compact { font-size: .875rem; line-height: 1.4; min-height: 2.6em; }
+.compact .face { padding: .25em .7em; gap: .45em; }
+@media (pointer: coarse), (max-width: 600px) { .compact { min-height: 44px; } }
+
+/* 25 rows can wait at once: only the one being made moves. */
+.quiet[data-waiting] .halo::before, .quiet[data-waiting] .ring::before, .quiet[data-waiting] .icon { animation: none; }
 
 .glow[data-paused], .glow[data-paused] *, .glow[data-paused] *::before { animation-play-state: paused !important; }
 

@@ -29,7 +29,6 @@ import s from './Complaint.module.css'
 import c from './Complaints.module.css'
 import { WithInfo } from '../ui/Info'
 import { Step } from './ComplaintStep'
-import ReportBox from './ReportBox'
 import WebsiteSteps from './WebsiteDecision'
 
 const n = (x: number) => x.toLocaleString('en-US')
@@ -61,7 +60,6 @@ export default function ComplaintPage({ id, me, onSessionEnded }: { id: number; 
           </div>
           <div className={s.tools}>
             {officer && <PrevNext id={id} batchId={d.batch_id} />}
-            <ReportBox key={id} revision={id} role={me.role} hasText={d.has_narrative} />
           </div>
         </header>
       )}

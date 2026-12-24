@@ -11,6 +11,7 @@ export interface Report {
   revision_id: number
   ack_no: string
   language: ReportLanguage
+  options: Partial<Omit<ReportChoice, 'language'>>
   officers_only: boolean
   state: ReportState
   error: string | null
@@ -52,6 +53,49 @@ export async function getReportsOf(revision: number): Promise<Call<{ reports: Re
 export async function getNewestReports(limit: number): Promise<Call<{ reports: Report[] }>> {
   return toCall(await request('GET', `/api/v1/reports?limit=${limit}`), 200, isList)
 }
+
+// ---------------------------------------------------------------- every report of a list (F30b, DECISIONS C69)
+
+/** The newest report the signed-in person made of the latest version of a complaint. */
+export interface LatestReport { id: number; state: ReportState; created_at: string }
+export const isLatest = (x: unknown): x is LatestReport | null =>
+  x === null || (obj(x) && typeof x.id === 'number' && STATES.includes(x.state as string))
+
+export interface ReportBatch {
+  id: number
+  ref_no: string
+  state: 'running' | 'done' | 'cancelled'
+  total: number
+  options: Partial<ReportChoice>
+  created_by: string
+  created_at: string
+  ready: number
+  failed: number
+  cancelled: number
+  failures: { ack_no: string; error: string }[]
+  can_download: boolean
+}
+const COUNTS = ['id', 'total', 'ready', 'failed', 'cancelled']
+export const isBatch = (x: unknown): x is ReportBatch =>
+  obj(x) && COUNTS.every((k) => typeof x[k] === 'number') && ['running', 'done', 'cancelled'].includes(x.state as string) &&
+  typeof x.can_download === 'boolean' && Array.isArray(x.failures) && x.failures.every((f) => obj(f) && typeof f.ack_no === 'string')
+const isBatches = (x: unknown): x is { batches: ReportBatch[] } => obj(x) && Array.isArray(x.batches) && x.batches.every(isBatch)
+
+/** The filters of the complaints list, and the number the officer saw: the server refuses when it counts another one. */
+export interface ListFilter { show: string; batch?: string; find?: string; high?: boolean }
+export async function askAllReports(f: ListFilter, expected: number, choice: ReportChoice): Promise<Call<ReportBatch>> {
+  const a = await request('POST', '/api/v1/report-batches', {
+    show: f.show, ...(f.batch ? { batch_id: Number(f.batch) } : {}), ...(f.find ? { find: f.find } : {}), ...(f.high ? { high: true } : {}), expected, ...choice })
+  return toCall(a, a?.status === 200 ? 200 : 201, isBatch)
+}
+export async function cancelBatch(id: number): Promise<Call<ReportBatch>> {
+  return toCall(await request('POST', `/api/v1/report-batches/${id}/cancel`), 200, isBatch)
+}
+export async function getBatches(limit: number, mine = false): Promise<Call<{ batches: ReportBatch[] }>> {
+  return toCall(await request('GET', `/api/v1/report-batches?${mine ? 'mine=true&' : ''}limit=${limit}`), 200, isBatches)
+}
+export const zipUrl = (id: number) => `/api/v1/report-batches/${id}/zip`
+export const saveZip = (id: number) => press(zipUrl(id), { download: '' })
 
 /** The PDF route answers with "save this file", so a plain link never shows it. This reads it and shows it in a new tab. */
 export async function showPdf(id: number): Promise<boolean> {

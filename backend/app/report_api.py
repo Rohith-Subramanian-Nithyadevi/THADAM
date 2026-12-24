@@ -6,15 +6,22 @@
 - GET  /reports/{id}             how far it is
 - POST /reports/{id}/cancel      only the person who asked
 - GET  /reports/{id}/pdf         the file. A report made by an Analyst or Reviewer holds suspect details, which an Auditor may not open.
+
+F30b (C69), the same roles:
+- POST /report-batches                a separate report for every complaint of the list's filters; `expected` = the number shown to the officer
+- GET  /report-batches, /{id}         newest first / one: how many are ready, failed, cancelled
+- POST /report-batches/{id}/cancel    only the person who asked; finished reports stay
+- GET  /report-batches/{id}/zip       the finished PDFs and INDEX.csv, written while it is sent
 """
 
 from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, StrictBool
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from app import report
+from app import report, worklist
 from app.audit import record_event
 from app.auth_api import CurrentUser, require_role
 from app.config import Settings, get_settings
@@ -30,6 +37,14 @@ class ReportIn(BaseModel):
     include_narrative: StrictBool = False
     include_screenshots: StrictBool = True
     full_links: StrictBool = False
+
+
+class BatchIn(ReportIn):
+    show: Literal[tuple(worklist.SHOW)] = "all"  # type: ignore[valid-type]
+    batch_id: int | None = Field(None, ge=1)     # the uploaded file, as in the list
+    find: str | None = Field(None, max_length=200)
+    high: StrictBool = False
+    expected: int = Field(ge=0)
 
 
 def _refuse(conn: psycopg.Connection, request: Request, user: CurrentUser, exc: report.Refused) -> HTTPException:
@@ -82,12 +97,14 @@ def read(report_id: int, response: Response, user: CurrentUser = Depends(readers
 
 
 @router.post("/reports/{report_id}/cancel")
-def stop(report_id: int, request: Request, user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
+def stop(report_id: int, request: Request, user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db),
+         settings: Settings = Depends(get_settings)) -> dict:
     try:
         report.cancel(conn, report_id, user.id)
     except report.Refused as exc:
         raise _refuse(conn, request, user, exc) from None
     conn.commit()
+    report.dispatch(settings)  # the next one may start now
     return report.view(conn, report_id, user)
 
 
@@ -100,4 +117,63 @@ def download(report_id: int, request: Request, user: CurrentUser = Depends(reade
         raise _refuse(conn, request, user, exc) from None
     conn.commit()  # the download is on record before the file leaves the server
     return Response(data, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+# ------------------------------------------------------------------ all reports of a list (F30b)
+
+@router.post("/report-batches", status_code=201)
+def ask_all(body: BatchIn, request: Request, response: Response, user: CurrentUser = Depends(readers),
+            conn: psycopg.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    where = {"show": body.show, "batch": body.batch_id, "find": body.find, "high": body.high}
+    options = body.model_dump(include={"include_narrative", "include_screenshots", "full_links"})
+    try:
+        bid, new = report.create_batch(conn, user, where, body.expected, body.language, options)
+    except report.Refused as exc:
+        raise _refuse(conn, request, user, exc) from None
+    conn.commit()
+    if new:
+        report.dispatch(settings)
+    else:
+        response.status_code = 200
+    return report.batches(conn, user, batch_id=bid)[0]
+
+
+@router.get("/report-batches")
+def newest_batches(response: Response, mine: bool = False, limit: int = Query(default=20, ge=1, le=100), user: CurrentUser = Depends(readers),
+                   conn: psycopg.Connection = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return {"batches": report.batches(conn, user, mine=mine, limit=limit)}
+
+
+@router.get("/report-batches/{batch_id}")
+def read_batch(batch_id: int, response: Response, user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
+    got = report.batches(conn, user, batch_id=batch_id)
+    if not got:
+        raise HTTPException(status_code=404, detail="not_found")
+    response.headers["Cache-Control"] = "no-store"
+    return got[0]
+
+
+@router.post("/report-batches/{batch_id}/cancel")
+def stop_all(batch_id: int, request: Request, user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db),
+             settings: Settings = Depends(get_settings)) -> dict:
+    try:
+        report.cancel_batch(conn, batch_id, user.id)
+    except report.Refused as exc:
+        raise _refuse(conn, request, user, exc) from None
+    conn.commit()
+    report.dispatch(settings)
+    return report.batches(conn, user, batch_id=batch_id)[0]
+
+
+@router.get("/report-batches/{batch_id}/zip")
+def download_all(batch_id: int, request: Request, user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db),
+                 settings: Settings = Depends(get_settings)) -> StreamingResponse:
+    try:
+        parts, name = report.open_zip(conn, settings, batch_id, user)
+    except report.Refused as exc:
+        raise _refuse(conn, request, user, exc) from None
+    conn.commit()  # the download is on record before the first byte leaves
+    return StreamingResponse(parts, media_type="application/zip", headers={
         "Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})

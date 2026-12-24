@@ -26,7 +26,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import complaint, correlate, reading, review, worklist
+from app import complaint, correlate, reading, report, review, worklist
 from app.audit import record_event
 from app.auth_api import CurrentUser, require_role
 from app.config import Settings, get_settings
@@ -176,7 +176,9 @@ def complaints(response: Response, show: Literal[tuple(worklist.SHOW)] = "all", 
                offset: int = Query(0, ge=0, le=1_000_000), limit: int = Query(25, ge=1, le=100), high: bool = False,
                user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
     response.headers["Cache-Control"] = "no-store"
-    return worklist.page(conn, show, batch_id, find, offset, limit, high)
+    got = worklist.page(conn, show, batch_id, find, offset, limit, high, user.id)
+    # F30b: the same answer says how far this person's newest "all reports" is, so the page asks one question, not one per row
+    return {**got, "report_limit": report.MAX_BATCH, "report_batch": next(iter(report.batches(conn, user, mine=True, limit=1)), None)}
 
 
 @router.get("/approvals")

@@ -10,7 +10,7 @@ import psycopg
 import pytest
 from cryptography.fernet import Fernet
 
-from app import documents, pii, report, reportdoc
+from app import documents, intake, pii, report, reportdoc
 from tests.authhelp import API, login, make_user
 from tests.reporthelp import STORY, STORY_TA, SUSPECT, load, rev_of, store, world
 from tests.test_intake import row
@@ -90,6 +90,7 @@ def desk(shared, monkeypatch):
     yield d
     # finish what a test left open, so the next test starts clean
     d.sql("UPDATE app.report SET state = 'cancelled' WHERE state IN ('queued', 'building', 'rendering')")
+    d.sql("UPDATE app.work_item SET state = 'done' WHERE stage = 'report' AND state IN ('queued', 'leased')")
 
 
 # ------------------------------------------------------------------ the whole way
@@ -100,7 +101,7 @@ def test_from_button_to_pdf(desk):
     got = r.json()
     assert got["state"] == "queued" and got["ref_no"] == f"THADAM-RPT-{got['created_at'][:4]}-{got['id']:06d}"
     assert desk.pdf(got["id"]).status_code == 409 and desk.pdf(got["id"]).json()["detail"] == "report_not_ready"
-    assert desk.build() == {"sent": 1, "failed": 0, "again": 0}
+    assert desk.build() == {"sent": 1, "failed": 0}
     assert desk.get(got["id"])["state"] == "rendering"
     assert desk.render() == ["ready"]
     v = desk.get(got["id"])
@@ -267,11 +268,12 @@ def test_an_identical_request_within_ten_seconds_gives_the_finished_one(desk):
     assert desk.ask().json()["id"] != rid
 
 
-def test_one_running_report_per_person(desk):
+def test_one_running_report_per_person_and_complaint(desk):
     desk.ask()
-    for change in ({"language": "ta"}, {"full_links": True}, {"rev": desk.w.case["other"]}):
+    for change in ({"language": "ta"}, {"full_links": True}):
         r = desk.ask(**change)
         assert r.status_code == 409 and r.json()["detail"] == "report_running", change
+    assert desk.ask(rev=desk.w.case["other"]).status_code == 201      # F30b: another row of the list can be pressed
     desk.as_("reviewer")
     assert desk.ask(language="ta").status_code == 201
 
@@ -391,7 +393,7 @@ def test_a_broken_conversion_fails_without_details(desk, caplog):
 def test_a_model_that_cannot_be_built_fails_with_a_reason(desk, monkeypatch):
     rid = desk.ask().json()["id"]
     monkeypatch.setattr(report.reportmodel, "build_report_model", lambda *a, **k: 1 / 0)
-    assert desk.build() == {"sent": 0, "failed": 1, "again": 0}
+    assert desk.build() == {"sent": 0, "failed": 1}
     assert desk.get(rid)["error"] == "build_failed"
 
 
@@ -399,13 +401,17 @@ def test_a_lost_worker_is_tried_once_more_then_fails(desk):
     rid = desk.ask().json()["id"]
     desk.build()
     first = desk.sent[-1]
-    assert desk.build() == {"sent": 0, "failed": 0, "again": 0}  # the time is not up yet
-    desk.sql("UPDATE app.report SET lease_until = now() - interval '1 second' WHERE id = %s", rid)
-    assert desk.build() == {"sent": 1, "failed": 0, "again": 1}
+    intake.reap(desk.settings)
+    assert desk.build() == {"sent": 0, "failed": 0}                  # the time is not up yet
+    late = "UPDATE app.work_item SET lease_until = now() - interval '1 second' WHERE stage = 'report' AND subject_id = %s"
+    desk.sql(late, rid)
+    intake.reap(desk.settings)
+    assert desk.build() == {"sent": 1, "failed": 0}
     assert report.render(desk.settings, *first, convert=lambda docx: PDF) == "gone"  # the late first try has an old key
     assert desk.get(rid)["state"] == "rendering"
-    desk.sql("UPDATE app.report SET lease_until = now() - interval '1 second' WHERE id = %s", rid)
-    assert desk.build() == {"sent": 0, "failed": 1, "again": 0}
+    desk.sql(late, rid)
+    intake.reap(desk.settings)
+    assert desk.build() == {"sent": 0, "failed": 0}
     assert desk.get(rid)["error"] == "stopped"
 
 

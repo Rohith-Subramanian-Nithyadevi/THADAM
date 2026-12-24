@@ -1,5 +1,8 @@
-// The one glowing button of THADAM: "Generate report" on a complaint (F30, DECISIONS C68). Standalone on purpose: the ordinary
-// Button stays as it is, and no other button may glow (written exception to the rule "no gradients, no glow").
+// The report button (F30, F30b; DECISIONS C68, C69). Standalone on purpose: the ordinary Button stays as it is, and no other button
+// may glow (written exception to the rule "no gradients, no glow").
+// - variant glow: the one important action of a screen, used once: "Generate all reports".
+// - variant quiet: table rows. A plain border; the amber ring comes with hover, focus, making and ready, the soft glow only with
+//   hover and focus. So at rest one element on the screen glows, also when 25 rows are ready.
 // The label says the state in words; the glow only adds to it. All motion is in GlowButton.module.css and stops when the
 // system asks for less motion or the tab is not visible.
 import { useEffect, useState } from 'react'
@@ -17,7 +20,17 @@ const ICONS: Record<GlowState, string> = {
 }
 
 /** `look` a = graphite with an amber ring (the owner's choice, 24 Dec 2026), b = solid amber. */
-export function GlowButton({ state, onClick, look = 'a' }: { state: GlowState; onClick: () => void; look?: 'a' | 'b' }) {
+export function GlowButton({ state, onClick, look = 'a', variant = 'glow', size = 'default', waiting = false, label, name, say }: {
+  state: GlowState; onClick: () => void; look?: 'a' | 'b'; variant?: 'glow' | 'quiet'; size?: 'default' | 'compact'
+  /** Asked for, but its turn has not come: the same as busy, without movement. */
+  waiting?: boolean
+  /** Other words on the button than the usual ones of the state. */
+  label?: string
+  /** The full name for screen readers, where several of these stand on one page. */
+  name?: string
+  /** Read out when the state changes; '' = nothing. */
+  say?: string
+}) {
   const { t } = useTranslation()
   const [hidden, setHidden] = useState(document.hidden)
   useEffect(() => {
@@ -27,16 +40,17 @@ export function GlowButton({ state, onClick, look = 'a' }: { state: GlowState; o
   }, [])
   return (
     <span className={s.wrap}>
-      <button type="button" className={cx(s.glow, s[look])} data-state={state} data-paused={hidden || undefined}
+      <button type="button" className={cx(s.glow, variant === 'quiet' ? s.quiet : s[look], size === 'compact' && s.compact)} data-state={state}
+        data-variant={variant} data-size={size} data-waiting={waiting ? '' : undefined} aria-label={name} data-paused={hidden || undefined}
         aria-busy={state === 'busy' || undefined} aria-haspopup="dialog" onClick={onClick}>
         <span className={s.halo} aria-hidden="true" />
         <span className={s.ring} aria-hidden="true" />
         <span className={s.face}>
           <svg viewBox="0 0 20 20" className={s.icon} focusable="false" aria-hidden="true"><path d={ICONS[state]} /></svg>
-          <span>{t(`creport.btn.${state}`)}</span>
+          <span>{label ?? t(`creport.btn.${state}`)}</span>
         </span>
       </button>
-      <span className="sr-only" role="status" aria-live="polite">{state === 'idle' ? '' : t(`creport.say.${state}`)}</span>
+      <span className="sr-only" role="status" aria-live="polite">{say ?? (state === 'idle' ? '' : t(`creport.say.${state}`))}</span>
     </span>
   )
 }

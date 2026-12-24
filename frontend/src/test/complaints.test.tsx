@@ -11,7 +11,8 @@ import { BATCHES, HEALTHY, LIMITS, ME_ANALYST, ME_AUDITOR, serve, type Reply } f
 
 const fetchMock = vi.fn()
 const counts = { all: 3, to_decide: 1, returned: 1, to_approve: 0, further: 0, done: 0, no_website: 1 }
-const base = { file_name: 'SYNTHETIC.csv', further: false, returned: false, category: 'Online Financial Fraud', sub_category: 'Loan', complaint_at: null }
+const base = { file_name: 'SYNTHETIC.csv', further: false, returned: false, category: 'Online Financial Fraud', sub_category: 'Loan', complaint_at: null,
+  latest_revision_id: 11, has_text: true, latest_report: null }
 const ROWS = [
   { ...base, id: 1, revision_id: 11, ack_no: 'SYNTHETIC-1', number: 1, row_no: 2, status: 'to_decide', returned: true, amount: '125000.00',
     websites: [{ site: 'loan.test', level: 'high', record_id: 5, step: 'to_decide' }, { site: 'odd.test', level: null, record_id: 6, step: 'to_decide' }] },
@@ -32,7 +33,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const open = async (me: unknown = ME_ANALYST, extra: Record<string, Reply> = {}) => {
   serve(fetchMock, { 'GET /api/v1/auth/me': [me, 200], 'GET /api/v1/health': [HEALTHY, 200], 'GET /api/v1/batches': [{ batches: BATCHES, limits: LIMITS }, 200],
-    [list(ALL)]: [{ counts, offset: 0, limit: 25, complaints: ROWS }, 200], ...extra })
+    [list(ALL)]: [{ counts, offset: 0, limit: 25, report_limit: 100, report_batch: null, complaints: ROWS }, 200], ...extra })
   render(<App />)
 }
 
@@ -52,8 +53,8 @@ it('lists each complaint once, in words, with its place in the file', async () =
 
 it('a filter and a search go to the server and stay in the address', async () => {
   await open(ME_ANALYST, {
-    [list('show=no_website&offset=0&limit=25')]: [{ counts, offset: 0, limit: 25, complaints: [ROWS[1]] }, 200],
-    [list('show=no_website&offset=0&limit=25&find=9000')]: [{ counts: { ...counts, no_website: 0 }, offset: 0, limit: 25, complaints: [] }, 200],
+    [list('show=no_website&offset=0&limit=25')]: [{ counts, offset: 0, limit: 25, report_limit: 100, report_batch: null, complaints: [ROWS[1]] }, 200],
+    [list('show=no_website&offset=0&limit=25&find=9000')]: [{ counts: { ...counts, no_website: 0 }, offset: 0, limit: 25, report_limit: 100, report_batch: null, complaints: [] }, 200],
   })
   await userEvent.click(await screen.findByRole('button', { name: 'No website (1)' }))
   await waitFor(() => expect(screen.queryByText('SYNTHETIC-1')).toBeNull())
@@ -84,7 +85,7 @@ const steps = (extra: Record<string, Reply>) => {
     'GET /api/v1/websites/50/score': [{ score: null }, 200], 'GET /api/v1/websites/50/captures': [{ captures: [] }, 200],
     'GET /api/v1/records/5': [{ record: RECORD }, 200], 'GET /api/v1/website-types': [{ website_types: [] }, 200],
     'GET /api/v1/fraud-types': [{ categories: [], fraud_types: [] }, 200],
-    [list('show=to_decide&offset=0&limit=25&batch_id=9')]: [{ counts, offset: 0, limit: 25, complaints: ROWS }, 200], ...extra })
+    [list('show=to_decide&offset=0&limit=25&batch_id=9')]: [{ counts, offset: 0, limit: 25, report_limit: 100, report_batch: null, complaints: ROWS }, 200], ...extra })
   render(<QueryClientProvider client={makeQueryClient(() => undefined)}><WebsiteSteps complaint={1} batch={9} me={ME_ANALYST as never} onSessionEnded={() => undefined} /></QueryClientProvider>)
 }
 
@@ -131,7 +132,7 @@ it('a website already decided shows the decision; the form opens only when asked
 })
 
 it('the high-risk box is asked of the server and kept in the address', async () => {
-  await open(ME_ANALYST, { [list('show=all&offset=0&limit=25&high=true')]: [{ counts: { ...counts, all: 1 }, offset: 0, limit: 25, complaints: [ROWS[0]] }, 200] })
+  await open(ME_ANALYST, { [list('show=all&offset=0&limit=25&high=true')]: [{ counts: { ...counts, all: 1 }, offset: 0, limit: 25, report_limit: 100, report_batch: null, complaints: [ROWS[0]] }, 200] })
   await screen.findByText('SYNTHETIC-2')
   await userEvent.click(screen.getByLabelText('Only high risk that nobody has decided'))
   await waitFor(() => expect(screen.queryByText('SYNTHETIC-2')).toBeNull())

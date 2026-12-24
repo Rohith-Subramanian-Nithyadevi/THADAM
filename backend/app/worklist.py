@@ -55,27 +55,52 @@ HIGH = """p.complaint_id IN (SELECT r.complaint_id FROM q JOIN app.record r ON r
                ON z.indicator_id = r.indicator_id WHERE q.step = 'to_decide' AND z.level::text IN ('high', 'critical'))"""
 
 
-def page(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, offset: int, limit: int,
-         high: bool = False) -> dict:
-    """Newest file first, then the order of the file. The counts cover every filter for the same file and search."""
-    args = {"batch": batch, "find": _like(find), "off": offset, "lim": limit}
+def _listed(show: str, batch: int | None, find: str | None, high: bool) -> tuple[str, dict]:
+    """The list `x` of every complaint that fits the file, the search and the high-risk tick."""
+    if show not in SHOW:
+        raise ValueError(show)
     # The records of a complaint count wherever they were first named, so only the file list `p` is narrowed.
     sql = LIST.replace("(%(batch)s::bigint IS NULL OR r.batch_id = %(batch)s)", "true", 1)
     if high:
         sql = sql.replace("WHERE %(find)s::text IS NULL", f"WHERE {HIGH} AND (%(find)s::text IS NULL", 1)[:-1] + "))"
+    return sql, {"batch": batch, "find": _like(find)}
+
+
+def chosen(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, high: bool, most: int) -> list[int]:
+    """The latest version of every complaint one filter holds, in the order of the list; at most `most` (F30b)."""
+    sql, args = _listed(show, batch, find, high)
+    conn.execute("SET LOCAL jit = off")
+    return [r[0] for r in conn.execute(sql + f""" SELECT coalesce(v.id, x.rev) FROM x JOIN app.complaint c ON c.id = x.complaint_id
+        LEFT JOIN app.complaint_revision v ON v.id = c.latest_revision_id  -- not there when only Lab mode shows it
+        WHERE {SHOW[show]} ORDER BY x.batch_id DESC, x.row_no LIMIT %(lim)s""", {**args, "lim": most}).fetchall()]
+
+
+def page(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, offset: int, limit: int,
+         high: bool = False, user_id=None) -> dict:
+    """Newest file first, then the order of the file. The counts cover every filter for the same file and search.
+    `latest_report`: the newest report this person made of the latest version (F30b), so that a row never offers a colleague's."""
+    sql, args = _listed(show, batch, find, high)
+    args |= {"off": offset, "lim": limit, "me": user_id}
     conn.execute("SET LOCAL jit = off")
     rows = conn.execute(sql + ", n AS (SELECT " + ", ".join(
         f"count(*) FILTER (WHERE {cond}) AS n_{key}" for key, cond in SHOW.items()) + f""" FROM x),
         o AS (SELECT * FROM x WHERE {SHOW[show]} ORDER BY batch_id DESC, row_no OFFSET %(off)s LIMIT %(lim)s)
         SELECT {", ".join("n.n_" + k for k in SHOW)}, o.complaint_id, o.rev, c.ncrp_ack_no, o.batch_id, b.file_name, o.row_no,
                o.status, o.returned, o.further, cr.category, cr.sub_category, cr.fraud_amount, cr.complaint_datetime,
-               cr.incident_datetime, cr.district, c.is_synthetic
+               cr.incident_datetime, cr.district, c.is_synthetic, coalesce(lr.id, o.rev),
+               (CASE WHEN lr.id IS NULL THEN cr.narrative_enc ELSE lr.narrative_enc END) IS NOT NULL,
+               CASE WHEN rp.id IS NOT NULL THEN jsonb_build_object('id', rp.id, 'state', rp.state, 'created_at', rp.created_at) END
           FROM n LEFT JOIN o ON true LEFT JOIN app.complaint c ON c.id = o.complaint_id
           LEFT JOIN app.complaint_revision cr ON cr.id = o.rev LEFT JOIN app.batch b ON b.id = o.batch_id
+          LEFT JOIN app.complaint_revision lr ON lr.id = c.latest_revision_id
+          LEFT JOIN LATERAL (SELECT r.id, r.state, r.created_at FROM app.report r WHERE r.complaint_id = c.id
+                               AND r.revision_id = coalesce(lr.id, o.rev) AND r.created_by = %(me)s AND r.state <> 'cancelled'
+                              ORDER BY r.id DESC LIMIT 1) rp ON true
          ORDER BY o.batch_id DESC, o.row_no""", args).fetchall()
     k = len(SHOW)
     keys = ("id", "revision_id", "ack_no", "batch_id", "file_name", "row_no", "status", "returned", "further", "category",
-            "sub_category", "amount", "complaint_at", "incident_at", "district", "synthetic")
+            "sub_category", "amount", "complaint_at", "incident_at", "district", "synthetic", "latest_revision_id", "has_text",
+            "latest_report")
     out = [dict(zip(keys, r[k:])) for r in rows if r[k] is not None]
     sites = websites(conn, [c["id"] for c in out])
     for c in out:

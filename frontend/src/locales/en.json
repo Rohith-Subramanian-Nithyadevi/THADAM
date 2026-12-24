@@ -742,10 +742,15 @@
     "only_png_jpeg_or_pdf": "Only PNG, JPEG or PDF files can be attached.",
     "empty_file": "The file is empty.",
     "evidence_not_a_sha256": "A file named in the decision is not a stored file.",
-    "report_running": "Another report of yours is still being made. Wait for it, or open that complaint and cancel it.",
+    "report_running": "Another report about this complaint is still being made. Wait for it, or cancel it.",
     "narrative_not_allowed": "Your role may not open the complaint text.",
     "already_finished": "The report is already finished.",
-    "not_your_report": "Only the person who asked for this report may cancel it."
+    "not_your_report": "Only the person who asked for this report may cancel it.",
+    "batch_running": "Your other list of reports is still being made. Wait for it, or cancel it.",
+    "list_changed": "The list has changed since you opened this window, so nothing was made. Check the new number and try again.",
+    "nothing_to_report": "The list holds no complaint now.",
+    "too_many_reports": "The list holds too many complaints for one run. Choose one file, or narrow the list with the search.",
+    "no_report_ready": "No report of this list was finished, so there is nothing to download."
   },
   "blacklist": {
     "title": "Blacklist check",
@@ -2302,7 +2307,8 @@
       "about": "What it is about",
       "lost": "Money lost",
       "website": "Website and risk",
-      "status": "Status"
+      "status": "Status",
+      "report": "Report"
     },
     "f": {
       "all": "All",
@@ -2465,8 +2471,53 @@
     "officers": "Only for analysts and reviewers",
     "page": {
       "title": "Complaint reports",
-      "what": "The newest reports made with the Generate report button on a complaint. Each download is written to the activity log.",
-      "none": "No complaint report has been made yet. Open a complaint and press Generate report."
+      "what": "The newest reports made on the Complaints list. Each download is written to the activity log.",
+      "none": "No complaint report has been made yet. Open Complaints and press Generate report on a row."
+    },
+    "row": {
+      "idle": "Generate report",
+      "queued": "Waiting…",
+      "busy": "Preparing…",
+      "ready": "Download",
+      "error": "Try again"
+    },
+    "name": {
+      "idle": "Generate report for {{id}}",
+      "queued": "Waiting: report for {{id}}",
+      "busy": "Preparing report for {{id}}",
+      "ready": "Download report for {{id}}",
+      "error": "Try again: report for {{id}}"
+    },
+    "all": {
+      "btn": {
+        "idle": "Generate all reports ({{n}})",
+        "busy": "Preparing reports: {{done}} of {{n}}",
+        "ready": "Download all (ZIP)",
+        "error": "Try again"
+      },
+      "say": {
+        "busy": "The reports are being prepared.",
+        "ready": "The reports are ready to download.",
+        "error": "No report could be made."
+      },
+      "title": "Reports for the whole list",
+      "creates": "This creates {{n}} separate reports, one PDF for each complaint the list holds now, on every page.",
+      "text_n": "The text of {{n}} complaints will be opened. Each one is recorded in the activity log.",
+      "make": "Make {{n}} reports",
+      "of": "{{done}} of {{n}}",
+      "progress": "Finished reports",
+      "leave": "You can close this window. The button shows how many are finished.",
+      "done": "{{ready}} of {{n}} reports are ready.",
+      "cancelled": "Cancelled. {{ready}} finished reports are kept, {{n}} were not made.",
+      "failed": "Not made ({{n}})",
+      "inside": "The ZIP holds the PDFs and INDEX.csv, a list of every complaint with its report number, SHA-256 and any reason for failure.",
+      "zip": "Download all (ZIP)",
+      "again": "Make reports again",
+      "too_many": "THADAM makes at most {{max}} reports at a time. This list holds {{n}} complaints. Choose one file, or narrow the list with the search.",
+      "earlier": "Earlier downloads of whole lists",
+      "none": "No list of reports has been made yet.",
+      "line": "{{ready}} of {{n}} reports",
+      "lists": "Reports for whole lists"
     }
   }
 }
