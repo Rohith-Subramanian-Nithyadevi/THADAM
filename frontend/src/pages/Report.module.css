@@ -1,0 +1,20 @@
+/* F30: the report dialog and the list of finished reports. Ordinary controls: only the button in the page head glows. */
+.lang { display: flex; flex-wrap: wrap; gap: 0 var(--s-6); margin: 0 0 var(--s-2); padding: 0; border: 0; }
+.lang legend { padding: 0; font-weight: 600; }
+.lang label { display: inline-flex; margin: 0; align-items: center; gap: var(--s-2); min-height: 44px; cursor: pointer; }
+.opt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--color-line); }
+.opt label { margin: 0; line-height: 24px; font-weight: 600; cursor: pointer; }
+.opt p { margin: 0; }
+.opt input, .lang input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--color-primary); }
+.lang input { margin: 0; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-4); }
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); margin: var(--s-3) 0 0; }
+main a.main { min-height: var(--control-h); background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+main a.main:hover { background: var(--press-2); }
+.earlier { margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--color-line); }
+.earlier h3 { margin: 0 0 var(--s-1); font-size: var(--text-md); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; }
+.list li + li { border-top: 1px solid var(--color-line); }
+.list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.list code { white-space: nowrap; }

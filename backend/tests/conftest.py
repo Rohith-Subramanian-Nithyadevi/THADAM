@@ -13,7 +13,7 @@ from tools import scratch_db  # noqa: E402
 def _no_real_correlation_task(monkeypatch):
     """F08: extraction now also queues correlation. No test may send a real task (a real worker must never see a
     scratch database); tests that check the call replace this with their own recorder."""
-    from app import capture, correlate, enrich, intel, notice, payflow, reading, score
+    from app import capture, correlate, enrich, intel, notice, payflow, reading, report, score
 
     monkeypatch.setattr(correlate, "dispatch", lambda settings, batch_id: None)
     # F09: correlation and the capture API ask for a capture tick; tests run ticks themselves with a fake bus.
@@ -29,6 +29,7 @@ def _no_real_correlation_task(monkeypatch):
     monkeypatch.setattr(notice, "dispatch", lambda settings: None)
     # Stage 4 (C56): likewise for complaint readings by the model.
     monkeypatch.setattr(reading, "dispatch", lambda settings: None)
+    monkeypatch.setattr(report, "dispatch", lambda settings: None)  # F30
 
 
 @pytest.fixture()

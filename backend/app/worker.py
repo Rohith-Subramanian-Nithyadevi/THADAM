@@ -26,6 +26,7 @@ celery_app.conf.update(
     # F14: notices are written by the doc-worker, the only container with LibreOffice.
     task_routes={"thadam.label_batch": {"queue": "llm"}, "thadam.classify_tick": {"queue": "llm"}, "thadam.investigate_tick": {"queue": "llm"},
                  "thadam.reading_tick": {"queue": "llm"}, "thadam.notice_tick": {"queue": "docs"},
+                 "thadam.report_render": {"queue": "docs"},  # F30: only LibreOffice's part; the data is collected by the worker
                  "thadam.payment_tick": {"queue": "docs"}, "thadam.content_tick": {"queue": "docs"}},
     beat_schedule={
         "heartbeat": {"task": "thadam.heartbeat", "schedule": float(settings.heartbeat_interval)},
@@ -50,6 +51,8 @@ celery_app.conf.update(
         "investigate-tick": {"task": "thadam.investigate_tick", "schedule": 30.0, "args": [settings.postgres_db]},
         "monitor-tick": {"task": "thadam.monitor_tick", "schedule": 30.0, "args": [settings.postgres_db]},
         "campaign-tick": {"task": "thadam.campaign_tick", "schedule": 60.0, "args": [settings.postgres_db]},
+        # F30: complaint reports; the button also sends the task at once. This one picks up lost work.
+        "report-tick": {"task": "thadam.report_tick", "schedule": 10.0, "args": [settings.postgres_db]},
         "notice-tick": {"task": "thadam.notice_tick", "schedule": 15.0, "args": [settings.postgres_db]},
     },
 )
@@ -161,6 +164,26 @@ def score_tick(db_name: str) -> dict | str:
     if db_name != settings.postgres_db:
         return "wrong_database"
     return score.tick(settings, BlobStore(settings.blob_root, max_bytes=settings.blob_max_bytes))
+
+
+@celery_app.task(name="thadam.report_tick")
+def report_tick(db_name: str) -> dict | str:
+    """F30 (worker, has the complaint-text key): collect the data of requested complaint reports."""
+    from app import report
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return report.tick(settings)
+
+
+@celery_app.task(name="thadam.report_render")
+def report_render(db_name: str, report_id: int, key: str) -> str:
+    """F30 (doc-worker only): lay out one report as DOCX and PDF. `key` opens this one report's data and nothing else."""
+    from app import report
+
+    if db_name != settings.postgres_db:
+        return "wrong_database"
+    return report.render(settings, report_id, key)
 
 
 @celery_app.task(name="thadam.notice_tick")

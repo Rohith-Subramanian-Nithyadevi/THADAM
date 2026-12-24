@@ -3,6 +3,8 @@
    light fills with a coloured underline, never red/amber/green (those are kept for risk and status). */
 .page { display: flex; flex-direction: column; gap: var(--s-4); }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--s-3); }
+/* Previous / Next and the report button stay together at the right edge, also on a line of their own. */
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2) var(--s-5); margin-left: auto; }
 .pn { display: flex; align-items: center; gap: var(--s-3); }
 .pn a, .off { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-2); }
 .off { color: var(--color-text-2); }

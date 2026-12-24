@@ -41,6 +41,7 @@ Cyber Patrol Workbench (project folder: THADAM) for the TN Police Hackathon 2026
 | F27 | What-if and back-test of rule configurations | P4 | Dossier A3, PS (j) configurable | F11 | New config needs checker activation | A draft weight change shows rank changes over stored cases before activation; activation is audited; a draft whose action rules make one action unreachable (e.g. Block and Notice with the same condition) is **refused at activation** with the reason | DONE 17 Dec: built (C45); back-test over stored cases, activation refused when an action becomes impossible; Rules screen |
 | F28 | Investigator (own loop; LangGraph not approved) with tool allow-list and investigation trace | P4 | Dossier F14 ("agentic") | F09, F10, F16, F17 | ≤12 steps, read-only tools, cannot classify or score finally | Trace lists every tool call and reason; a step-budget overrun stops cleanly; no write tool reachable | DONE 17 Dec: built with own small loop, not LangGraph (C46); run with the real model on 3 SYNTHETIC websites 22 Dec (`docs/results/F28_*`): works, notes need checking |
 | F29 | Screens 4–7: Campaign view, Notices and evidence, Monitoring and alerts, Admin (rules, sources, templates, users, audit) | P2–P4 (built with their features) | UI | as above | — | Wireframe approved before each; keyboard and 1366x768 check | DONE 17 Dec (C47): Campaigns (F22/F24), Monitoring (F23), Rules (F27), Verify (F25), Notices list, Audit log; templates and internet sources not editable (owner input missing) |
+| F30 | Complaint report: *Generate report* on one complaint gives a print-ready PDF of everything THADAM holds about it | P4 (added by the owner 24 Dec) | PS section A ("capture online evidence and prepare reports/notices") | F05–F24, F14 (LibreOffice) | Stored data only, no model, no internet; roles checked by the server and the database; text header when the logo file is missing | An Analyst gets a PDF of a SYNTHETIC complaint in English and in Tamil with the 24 fields, every evidence file with its SHA-256 checked again and the audit extract; a changed file gives INTEGRITY CHECK FAILED and is never left out; an unchecked item reads Unknown with the reason; an Auditor cannot get the complaint text or open an officer's report; every request and download is in the audit log | DONE 24 Dec (C68), with the logo the owner supplied (its source is still to be stated); Tamil wording needs a native speaker |
 
 Not planned: everything the dossier lists as rejected or Tier C (form auto-fill, CAPTCHA bypass, Telegram/WhatsApp account scraping, dark web, APK detonation, Sahyog auto-submit, custom deep model, analyst debate, patrol brief, takedown dashboard).
 
@@ -62,6 +63,7 @@ Not planned: everything the dossier lists as rejected or Tier C (form auto-fill,
 | (l) 9 human verification actions | F12 |
 | (m) 9 infrastructure correlation items | F22 |
 | (n) 12 evidence items | F13 |
+| A. "capture online evidence and prepare reports/notices" (one report per complaint) | F30 |
 | (o) draft notice, DOCX and PDF, from human-verified category and evidence | F14 |
 | (p) 11 change types, alerts, CSV/XLSX export | F23 |
 | C. 24-field record | F21 |

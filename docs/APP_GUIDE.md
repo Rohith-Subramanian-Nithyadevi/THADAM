@@ -244,6 +244,7 @@ How a notice becomes possible (all checked in the database):
 - **Website records** (PS section C, 24 fields, CSV or Excel): choose which records, the risk level, a file number, or a website / complaint number. THADAM counts them first. One file holds at most **2,000** records: a longer list must be narrowed, and an empty one offers no download. A list that is still over 2,000 with every filter set cannot be downloaded whole.
 - **Changes on watched websites** (new or all, CSV or Excel); the **activity log** as CSV (Auditor, Admin).
 - Links to the files of one website or complaint: its record, payment risk, evidence ZIP and DRAFT certificate, draft notice.
+- **Complaint reports**: PDFs made with *Generate report* on a complaint (`/complaints/{id}`, top right; F30, C68). Options: language, complaint text (Analyst, Reviewer; recorded), pictures, suspect links in full. An Auditor sees an officer's report in the list but cannot open it.
 
 Each download is written to the activity log. THADAM sends nothing to anybody.
 

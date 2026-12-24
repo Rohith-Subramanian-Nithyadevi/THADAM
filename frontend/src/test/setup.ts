@@ -5,4 +5,7 @@
 import { configure } from '@testing-library/react'
 
 import.meta.glob('../pages/*.tsx', { eager: true })
+// jsdom has <dialog> but not showModal/close. The browser's own behaviour is checked in Chromium (docs/frontend/tools).
+HTMLDialogElement.prototype.showModal ??= function show(this: HTMLDialogElement) { this.setAttribute('open', '') }
+HTMLDialogElement.prototype.close ??= function shut(this: HTMLDialogElement) { this.removeAttribute('open') }
 configure({ asyncUtilTimeout: 5000 })

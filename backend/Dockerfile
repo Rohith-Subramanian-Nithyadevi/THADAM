@@ -29,6 +29,8 @@ RUN pip install -r requirements.txt
 COPY backend/app ./app
 COPY backend/alembic.ini ./
 COPY backend/migrations ./migrations
+# F30: the Wing's logo for complaint reports, if the owner has put it there (the folder always holds a README).
+COPY assets/branding ./branding
 COPY --from=frontend-build /fe/dist ./static
 USER app
 EXPOSE 8080
@@ -59,6 +61,8 @@ CMD ["celery", "-A", "app.worker", "worker", "-Q", "docs", "--loglevel=INFO", "-
 
 FROM docs AS test
 USER root
+# F30: pdffonts and pdftoppm check the finished PDFs. In the test image only (owner decision 24 Dec).
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements-dev.txt .
 RUN pip install -r requirements-dev.txt
 COPY backend/pyproject.toml .

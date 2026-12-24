@@ -124,6 +124,14 @@ export default function App() {
     setAuth({ kind: 'out', notice: null })
   }, [])
 
+  // Signing in always starts at the Dashboard, whichever page was open when the last sign-in ended (owner, 24 Dec).
+  // A reload while signed in does not pass here, so it stays on its page.
+  const signedIn = useCallback((who: Me) => {
+    setChangedTo(null)
+    navigate(routeDef('today').path, { replace: true })
+    setAuth({ kind: 'in', me: who })
+  }, [])
+
   const networkMode = health.result?.kind === 'answer' ? health.result.body.network_mode : null
   const me = auth.kind === 'in' ? auth.me : null
 
@@ -144,7 +152,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <Shell networkMode={networkMode} me={me} current={shown} onSignOut={() => void signOut()}>
         {auth.kind === 'checking' && null}
-        {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={(signedIn) => { setChangedTo(null); setAuth({ kind: 'in', me: signedIn }) }} />}
+        {auth.kind === 'out' && <SignIn notice={auth.notice} onSignedIn={signedIn} />}
         {me && changedTo && changedTo.id === me.id && (
           <p className="warn" role="alert">
             {t('auth.account_changed', { name: changedTo.display_name, role: t(`roles.${changedTo.role}`) })}

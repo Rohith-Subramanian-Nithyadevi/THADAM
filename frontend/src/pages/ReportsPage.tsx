@@ -9,7 +9,9 @@ import { unwrap } from '../api/query'
 import { Link } from '../app/router'
 import { canOpen, href } from '../app/routes'
 import { EXPORT_LIMIT, exportUrl, getRecordCounts, QUEUE_STEPS, type ExportFilter } from '../cases'
-import { ErrorState } from '../ui/States'
+import { ErrorState, QueryView } from '../ui/States'
+import { getNewestReports } from '../reports'
+import { ReportList } from './ReportBox'
 import s from './Today.module.css'
 import { PageHead, WithInfo } from '../ui/Info'
 
@@ -61,6 +63,12 @@ export default function ReportsPage({ me }: { me: Me }) {
           </section>
         )}
         {reader && (
+          <section className={`${s.card} ${s.wide}`} aria-labelledby="r-crep">
+            <WithInfo about={t('creport.page.title')} info={t('creport.page.what')}><h2 id="r-crep" className={s.cardTitle}>{t('creport.page.title')}</h2></WithInfo>
+            <CaseReports />
+          </section>
+        )}
+        {reader && (
           <section className={audit ? s.card : `${s.card} ${s.wide}`} aria-labelledby="r-one">
             <h2 id="r-one" className={s.cardTitle}>{t('reports.one.title')}</h2>
             <ul className={s.list}>
@@ -72,6 +80,18 @@ export default function ReportsPage({ me }: { me: Me }) {
         )}
       </div>
     </div>
+  )
+}
+
+/** F30: the newest finished complaint reports; they are made on the complaint's own page. */
+function CaseReports() {
+  const { t } = useTranslation()
+  const q = useQuery({ queryKey: ['reports', 'newest'], queryFn: () => unwrap(getNewestReports(20)) })
+  return (
+    <QueryView query={q} lines={2} isEmpty={(x) => !x.reports.some((r) => r.state === 'ready')} empty={<p>{t('creport.page.none')}</p>}>
+      {(x) => <ReportList reports={x.reports.filter((r) => r.state === 'ready').slice(0, 10)}
+        named={(r) => <Link to={href('complaint', { id: r.revision_id })}>{r.ack_no}</Link>} />}
+    </QueryView>
   )
 }
 

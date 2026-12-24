@@ -1,0 +1,64 @@
+/* F30: the only glowing control. A round sweep of amber sits behind an inset face, so only a 2 px ring of it shows; a blurred copy
+   behind makes the glow. Only transform and opacity ever move. Sizes in em, so A / A+ / A++ scale it. */
+.wrap { display: inline-flex; }
+.glow {
+  --dark: color-mix(in srgb, var(--gold) 66%, black);
+  --light: color-mix(in srgb, var(--gold) 38%, white);
+  --edge: var(--navy);
+  position: relative; isolation: isolate; display: inline-flex; min-height: 2.75em; padding: 0; border: 0; background: none;
+  font: 600 1rem/1.6 var(--font-sans); border-radius: var(--radius-control); box-shadow: 0 0 0 1px var(--edge); cursor: pointer;
+}
+.a { --fill: var(--navy); --label: var(--on-navy); --mark: var(--gold); }
+.b { --fill: var(--gold); --label: var(--on-gold); --mark: var(--on-gold); --edge: var(--dark); }
+
+.halo, .ring { position: absolute; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.ring { inset: 0; }
+.halo { inset: -.12em; z-index: -1; filter: blur(.5em); opacity: .42; animation: breathe 5s ease-in-out infinite; }
+.halo::before, .ring::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 140%; aspect-ratio: 1;
+  background: conic-gradient(var(--dark) 0 45%, var(--gold) 70%, var(--light) 80%, var(--gold) 88%, var(--dark) 100%);
+  transform: translate(-50%, -50%) rotate(215deg); animation: turn 5s linear infinite paused;
+}
+.face {
+  position: relative; display: inline-flex; align-items: center; gap: .55em; margin: 2px; padding: .3em 1.05em;
+  border-radius: calc(var(--radius-control) - 2px); background: var(--fill); color: var(--label); text-align: start;
+}
+.icon { flex: none; width: 1.2em; height: 1.2em; fill: none; stroke: var(--mark); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.glow:hover .halo, .glow:focus-visible .halo { opacity: .68; animation: none; }
+.glow:hover .halo::before, .glow:hover .ring::before,
+.glow:focus-visible .halo::before, .glow:focus-visible .ring::before { animation-play-state: running; }
+.glow:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-control); }
+.glow:active .face { opacity: .94; }
+
+.glow[data-state='busy'] .halo { opacity: .6; animation: none; }
+.glow[data-state='busy'] .halo::before, .glow[data-state='busy'] .ring::before { animation: turn 1.8s linear infinite running; }
+.glow[data-state='busy'] .icon { animation: spin 1.1s linear infinite; }
+
+.a[data-state='ready'] { --mark: color-mix(in srgb, var(--ok-line) 85%, white); }
+.glow[data-state='ready'] .halo { animation: flash .9s ease-out 1, breathe 5s ease-in-out .9s infinite; }
+
+.glow[data-state='error'] { --edge: var(--bad-ink); }
+.a[data-state='error'] { --mark: var(--bad-line); }
+.glow[data-state='error'] .halo::before, .glow[data-state='error'] .ring::before { background: var(--bad-ink); animation: none; }
+.glow[data-state='error'] .halo { opacity: .35; animation: flash .9s ease-out 1; }
+
+.glow[data-paused], .glow[data-paused] *, .glow[data-paused] *::before { animation-play-state: paused !important; }
+
+@keyframes breathe { 0%, 100% { opacity: .34; } 50% { opacity: .5; } }
+@keyframes flash { 0% { opacity: .3; } 30% { opacity: 1; } 100% { opacity: .42; } }
+@keyframes turn { from { transform: translate(-50%, -50%) rotate(215deg); } to { transform: translate(-50%, -50%) rotate(575deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .glow, .glow *, .glow *::before { animation: none !important; transition: none !important; }
+}
+/* Windows high contrast: a plain solid border in the system's own colours. */
+@media (forced-colors: active) {
+  .halo, .ring { display: none; }
+  .glow { border: 2px solid ButtonText; box-shadow: none; background: ButtonFace; }
+  .glow *, .glow *::before { animation: none !important; }
+  .face { background: ButtonFace; color: ButtonText; }
+  .icon { stroke: ButtonText; }
+  .glow:focus-visible { outline: 3px solid Highlight; }
+}

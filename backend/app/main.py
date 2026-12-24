@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app import __version__
-from app import (netmode, network_api, complaint_api, websites_api, dashboard_api, auth_api, blobs_api, campaign_api, capture_api, monitor_api, investigator_api, audit_api, classify_api, enrich_api, evidence_api, indicators_api, intake_api, intel_api, notice_api, output_api, payreport_api, pii,
+from app import (netmode, network_api, complaint_api, websites_api, dashboard_api, auth_api, blobs_api, campaign_api, capture_api, monitor_api, investigator_api, audit_api, classify_api, enrich_api, evidence_api, indicators_api, intake_api, intel_api, notice_api, output_api, report_api, payreport_api, pii,
                  review_api, score_api, triage_api, users_api)
 from app.config import Settings, get_settings
 from app.health import overall_status, run_all
@@ -88,6 +88,7 @@ def create_app(static_dir: str | None) -> FastAPI:
     app.include_router(intel_api.router)
     app.include_router(payreport_api.router)
     app.include_router(output_api.router)
+    app.include_router(report_api.router)
     app.include_router(triage_api.router)
     app.include_router(campaign_api.router)
     app.include_router(monitor_api.router)

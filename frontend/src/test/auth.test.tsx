@@ -92,6 +92,22 @@ describe('Sign in', () => {
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Dashboard', 'Complaints', 'Websites', 'Scam details', 'Linked scams', 'Watchlist', 'Notices', 'Evidence', 'Reports', 'Settings'])
   })
 
+  it('after the code the Dashboard opens, whichever page was open before signing in', async () => {
+    window.history.replaceState(null, '', '/complaints?show=to_decide')
+    serve(fetchMock, {
+      'GET /api/v1/auth/me': SIGNED_OUT,
+      'POST /api/v1/auth/login': [{ next: 'totp' }, 200],
+      'POST /api/v1/auth/totp': [ME_ANALYST, 200],
+      'GET /api/v1/health': [HEALTHY, 200],
+    })
+    render(<App />)
+    await typePassword()
+    await userEvent.type(await screen.findByLabelText('6-digit code'), '123456')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
+    expect(window.location.pathname + window.location.search).toBe('/')
+  })
+
   it('wrong password: one message that does not say which part was wrong', async () => {
     serve(fetchMock, { 'GET /api/v1/auth/me': SIGNED_OUT, 'POST /api/v1/auth/login': [{ detail: 'login_failed' }, 401] })
     render(<App />)

@@ -57,7 +57,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | `api` | REST API, login, permission checks, serves the built UI (one file per screen, loaded on first use; `/assets/*` sent gzip-compressed from copies made at build time when the browser asks, never the page or API answers; C60) | python:3.12-slim + app | No | Yes (app role) | `THADAM_APP_KEY` (encrypts TOTP secrets, F02; PII HMAC keys, F05) and `THADAM_TEXT_KEY` (F06). Refuses to start if `THADAM_TEXT_KEY` is not the key derived from `THADAM_APP_KEY` |
 | `worker` | Celery tasks: ingest, extraction, LLM calls, enrichment, scoring, classification, graph, documents (LibreOffice), OCR (Tesseract) | python:3.12-slim + LibreOffice + Tesseract | Yes (DNS/RDAP/WHOIS/feeds), switchable | Yes (app role) | `THADAM_TEXT_KEY` only (F06): decrypts and encrypts narrative text, cannot make PII HMACs or read TOTP secrets. Feed keys later |
-| `doc-worker` | Built in F14. Celery worker for the `docs` queue only: writes the notice DOCX and converts it to PDF with LibreOffice. Since F17 it also reads the saved pages for payments (QR codes, picture text), since F19 for what they say and ask for. Read-only disk, no extra rights | `thadam-docs` (runtime + LibreOffice + Noto fonts) | No | Yes (app role) | No |
+| `doc-worker` | Built in F14. Celery worker for the `docs` queue only: writes the notice DOCX and converts it to PDF with LibreOffice. Since F17 it also reads the saved pages for payments (QR codes, picture text), since F19 for what they say and ask for. Since F30 it writes complaint reports; it gets only the one-time key of that report. Read-only disk, no extra rights | `thadam-docs` (runtime + LibreOffice + Noto fonts) | No | Yes (app role) | No |
 | `llm-worker` | F07: Celery worker for the `llm` queue only, **one task at a time**, so slow model answers never hold up ingest or extraction. Labels a slice of 10 complaints per task run, then re-queues so files take turns | same image as worker | Only to the host model runtime (`host.docker.internal:11434`) | Yes (app role) | `THADAM_TEXT_KEY` only |
 | `beat` | Celery beat: monitoring schedule, lease reaper, feed refresh | same as worker | No | No | No |
 | `migrate` | One-shot (F01): `alembic upgrade head` as the owner role, then exits; api, worker and beat start only after it succeeds | same image as api | No | Yes (owner role) | Owner DB password |
@@ -101,6 +101,7 @@ The steps follow dossier §8.1 (S0–S12).
 | S9 Assemble | Graph edges, campaign assignment, Action Recommended suggestion; 24-field record is a view. | worker | `app.edge`, `app.campaign`, `app.campaign_member`, `gov.v_output_record` |
 | S10 Review | Built F12 (no queue screen yet, F15): records created by correlation; an Analyst or Reviewer takes the PS (l) actions; a different Reviewer approves (database trigger works out the maker); flags confirmed or rejected; evidence files. | api (records: worker) | `app.record`, `app.review_decision`, `app.flag_confirmation`, `app.approval` |
 | S11 Outputs | Notice DOCX/PDF, evidence bundle, s.63 draft, CSV/XLSX. | worker | `app.notice`, `app.evidence_bundle`, `app.bundle_file` |
+| S11a Complaint report | On request (F30): stored data of one complaint version, every evidence file hashed again, fingerprint, encrypted with a key of its own; then DOCX → PDF. No model, no internet. | worker (`thadam.report_tick`) → doc-worker | `app.report` |
 | S12 Monitor | Scheduled re-checks, diffs, alerts back to S10. | beat → worker | `app.monitor_target`, `app.monitor_run`, `app.change_event`, `app.alert` |
 
 Every state change above also writes an `audit.event` row.
@@ -154,6 +155,7 @@ Role key: A = Analyst, R = Reviewer, D = Admin, U = Auditor. **Audited:** every 
 | Reference lists (frontend Stage 7, C59, B9) | `GET /config/reference` (R, U, Admin) | see left | Read only, `no-store`. Website types, fraud categories/types (PLACEHOLDER), payment modes, link types (strong first), status order, visit outcomes (enum order), change types with levels (PLACEHOLDER), brands, allow list. No write route |
 | Campaigns | `GET /campaigns`, `GET /campaigns/{id}`, `GET /campaigns/{id}/graph`, `POST /campaigns/{id}/split`, `POST /campaigns/merge` | A, R | Campaign list and graph |
 | Notices | `GET /notices/prepare?record_ids=`, `POST /notices`, `GET /notices`, `GET /notices/{id}`, `POST /notices/{id}/approval`, `GET /notices/{id}/docx`, `GET /notices/{id}/pdf` | A, R (write); R (approve); A, R, U (read) | Built F14. Draft notices; refused with a reason until review and approval are done |
+| Complaint reports (F30, C68) | `POST /revisions/{id}/reports`, `GET /revisions/{id}/reports`, `GET /reports`, `GET /reports/{id}`, `POST /reports/{id}/cancel`, `GET /reports/{id}/pdf` | A, R, U (only the person who asked cancels; an Auditor cannot open a report made by an Analyst or Reviewer) | Answers at once, the workers do the rest; one running report per person, a double click gives the same one; complaint text only for A, R; `no-store`; a download is on record before the file is sent |
 | Evidence | `POST /records/{id}/evidence-bundles`, `POST /evidence-files` (A, R), `GET /records/{id}/evidence-bundles`, `GET /evidence-bundles/{id}`, `GET /evidence-bundles/{id}/download`, `POST /evidence-bundles/{id}/verify`, `POST /evidence-bundles/verify-file` (a ZIP from anywhere; checked and thrown away) | A, R, U | Built F13. Sealed ZIP with the 12 PS (n) items; making, downloading and checking are audited |
 | Monitoring | `GET /monitor/targets`, `PATCH /monitor/targets/{id}`, `GET /alerts`, `POST /alerts/{id}/acknowledge` | A, R | Watch list and alerts |
 | Export | `GET /exports/records.csv`, `GET /exports/records.xlsx`, `GET /exports/alerts.xlsx` | A, R, U | 24-field record and alerts |
@@ -206,11 +208,12 @@ Licences checked on PyPI / npm / GitHub on 11 Dec 2026. Feed terms come from the
 | imagehash 4.3.x + Pillow | Screenshot perceptual hash | Library | BSD-2 / MIT-CMU | No | Yes | Docker |
 | py-tlsh 5.0.0 | HTML fuzzy hash | Library | Apache-2.0 or BSD | No | Yes | Docker |
 | (own code, `app/wacz.py`) | WARC 1.1 / WACZ evidence archive, standard library only (F13, C31; warcio + wacz not used) | - | - | No | Yes | Docker |
-| python-docx 1.2.0 + lxml 6.2.1 | DOCX notice (F14). docxtpl not used (C32) | Libraries | MIT / BSD-3-Clause | No | Yes | Docker |
-| LibreOffice 7.4.7 (Debian `libreoffice-writer-nogui`), `fonts-noto-core` | DOCX → PDF (F14). 131 MB download, 402 MB on disk (MEASURED) | Program, fonts | MPL-2.0; OFL | No | Yes | Docker (`doc-worker` only) |
+| python-docx 1.2.0 + lxml 6.2.1 | DOCX notice (F14) and complaint report (F30). docxtpl not used (C32, C68) | Libraries | MIT / BSD-3-Clause | No | Yes | Docker |
+| LibreOffice 7.4.7 (Debian `libreoffice-writer-nogui`), `fonts-noto-core` | DOCX → PDF (F14, F30). 131 MB download, 402 MB on disk (MEASURED) | Program, fonts | MPL-2.0; OFL | No | Yes | Docker (`doc-worker` only) |
 | Tesseract (Debian `tesseract-ocr`, `-eng`, `-tam`) | Text in page pictures (F17). 10.0 MB download, 30.7 MB on disk (MEASURED) | Program, language data | Apache-2.0 | No | Yes | Docker (`doc-worker` only) |
 | zxing-cpp 3.2.2, Pillow 13.0.0 | QR codes in page pictures (F17). 1.1 MB and 7.1 MB | Python packages | Apache-2.0; MIT-CMU | No | Yes | Docker |
 | pypdf 7.4.0 | Reads PDF text in tests | Library | BSD-3-Clause | No | Yes | Docker (test image only) |
+| poppler-utils (Debian; `pdftoppm`, `pdffonts`) | Pages as pictures and font check in the F30 tests (C68) | Program | GPL-2.0-or-later | No | Yes | Docker (**test image only**, never in the app) |
 | NetworkX 3.7 | Campaign clustering | Library | BSD-3-Clause | No | Yes | Docker |
 | LangGraph 1.3.x | Investigator agent (F28) | Library | MIT | No | Yes | Docker |
 | Ollama | Dev LLM runtime. Installed by the owner (F07); models in `E:\Ollama\models` via `OLLAMA_MODELS` | Program | MIT | No | Yes | **Native Windows** |

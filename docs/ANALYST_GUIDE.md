@@ -139,6 +139,8 @@ certificate. **Check a file** checks a ZIP someone gives you: if one byte was ch
 - **Linked scams**: websites joined by strong links. Split or merge them with a reason.
 - **Reports**: every download in one place (records, watchlist changes). One records file holds at most 2,000; narrow
   a longer list by list, risk level or file number. Each download is recorded.
+- **Generate report** (top right on a complaint): a PDF of everything THADAM holds about that complaint, in English or Tamil.
+  Choose whether to include the complaint text; that is recorded. Read page 1 first. Unknown means not checked, never safe.
 
 ## 11. Words you will see
 

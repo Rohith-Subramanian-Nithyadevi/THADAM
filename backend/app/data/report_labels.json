@@ -1,0 +1,1366 @@
+{
+"ai.from.complaint": [
+"Complaint:",
+"புகார்:"
+],
+"ai.from.fact": [
+"Checked by THADAM:",
+"THADAM சரிபார்த்தது:"
+],
+"ai.from.page": [
+"Page:",
+"பக்கம்:"
+],
+"ai.signal.blacklist": [
+"Blacklist/threat-intelligence results",
+"தடைப்பட்டியல் முடிவுகள்"
+],
+"ai.signal.complaint": [
+"NCRP complaint narrative",
+"NCRP புகார் விவரம்"
+],
+"ai.signal.domain_age": [
+"Domain age/intelligence",
+"டொமைன் வயது/தகவல்"
+],
+"ai.signal.forms": [
+"Forms and input fields",
+"படிவங்கள் மற்றும் உள்ளீட்டுப் புலங்கள்"
+],
+"ai.signal.history": [
+"Historical internal intelligence",
+"முந்தைய உள் தகவல்"
+],
+"ai.signal.infrastructure": [
+"Infrastructure correlation",
+"உள்கட்டமைப்புத் தொடர்பு"
+],
+"ai.signal.keywords": [
+"Keywords and NLP analysis",
+"முக்கியச் சொற்கள் மற்றும் NLP பகுப்பாய்வு"
+],
+"ai.signal.page": [
+"Website content",
+"இணையதள உள்ளடக்கம்"
+],
+"ai.signal.payment": [
+"Payment mechanisms",
+"கட்டண முறைகள்"
+],
+"ai.signal.similarity": [
+"Similarity with previously classified websites",
+"முன்பு வகைப்படுத்திய இணையதளங்களுடன் ஒற்றுமை"
+],
+"ai.signal.structure": [
+"Page structure",
+"பக்க அமைப்பு"
+],
+"ai.signal.url": [
+"URL/domain characteristics",
+"URL/டொமைன் பண்புகள்"
+],
+"ai.why.benign_refused_red_flags": [
+"The AI called this website harmless, but THADAM found serious red flags, so that answer is not used.",
+"AI இந்த இணையதளம் தீங்கற்றது என்றது; ஆனால் THADAM கடுமையான எச்சரிக்கைகளைக் கண்டது. எனவே அந்தப் பதில் பயன்படுத்தப்படவில்லை."
+],
+"ai.why.low_confidence": [
+"The AI was not sure enough to name a type.",
+"வகையைக் கூறும் அளவுக்கு AI-க்கு உறுதி இல்லை."
+],
+"ai.why.model_answer_unusable": [
+"The AI gave no usable answer, so THADAM suggests no type.",
+"AI பயன்படுத்தக்கூடிய பதிலைத் தரவில்லை; எனவே THADAM வகை எதையும் பரிந்துரைக்கவில்லை."
+],
+"ai.why.model_undecided": [
+"The AI could not decide on a type.",
+"AI-ஆல் வகையை முடிவு செய்ய முடியவில்லை."
+],
+"ai.why.no_reason_found_in_the_material": [
+"None of the AI's reasons could be found in the material, so its answer is not used.",
+"AI கூறிய காரணங்கள் எதுவும் ஆதாரத்தில் இல்லை; எனவே அதன் பதில் பயன்படுத்தப்படவில்லை."
+],
+"ai.why.nothing_to_read": [
+"There was nothing to read: no page text and almost no complaint text.",
+"படிக்க எதுவும் இல்லை: பக்க உரை இல்லை, புகார் உரையும் மிகக் குறைவு."
+],
+"ai.why.page_not_read": [
+"THADAM has no page text from this website that the AI can use, so the AI names no type. Visit the website again, or look at it yourself.",
+"இந்த இணையதளத்திலிருந்து AI பயன்படுத்தக்கூடிய பக்க உரை THADAM-இடம் இல்லை; எனவே AI எந்த வகையையும் கூறவில்லை. இணையதளத்தை மீண்டும் பார்வையிடச் செய்யவும், அல்லது நீங்களே பார்க்கவும்."
+],
+"ai.why.two_types_too_close": [
+"Two types were too close to choose one.",
+"இரண்டு வகைகள் மிக நெருக்கமாக இருந்தன."
+],
+"blacklist.actions": [
+"Previous action taken",
+"முந்தைய நடவடிக்கை"
+],
+"blacklist.asked": [
+"Sources checked",
+"சரிபார்த்த மூலங்கள்"
+],
+"blacklist.category": [
+"Category of blacklist/threat",
+"அச்சுறுத்தல் வகை"
+],
+"blacklist.complaints": [
+"Previous complaint references",
+"முந்தைய புகார்கள்"
+],
+"blacklist.copy": [
+"local copy of {{when}}",
+"உள்ளூர் நகல் {{when}}"
+],
+"blacklist.domain": [
+"Blacklisted domain",
+"கருப்புப் பட்டியலில் உள்ள டொமைன்"
+],
+"blacklist.listed": [
+"listed {{when}}",
+"பட்டியலிட்டது {{when}}"
+],
+"blacklist.no_sources": [
+"No source is switched on.",
+"எந்த மூலமும் இயக்கப்படவில்லை."
+],
+"blacklist.none": [
+"None",
+"இல்லை"
+],
+"blacklist.not_stated": [
+"date not given by the source",
+"மூலம் தேதி தரவில்லை"
+],
+"blacklist.note": [
+"A match is an intelligence indicator. It is not, by itself, a finding of fraud.",
+"பொருத்தம் என்பது ஓர் உளவுக் குறியீடு மட்டுமே; அதுவே மோசடி என்ற முடிவு அல்ல."
+],
+"blacklist.related": [
+"Related blacklisted domains",
+"தொடர்புடைய கருப்புப் பட்டியல் டொமைன்கள்"
+],
+"blacklist.reliability": [
+"Reliability/confidence of source",
+"மூலத்தின் நம்பகத்தன்மை"
+],
+"blacklist.source": [
+"Source of blacklist information",
+"தகவலின் மூலம்"
+],
+"blacklist.src_clear": [
+"does not list it",
+"பட்டியலில் இல்லை"
+],
+"blacklist.src_listed": [
+"lists it",
+"பட்டியலில் உள்ளது"
+],
+"blacklist.src_old": [
+"no current copy",
+"தற்போதைய நகல் இல்லை"
+],
+"blacklist.state.confirmed_blacklisted": [
+"Confirmed Blacklisted",
+"கருப்புப் பட்டியலில் உறுதி"
+],
+"blacklist.state.not_found": [
+"Not Found",
+"பட்டியலில் இல்லை"
+],
+"blacklist.state.reported": [
+"Reported",
+"புகாரளிக்கப்பட்டது"
+],
+"blacklist.state.suspected": [
+"Suspected",
+"சந்தேகம்"
+],
+"blacklist.state.unknown": [
+"Unknown",
+"தெரியவில்லை"
+],
+"blacklist.time": [
+"Date/time of blacklisting",
+"பட்டியலிட்ட தேதி/நேரம்"
+],
+"blacklist.title": [
+"Blacklist check",
+"கருப்புப் பட்டியல் சோதனை"
+],
+"blacklist.why.listed_address": [
+"An address on this website is listed",
+"இந்த இணையதளத்தின் ஒரு முகவரி பட்டியலில் உள்ளது"
+],
+"blacklist.why.lookalike": [
+"Its name looks alike",
+"இதன் பெயர் ஒத்திருக்கிறது"
+],
+"blacklist.why.same_address": [
+"Uses the same internet address",
+"அதே இணைய முகவரியைப் பயன்படுத்துகிறது"
+],
+"blacklist.why.same_site": [
+"Part of the same website",
+"அதே இணையதளத்தின் பகுதி"
+],
+"campaigns.source.capture": [
+"visit",
+"பார்வையிடல்"
+],
+"campaigns.source.complaint": [
+"complaint revision",
+"புகார்ப் பதிப்பு"
+],
+"campaigns.source.dns": [
+"DNS lookup",
+"DNS தேடல்"
+],
+"campaigns.source.ip_rdap": [
+"address record",
+"முகவரிப் பதிவு"
+],
+"campaigns.source.registration": [
+"registration record",
+"பதிவுத் தகவல்"
+],
+"campaigns.status.actioned": [
+"Actioned",
+"நடவடிக்கை எடுக்கப்பட்டது"
+],
+"campaigns.status.closed": [
+"Closed",
+"மூடப்பட்டது"
+],
+"campaigns.status.open": [
+"Open",
+"திறந்தது"
+],
+"case.action.accept": [
+"Accept the AI classification",
+"AI வகைப்பாட்டை ஏற்கவும்"
+],
+"case.action.add_remark": [
+"Add a remark only",
+"குறிப்பு மட்டும் சேர்க்கவும்"
+],
+"case.action.mark_benign_false_positive": [
+"Mark as benign / false positive",
+"தீங்கற்றது / தவறான எச்சரிக்கை எனக் குறிக்கவும்"
+],
+"case.action.modify": [
+"Modify the AI classification",
+"AI வகைப்பாட்டை மாற்றவும்"
+],
+"case.action.record_evidence": [
+"Evidence added",
+"ஆதாரம் சேர்க்கப்பட்டது"
+],
+"case.action.reject": [
+"Reject the AI classification",
+"AI வகைப்பாட்டை நிராகரிக்கவும்"
+],
+"case.action.requires_further_examination": [
+"Requires further examination",
+"மேலும் ஆய்வு தேவை"
+],
+"case.action.select_other_category": [
+"Select another category",
+"வேறு வகையைத் தேர்ந்தெடுக்கவும்"
+],
+"case.kind.found": [
+"Red flags",
+"எச்சரிக்கைகள்"
+],
+"case.kind.not_applicable": [
+"Does not apply",
+"பொருந்தாது"
+],
+"case.kind.not_found": [
+"Checked, not found",
+"சரிபார்த்ததில் இல்லை"
+],
+"case.kind.unknown": [
+"Could not check",
+"சரிபார்க்க முடியவில்லை"
+],
+"case.state.ai_proposed": [
+"AI suggestion waits for a person",
+"AI பரிந்துரை ஒருவரின் முடிவுக்குக் காத்திருக்கிறது"
+],
+"case.state.benign_false_positive": [
+"Benign / false positive",
+"தீங்கற்றது / தவறான எச்சரிக்கை"
+],
+"case.state.confirmed": [
+"Confirmed",
+"உறுதி செய்யப்பட்டது"
+],
+"case.state.modified": [
+"Category set by an officer",
+"வகையை அதிகாரி நிர்ணயித்தார்"
+],
+"case.state.needs_examination": [
+"Needs further examination",
+"மேலும் ஆய்வு தேவை"
+],
+"case.state.rejected": [
+"AI suggestion rejected",
+"AI பரிந்துரை நிராகரிக்கப்பட்டது"
+],
+"case.state.under_review": [
+"No decision yet",
+"இன்னும் முடிவு இல்லை"
+],
+"case.visit.again": [
+"Visit the website again",
+"இணையதளத்தை மீண்டும் பார்"
+],
+"case.visit.asked": [
+"Address visited",
+"பார்த்த முகவரி"
+],
+"case.visit.blocked": [
+"Requests blocked by THADAM",
+"THADAM தடுத்த கோரிக்கைகள்"
+],
+"case.visit.blocked_none": [
+"None",
+"எதுவும் இல்லை"
+],
+"case.visit.files": [
+"Stored files",
+"சேமிக்கப்பட்ட கோப்புகள்"
+],
+"case.visit.final": [
+"Final address",
+"இறுதி முகவரி"
+],
+"case.visit.hops": [
+"Redirects",
+"திசைமாற்றங்கள்"
+],
+"case.visit.http": [
+"HTTP status",
+"HTTP நிலை"
+],
+"case.visit.kind.dom_html": [
+"Page code (HTML)",
+"பக்கக் குறியீடு (HTML)"
+],
+"case.visit.kind.har": [
+"Network log (HAR)",
+"வலைப் பதிவு (HAR)"
+],
+"case.visit.kind.screenshot": [
+"Picture of the page",
+"பக்கத்தின் படம்"
+],
+"case.visit.kind.visible_text": [
+"Text on the page",
+"பக்கத்தில் உள்ள உரை"
+],
+"case.visit.no_shot": [
+"No screenshot: the visit did not reach a page.",
+"திரைப்பிடிப்பு இல்லை: பார்வை எந்தப் பக்கத்தையும் அடையவில்லை."
+],
+"case.visit.none": [
+"This website has not been visited yet.",
+"இந்த இணையதளம் இன்னும் பார்க்கப்படவில்லை."
+],
+"case.visit.outcome": [
+"Result",
+"முடிவு"
+],
+"case.visit.page_title": [
+"Page title",
+"பக்கத் தலைப்பு"
+],
+"case.visit.pick": [
+"Visit to show",
+"காட்ட வேண்டிய பார்வை"
+],
+"case.visit.shot_alt": [
+"Screenshot of {{url}}",
+"{{url}} இன் திரைப்பிடிப்பு"
+],
+"case.visit.time": [
+"Time",
+"நேரம்"
+],
+"case.visit.waiting": [
+"A visit is waiting to run.",
+"ஒரு பார்வை நடக்கக் காத்திருக்கிறது."
+],
+"ci.facts.amount": [
+"Amount lost",
+"இழந்த தொகை"
+],
+"ci.facts.category": [
+"Category",
+"வகை"
+],
+"ci.facts.first": [
+"First seen in THADAM",
+"THADAM இல் முதலில் கண்டது"
+],
+"ci.facts.mobile": [
+"Complainant's mobile (masked)",
+"புகார்தாரர் கைபேசி (மறைக்கப்பட்டது)"
+],
+"ci.facts.place": [
+"Police station",
+"காவல் நிலையம்"
+],
+"ci.facts.status": [
+"NCRP status",
+"NCRP நிலை"
+],
+"ci.facts.title": [
+"Complaint details",
+"புகார் விவரங்கள்"
+],
+"ci.facts.when": [
+"When",
+"எப்போது"
+],
+"ci.facts.when_v": [
+"Complaint {{complaint}} · incident {{incident}}",
+"புகார் {{complaint}} · சம்பவம் {{incident}}"
+],
+"ci.ids.g.contact": [
+"Contacts",
+"தொடர்புகள்"
+],
+"ci.ids.g.money": [
+"Money went to",
+"பணம் சென்ற இடம்"
+],
+"ci.ids.g.own": [
+"The complainant's own",
+"புகார்தாரருடையவை"
+],
+"ci.ids.g.web": [
+"Websites",
+"இணையதளங்கள்"
+],
+"ci.sus.ask": [
+"As the file gave them. Opening them is recorded in the activity log.",
+"கோப்பில் உள்ளபடி. திறப்பது செயல்பாட்டுப் பதிவில் சேர்க்கப்படும்."
+],
+"ci.sus.audit": [
+"This opening was recorded in the activity log.",
+"இந்தத் திறப்பு செயல்பாட்டுப் பதிவில் சேர்க்கப்பட்டது."
+],
+"ci.sus.crypto": [
+"Crypto transfers",
+"கிரிப்டோ பரிமாற்றங்கள்"
+],
+"ci.sus.f.suspect_bank_account": [
+"Bank account",
+"வங்கிக் கணக்கு"
+],
+"ci.sus.f.suspect_email": [
+"E-mail",
+"மின்னஞ்சல்"
+],
+"ci.sus.f.suspect_ifsc": [
+"IFSC",
+"IFSC குறியீடு"
+],
+"ci.sus.f.suspect_mobile": [
+"Mobile",
+"கைபேசி"
+],
+"ci.sus.f.suspect_name": [
+"Name",
+"பெயர்"
+],
+"ci.sus.f.suspect_social_handle": [
+"Social media",
+"சமூக ஊடகம்"
+],
+"ci.sus.f.suspect_upi_id": [
+"UPI ID",
+"UPI அடையாளம்"
+],
+"ci.sus.f.suspect_wallet_id": [
+"Wallet",
+"வாலட்"
+],
+"ci.sus.f.suspect_website_url": [
+"Website",
+"இணையதளம்"
+],
+"ci.sus.f.transaction_date_raw": [
+"Transaction date",
+"பரிமாற்ற நாள்"
+],
+"ci.sus.f.transaction_id": [
+"Transaction ID",
+"பரிமாற்ற எண்"
+],
+"ci.sus.k.account_last4": [
+"Account ends",
+"கணக்கின் கடைசி இலக்கங்கள்"
+],
+"ci.sus.k.amount": [
+"Amount",
+"தொகை"
+],
+"ci.sus.k.asset": [
+"Asset",
+"சொத்து"
+],
+"ci.sus.k.bank": [
+"Bank",
+"வங்கி"
+],
+"ci.sus.k.card_first_six": [
+"Card starts",
+"அட்டையின் முதல் இலக்கங்கள்"
+],
+"ci.sus.k.card_last_four": [
+"Card ends",
+"அட்டையின் கடைசி இலக்கங்கள்"
+],
+"ci.sus.k.country_code": [
+"Country",
+"நாடு"
+],
+"ci.sus.k.current_value_inr": [
+"Value (₹)",
+"மதிப்பு (₹)"
+],
+"ci.sus.k.date": [
+"Date",
+"நாள்"
+],
+"ci.sus.k.document_type": [
+"Document",
+"ஆவணம்"
+],
+"ci.sus.k.id_number": [
+"ID number",
+"அடையாள எண்"
+],
+"ci.sus.k.identifier": [
+"Identifier",
+"அடையாளங்காட்டி"
+],
+"ci.sus.k.mode": [
+"Mode",
+"முறை"
+],
+"ci.sus.k.name": [
+"Name",
+"பெயர்"
+],
+"ci.sus.k.network": [
+"Network",
+"நெட்வொர்க்"
+],
+"ci.sus.k.platform": [
+"Platform",
+"தளம்"
+],
+"ci.sus.k.quantity": [
+"Quantity",
+"அளவு"
+],
+"ci.sus.k.receiver_wallet": [
+"Receiving wallet",
+"பெற்ற வாலட்"
+],
+"ci.sus.k.reference_no": [
+"Reference",
+"குறிப்பு எண்"
+],
+"ci.sus.k.sender_wallet_last4": [
+"Sender wallet ends",
+"அனுப்பிய வாலட்டின் கடைசி இலக்கங்கள்"
+],
+"ci.sus.k.suspect_exchange": [
+"Suspect's exchange",
+"சந்தேக நபரின் பரிமாற்றகம்"
+],
+"ci.sus.k.transaction_hash": [
+"Transaction hash",
+"பரிமாற்ற ஹாஷ்"
+],
+"ci.sus.k.transaction_id": [
+"Transaction ID",
+"பரிமாற்ற எண்"
+],
+"ci.sus.k.transfer_amount_inr": [
+"Amount (₹)",
+"தொகை (₹)"
+],
+"ci.sus.k.victim_exchange": [
+"Complainant's exchange",
+"புகார்தாரரின் பரிமாற்றகம்"
+],
+"ci.sus.k.vpa_handle": [
+"UPI handle",
+"UPI பெயர்"
+],
+"ci.sus.k.wallet": [
+"Wallet",
+"வாலட்"
+],
+"ci.sus.payments": [
+"Payments",
+"பணப் பரிமாற்றங்கள்"
+],
+"ci.sus.platforms": [
+"Platforms",
+"தளங்கள்"
+],
+"ci.sus.show": [
+"Show suspect details",
+"சந்தேக நபர் விவரங்களைக் காட்டு"
+],
+"ci.sus.suspects": [
+"Suspects named",
+"குறிப்பிட்ட சந்தேக நபர்கள்"
+],
+"ci.sus.title": [
+"Suspect and payment details",
+"சந்தேக நபர், பணப் பரிமாற்ற விவரங்கள்"
+],
+"ci.sus.warning": [
+"These details may be wrong or name people who did nothing. Do not copy them outside THADAM.",
+"இந்த விவரங்கள் தவறாக இருக்கலாம் அல்லது தவறு செய்யாதவர்களைக் குறிப்பிடலாம். THADAM க்கு வெளியே நகலெடுக்க வேண்டாம்."
+],
+"family.domain_infrastructure": [
+"Domain and infrastructure",
+"டொமைன் மற்றும் உள்கட்டமைப்பு"
+],
+"family.intelligence_correlation": [
+"Intelligence correlation",
+"தகவல் தொடர்புபடுத்தல்"
+],
+"family.payment": [
+"Payment",
+"பணம் செலுத்துதல்"
+],
+"family.website_content": [
+"Website content",
+"இணையதள உள்ளடக்கம்"
+],
+"footer.human": [
+"Decision support only: an officer verifies every result",
+"முடிவெடுக்க உதவி மட்டுமே: ஒவ்வொரு முடிவையும் ஓர் அதிகாரி சரிபார்க்கிறார்"
+],
+"indicator.bank_account": [
+"Bank account",
+"வங்கிக் கணக்கு"
+],
+"indicator.crypto_wallet": [
+"Crypto wallet",
+"கிரிப்டோ பணப்பை"
+],
+"indicator.domain": [
+"Domain",
+"டொமைன்"
+],
+"indicator.email": [
+"E-mail",
+"மின்னஞ்சல்"
+],
+"indicator.facebook_profile": [
+"Facebook profile",
+"Facebook சுயவிவரம்"
+],
+"indicator.ifsc": [
+"IFSC",
+"IFSC குறியீடு"
+],
+"indicator.instagram_handle": [
+"Instagram account",
+"Instagram கணக்கு"
+],
+"indicator.ip": [
+"IP address",
+"IP முகவரி"
+],
+"indicator.other_identifier": [
+"Other detail",
+"மற்ற விவரம்"
+],
+"indicator.payment_link": [
+"Payment link",
+"பணம் செலுத்தும் இணைப்பு"
+],
+"indicator.phone": [
+"Phone number",
+"தொலைபேசி எண்"
+],
+"indicator.social_profile_url": [
+"Social media profile",
+"சமூக ஊடக சுயவிவரம்"
+],
+"indicator.telegram_handle": [
+"Telegram account",
+"Telegram கணக்கு"
+],
+"indicator.upi_vpa": [
+"UPI ID",
+"UPI ஐடி"
+],
+"indicator.url": [
+"Web address",
+"இணைய முகவரி"
+],
+"indicator.whatsapp": [
+"WhatsApp number",
+"WhatsApp எண்"
+],
+"monitoring.level.high": [
+"High",
+"அதிகம்"
+],
+"monitoring.level.low": [
+"Low",
+"குறைவு"
+],
+"monitoring.level.medium": [
+"Medium",
+"நடுத்தரம்"
+],
+"monitoring.tier.daily": [
+"Every day",
+"ஒவ்வொரு நாளும்"
+],
+"monitoring.tier.hourly": [
+"Every hour",
+"ஒவ்வொரு மணி நேரமும்"
+],
+"monitoring.tier.weekly": [
+"Every week",
+"ஒவ்வொரு வாரமும்"
+],
+"outcome.access_denied": [
+"Access denied",
+"அணுகல் மறுக்கப்பட்டது"
+],
+"outcome.account_suspended": [
+"Account suspended",
+"கணக்கு இடைநிறுத்தப்பட்டது"
+],
+"outcome.blocked_by_safety_guard": [
+"Blocked by the safety guard",
+"பாதுகாப்புக் காவல் தடுத்தது"
+],
+"outcome.captcha_bot_protection": [
+"CAPTCHA/bot protection",
+"CAPTCHA/பாட் பாதுகாப்பு"
+],
+"outcome.dns_resolution_failure": [
+"DNS resolution failure",
+"DNS தேடல் தோல்வி"
+],
+"outcome.domain_expired": [
+"Domain expired",
+"டொமைன் காலாவதியானது"
+],
+"outcome.error_other": [
+"Other error",
+"பிற பிழை"
+],
+"outcome.geo_blocked": [
+"Geo-blocked (suspected)",
+"புவியியல் தடை (சந்தேகம்)"
+],
+"outcome.login_required": [
+"Login required",
+"உள்நுழைவு தேவை"
+],
+"outcome.not_attempted_offline": [
+"Not attempted (offline)",
+"முயற்சிக்கவில்லை (இணையம் இல்லை)"
+],
+"outcome.page_unavailable": [
+"Page unavailable",
+"பக்கம் கிடைக்கவில்லை"
+],
+"outcome.private_profile": [
+"Private profile",
+"தனிப்பட்ட சுயவிவரம்"
+],
+"outcome.skipped_allow_listed": [
+"Skipped (allow-listed)",
+"தவிர்க்கப்பட்டது (அனுமதிப் பட்டியல்)"
+],
+"outcome.success": [
+"Success",
+"வெற்றி"
+],
+"outcome.timeout": [
+"Timeout",
+"நேரம் முடிந்தது"
+],
+"payment.by.dom": [
+"Page code",
+"பக்கக் குறியீடு"
+],
+"payment.by.ocr": [
+"Picture (OCR)",
+"படம் (OCR)"
+],
+"payment.by.qr": [
+"QR code",
+"QR குறியீடு"
+],
+"payment.by.request": [
+"Page requests",
+"பக்கக் கோரிக்கைகள்"
+],
+"payment.by.text": [
+"Page text",
+"பக்க உரை"
+],
+"payment.p.anonymous": [
+"Anonymous Payment Indicator",
+"அநாமதேயக் கட்டணக் குறியீடு"
+],
+"payment.p.beneficiary": [
+"Beneficiary Information",
+"பெறுநர் விவரம்"
+],
+"payment.p.explanation": [
+"AI Explanation",
+"AI விளக்கம்"
+],
+"payment.p.gateway_domain": [
+"Gateway Domain",
+"நுழைவாயில் டொமைன்"
+],
+"payment.p.human": [
+"Human Verification",
+"மனிதச் சரிபார்ப்பு"
+],
+"payment.p.illegal_gateway": [
+"Illegal/Unauthorised Gateway Indicator",
+"சட்டவிரோத/அனுமதியற்ற நுழைவாயில் குறியீடு"
+],
+"payment.p.payment_gateway": [
+"Payment Gateway",
+"கட்டண நுழைவாயில்"
+],
+"payment.p.payment_mode": [
+"Payment Mode",
+"கட்டண முறை"
+],
+"payment.p.red_flags": [
+"Number of Payment Red Flags",
+"கட்டண எச்சரிக்கைகளின் எண்ணிக்கை"
+],
+"payment.p.risk_pct": [
+"Payment Risk Percentage",
+"கட்டண ஆபத்து சதவீதம்"
+],
+"payment.p.suspicious": [
+"Suspicious Payment Indicator",
+"சந்தேகக் கட்டணக் குறியீடு"
+],
+"payment.value.Bank Transfer": [
+"Bank Transfer",
+"வங்கிப் பரிமாற்றம்"
+],
+"payment.value.Card": [
+"Card",
+"அட்டை"
+],
+"payment.value.Confirmed": [
+"Confirmed",
+"உறுதி செய்யப்பட்டது"
+],
+"payment.value.Crypto": [
+"Crypto",
+"கிரிப்டோ"
+],
+"payment.value.Gateway": [
+"Gateway",
+"நுழைவாயில்"
+],
+"payment.value.Identified": [
+"Identified",
+"அடையாளம் காணப்பட்டது"
+],
+"payment.value.No": [
+"No",
+"இல்லை"
+],
+"payment.value.None found": [
+"None found",
+"எதுவும் இல்லை"
+],
+"payment.value.Not Identified": [
+"Not Identified",
+"அடையாளம் காணப்படவில்லை"
+],
+"payment.value.Not Visible": [
+"Not Visible",
+"தெரியவில்லை (பக்கத்தில் இல்லை)"
+],
+"payment.value.Not applicable": [
+"Not applicable",
+"பொருந்தாது"
+],
+"payment.value.Not available": [
+"Not available",
+"கிடைக்கவில்லை"
+],
+"payment.value.Not enough data": [
+"Not enough data",
+"போதிய தரவு இல்லை"
+],
+"payment.value.Other": [
+"Other",
+"பிற"
+],
+"payment.value.Pending": [
+"Pending",
+"நிலுவையில்"
+],
+"payment.value.Rejected": [
+"Rejected",
+"நிராகரிக்கப்பட்டது"
+],
+"payment.value.Requires Verification": [
+"Requires Verification",
+"சரிபார்ப்பு தேவை"
+],
+"payment.value.Unknown": [
+"Unknown",
+"தெரியவில்லை"
+],
+"payment.value.Visible": [
+"Visible",
+"தெரிகிறது"
+],
+"payment.value.Yes": [
+"Yes",
+"ஆம்"
+],
+"profile.state.found": [
+"Found",
+"கண்டறியப்பட்டது"
+],
+"profile.state.not_applicable": [
+"Does not apply",
+"பொருந்தாது"
+],
+"profile.state.not_found": [
+"Checked, not found",
+"சரிபார்த்தது, இல்லை"
+],
+"profile.state.unknown": [
+"Unknown",
+"தெரியவில்லை"
+],
+"ps_field.AI Confidence": [
+"AI Confidence",
+"AI நம்பிக்கை அளவு"
+],
+"ps_field.ASN": [
+"ASN",
+"வலைப்பின்னல் எண்"
+],
+"ps_field.Abuse contact email": [
+"Abuse contact email",
+"முறைகேடு புகார் மின்னஞ்சல்"
+],
+"ps_field.Action Recommended": [
+"Action Recommended",
+"பரிந்துரைக்கப்படும் நடவடிக்கை"
+],
+"ps_field.Anonymous Transfer": [
+"Anonymous Transfer",
+"அடையாளமற்ற பணப் பரிமாற்றம்"
+],
+"ps_field.Blacklist Source": [
+"Blacklist Source",
+"கருப்புப் பட்டியல் மூலம்"
+],
+"ps_field.Blacklist Status": [
+"Blacklist Status",
+"கருப்புப் பட்டியல் நிலை"
+],
+"ps_field.CDN/proxy information, where available": [
+"CDN/proxy information, where available",
+"CDN / ப்ராக்ஸி தகவல் (இருந்தால்)"
+],
+"ps_field.Certificate issuer": [
+"Certificate issuer",
+"சான்றிதழ் வழங்கியவர்"
+],
+"ps_field.Certificate validity": [
+"Certificate validity",
+"சான்றிதழ் செல்லுபடிக் காலம்"
+],
+"ps_field.Complaint ID": [
+"Complaint ID",
+"புகார் எண்"
+],
+"ps_field.DNS information": [
+"DNS information",
+"DNS தகவல்"
+],
+"ps_field.Date/Time": [
+"Date/Time",
+"தேதி / நேரம்"
+],
+"ps_field.Domain": [
+"Domain",
+"டொமைன்"
+],
+"ps_field.Domain Age": [
+"Domain Age",
+"டொமைன் வயது"
+],
+"ps_field.Domain creation date": [
+"Domain creation date",
+"டொமைன் உருவாக்கப்பட்ட தேதி"
+],
+"ps_field.Domain expiry date": [
+"Domain expiry date",
+"டொமைன் காலாவதியாகும் தேதி"
+],
+"ps_field.Domain registrar": [
+"Domain registrar",
+"டொமைன் பதிவாளர்"
+],
+"ps_field.Domain status": [
+"Domain status",
+"டொமைன் நிலை"
+],
+"ps_field.Evidence Available": [
+"Evidence Available",
+"சான்று உள்ளதா"
+],
+"ps_field.Final URL": [
+"Final URL",
+"இறுதி இணைய முகவரி"
+],
+"ps_field.Fraud Type": [
+"Fraud Type",
+"மோசடி வகை"
+],
+"ps_field.Historical DNS/IP information, where authorised sources are available": [
+"Historical DNS/IP information, where authorised sources are available",
+"முந்தைய DNS/IP தகவல் (அனுமதிக்கப்பட்ட மூலங்கள் இருந்தால்)"
+],
+"ps_field.Hosting provider/organisation": [
+"Hosting provider/organisation",
+"ஹோஸ்டிங் நிறுவனம்"
+],
+"ps_field.Hosting/IP": [
+"Hosting/IP",
+"ஹோஸ்டிங் / IP"
+],
+"ps_field.Human Verification": [
+"Human Verification",
+"அதிகாரி சரிபார்ப்பு"
+],
+"ps_field.Legal/contact email, where available": [
+"Legal/contact email, where available",
+"சட்ட / தொடர்பு மின்னஞ்சல் (இருந்தால்)"
+],
+"ps_field.MX records": [
+"MX records",
+"மின்னஞ்சல் சேவையகங்கள்"
+],
+"ps_field.Nameservers": [
+"Nameservers",
+"பெயர் சேவையகங்கள்"
+],
+"ps_field.Payment Gateway": [
+"Payment Gateway",
+"கட்டண வழி"
+],
+"ps_field.Payment Mode": [
+"Payment Mode",
+"கட்டண முறை"
+],
+"ps_field.Payment Red Flags": [
+"Payment Red Flags",
+"கட்டண எச்சரிக்கைகள்"
+],
+"ps_field.Red-Flag Percentage": [
+"Red-Flag Percentage",
+"எச்சரிக்கை விழுக்காடு"
+],
+"ps_field.Registration details": [
+"Registration details",
+"பதிவு விவரங்கள்"
+],
+"ps_field.Resolved IP address": [
+"Resolved IP address",
+"IP முகவரி"
+],
+"ps_field.Reviewer Remarks": [
+"Reviewer Remarks",
+"மதிப்பாய்வாளர் குறிப்புகள்"
+],
+"ps_field.Risk Level": [
+"Risk Level",
+"ஆபத்து நிலை"
+],
+"ps_field.SSL/TLS certificate information": [
+"SSL/TLS certificate information",
+"SSL/TLS சான்றிதழ் தகவல்"
+],
+"ps_field.Suspicious Payment Indicator": [
+"Suspicious Payment Indicator",
+"சந்தேகத்திற்குரிய கட்டண அறிகுறி"
+],
+"ps_field.URL": [
+"URL",
+"இணைய முகவரி"
+],
+"ps_field.Website Red Flags": [
+"Website Red Flags",
+"இணையதள எச்சரிக்கைகள்"
+],
+"ps_field.Website Type": [
+"Website Type",
+"இணையதள வகை"
+],
+"risk.level.critical": [
+"Critical",
+"மிக அதிகம்"
+],
+"risk.level.high": [
+"High",
+"அதிகம்"
+],
+"risk.level.low": [
+"Low",
+"குறைவு"
+],
+"risk.level.medium": [
+"Medium",
+"நடுத்தரம்"
+],
+"risk.no_level": [
+"Not enough checked",
+"போதுமான அளவு சரிபார்க்கப்படவில்லை"
+],
+"risk.none_filter": [
+"Not scored or not enough checked",
+"மதிப்பிடப்படவில்லை அல்லது போதுமான அளவு சரிபார்க்கப்படவில்லை"
+],
+"risk.not_enough": [
+"Not enough data",
+"போதிய தரவு இல்லை"
+],
+"risk.not_scored": [
+"Not scored yet",
+"இன்னும் மதிப்பிடப்படவில்லை"
+],
+"role_of.evidence_link": [
+"Link to evidence",
+"ஆதாரத்திற்கான இணைப்பு"
+],
+"role_of.legitimate_reference": [
+"Genuine site or number",
+"உண்மையான தளம் அல்லது எண்"
+],
+"role_of.payment_destination": [
+"Money was sent here",
+"பணம் அனுப்பப்பட்ட இடம்"
+],
+"role_of.scam_contact": [
+"Scam contact",
+"மோசடித் தொடர்பு"
+],
+"role_of.scam_site": [
+"Scam website",
+"மோசடி இணையதளம்"
+],
+"role_of.unknown": [
+"Unknown",
+"தெரியவில்லை"
+],
+"role_of.victim_own": [
+"The complainant's own",
+"புகார்தாரருடையது"
+],
+"site.links.caption": [
+"Links of {{name}}",
+"{{name}} இன் இணைப்புகள்"
+],
+"site.links.hidden_one": [
+"{{count}} weak link hidden.",
+"{{count}} பலவீனமான இணைப்பு மறைக்கப்பட்டுள்ளது."
+],
+"site.links.hidden_other": [
+"{{count}} weak links hidden.",
+"{{count}} பலவீனமான இணைப்புகள் மறைக்கப்பட்டுள்ளன."
+],
+"site.links.more_one": [
+"{{count}} more is in the table.",
+"மேலும் {{count}} அட்டவணையில் உள்ளது."
+],
+"site.links.more_other": [
+"{{count}} more are in the table.",
+"மேலும் {{count}} அட்டவணையில் உள்ளன."
+],
+"site.links.none": [
+"No link to another website was found.",
+"வேறு இணையதளத்துடன் இணைப்பு எதுவும் காணப்படவில்லை."
+],
+"site.links.note": [
+"A strong link (same payment ID, same contact, a redirect) is a lead that both are run together. A weak link (same server, same registrar) is common and proves nothing on its own.",
+"வலுவான இணைப்பு (ஒரே பணம் செலுத்தும் அடையாளம், ஒரே தொடர்பு, திசைதிருப்பல்) இரண்டும் சேர்ந்து நடத்தப்படுகின்றன என்பதற்கான துப்பு. பலவீனமான இணைப்பு (ஒரே சர்வர், ஒரே பதிவாளர்) பொதுவானது, தனியாக எதையும் நிரூபிக்காது."
+],
+"site.links.only_weak": [
+"Only weak links were found. Tick Show weak links to see them.",
+"பலவீனமான இணைப்புகள் மட்டுமே காணப்பட்டன. அவற்றைக் காண பலவீனமான இணைப்புகளையும் காட்டு என்பதைத் தேர்வு செய்யவும்."
+],
+"site.links.other": [
+"Other website",
+"பிற இணையதளம்"
+],
+"site.links.picture": [
+"Picture",
+"படம்"
+],
+"site.links.proof": [
+"What they share",
+"பகிர்ந்து கொள்வது"
+],
+"site.links.show_weak": [
+"Show weak links",
+"பலவீனமான இணைப்புகளையும் காட்டு"
+],
+"site.links.since": [
+"Since",
+"முதல்"
+],
+"site.links.strength": [
+"Strength",
+"வலிமை"
+],
+"site.links.strong": [
+"strong",
+"வலுவானது"
+],
+"site.links.sum_one": [
+"{{count}} linked website, {{strong}} by a strong link.",
+"{{count}} இணைந்த இணையதளம், {{strong}} வலுவான இணைப்பால்."
+],
+"site.links.sum_other": [
+"{{count}} linked websites, {{strong}} by a strong link.",
+"{{count}} இணைந்த இணையதளங்கள், {{strong}} வலுவான இணைப்பால்."
+],
+"site.links.table": [
+"Table",
+"அட்டவணை"
+],
+"site.links.type": [
+"Link",
+"இணைப்பு"
+],
+"site.links.views": [
+"How to show the links",
+"இணைப்புகளைக் காட்டும் முறை"
+],
+"site.links.weak": [
+"weak",
+"பலவீனமானது"
+],
+"status_label.blacklisted": [
+"Blacklisted",
+"தடைப்பட்டியலில் உள்ளது"
+],
+"status_label.new": [
+"New",
+"புதியது"
+],
+"status_label.previously_actioned": [
+"Previously actioned",
+"முன்பே நடவடிக்கை எடுக்கப்பட்டது"
+],
+"status_label.previously_reported": [
+"Previously reported",
+"முன்பே புகார் வந்தது"
+],
+"status_label.under_monitoring": [
+"Under monitoring",
+"கண்காணிப்பில் உள்ளது"
+],
+"status_label.whitelisted_benign": [
+"Allow-listed",
+"அனுமதிப் பட்டியலில் உள்ளது"
+],
+"steps.again": [
+"Change the decision",
+"முடிவை மாற்று"
+],
+"steps.check": [
+"Website check",
+"இணையதளச் சரிபார்ப்பு"
+],
+"steps.decide": [
+"Your decision",
+"உங்கள் முடிவு"
+],
+"steps.differ": [
+"The address and the domain of this website were decided differently. A new decision here replaces both.",
+"இந்த இணையதளத்தின் முகவரிக்கும் டொமைனுக்கும் வெவ்வேறு முடிவுகள் உள்ளன. இங்கே எடுக்கும் புதிய முடிவு இரண்டுக்கும் பொருந்தும்."
+],
+"steps.found": [
+"Scam details found",
+"கண்டறிந்த மோசடி விவரங்கள்"
+],
+"steps.full": [
+"See the full check",
+"முழுச் சரிபார்ப்பைப் பார்"
+],
+"steps.happened": [
+"What happened",
+"என்ன நடந்தது"
+],
+"steps.no_flags": [
+"No red flag was found in the checks done so far. That does not mean the website is safe.",
+"இதுவரை செய்த சரிபார்ப்புகளில் அபாய அறிகுறி இல்லை. இணையதளம் பாதுகாப்பானது என்று பொருள் அல்ல."
+],
+"steps.no_site": [
+"This complaint names no website, so there is nothing to decide. If one was missed, add it in step 2.",
+"இந்தப் புகாரில் இணையதளம் இல்லை; எனவே முடிவெடுக்க எதுவும் இல்லை. ஏதேனும் விடுபட்டிருந்தால் படி 2-இல் சேர்க்கவும்."
+],
+"steps.not_checked": [
+"This website has not been checked yet. That does not mean it is safe.",
+"இந்த இணையதளம் இன்னும் சரிபார்க்கப்படவில்லை. அது பாதுகாப்பானது என்று பொருள் அல்ல."
+],
+"steps.not_visited": [
+"THADAM has not visited this website.",
+"THADAM இந்த இணையதளத்தைப் பார்க்கவில்லை."
+],
+"steps.reasons": [
+"Strongest reasons",
+"முக்கியக் காரணங்கள்"
+],
+"steps.shot_error": [
+"The picture could not be loaded.",
+"படத்தை ஏற்ற முடியவில்லை."
+],
+"steps.shot_none": [
+"No picture. Result of the visit: {{why}}",
+"படம் இல்லை. பார்வையின் முடிவு: {{why}}"
+],
+"steps.shot_wait": [
+"Loading the picture of the website",
+"இணையதளப் படம் ஏற்றப்படுகிறது"
+],
+"steps.unread": [
+"{{n}} checks could not be done. They count as unknown, not as safe.",
+"{{n}} சரிபார்ப்புகளைச் செய்ய முடியவில்லை. அவை தெரியாதவை; பாதுகாப்பானவை அல்ல."
+],
+"steps.which": [
+"Choose a website",
+"இணையதளத்தைத் தேர்ந்தெடுக்கவும்"
+]
+}

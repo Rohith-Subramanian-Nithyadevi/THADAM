@@ -741,7 +741,11 @@
     "file_too_large": "The file is too large (at most 20 MB).",
     "only_png_jpeg_or_pdf": "Only PNG, JPEG or PDF files can be attached.",
     "empty_file": "The file is empty.",
-    "evidence_not_a_sha256": "A file named in the decision is not a stored file."
+    "evidence_not_a_sha256": "A file named in the decision is not a stored file.",
+    "report_running": "Another report of yours is still being made. Wait for it, or open that complaint and cancel it.",
+    "narrative_not_allowed": "Your role may not open the complaint text.",
+    "already_finished": "The report is already finished.",
+    "not_your_report": "Only the person who asked for this report may cancel it."
   },
   "blacklist": {
     "title": "Blacklist check",
@@ -1493,7 +1497,10 @@
       "next": "Next"
     },
     "info": "About: {{about}}",
-    "again": "Try again"
+    "again": "Try again",
+    "dialog": {
+      "close": "Close"
+    }
   },
   "ci": {
     "open": "Open complaint",
@@ -2402,5 +2409,64 @@
     "Reviewer Remarks": "Reviewer Remarks",
     "Action Recommended": "Action Recommended",
     "Date/Time": "Date/Time"
+  },
+  "creport": {
+    "btn": {
+      "idle": "Generate report",
+      "busy": "Preparing report…",
+      "ready": "Report ready · Download",
+      "error": "Try again"
+    },
+    "say": {
+      "busy": "The report is being prepared.",
+      "ready": "The report is ready to download.",
+      "error": "The report could not be made."
+    },
+    "title": "Report about this complaint",
+    "language": "Language of the report",
+    "text": "Include the complaint text",
+    "text_n": "The text may contain other people's personal details. Including it is recorded in the activity log with your name.",
+    "text_no": "Your role may not open the complaint text, so it cannot be in your report.",
+    "text_none": "This complaint has no text.",
+    "pictures": "Include screenshots and QR pictures",
+    "pictures_n": "Smaller copies are printed. The sealed files are not changed.",
+    "links": "Print suspect links in full",
+    "links_n": "Normally links are written so that nobody opens them by mistake, for example hxxps://site[.]com.",
+    "make": "Make the report",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "change": "Change the choices",
+    "another": "Make another report",
+    "now": {
+      "queued": "Waiting for its turn…",
+      "building": "Collecting the data and checking the stored files…",
+      "rendering": "Making the PDF…"
+    },
+    "leave": "You can close this window. The button shows when the report is ready.",
+    "done": "Report {{ref}} is ready.",
+    "pages": "{{n}} pages",
+    "download": "Download PDF",
+    "tab": "Open in new tab",
+    "tab_failed": "The report could not be opened. Download it instead.",
+    "warn": {
+      "logo_missing": "Report created without the Wing logo (file not found).",
+      "integrity_failed": "A stored file did not pass its check. The report says which one. Tell your administrator."
+    },
+    "err": {
+      "convert_timeout": "Making the PDF took longer than 60 seconds, so it was stopped. Try again.",
+      "convert_failed": "The PDF could not be made. Try again.",
+      "build_failed": "The data for the report could not be collected. Try again.",
+      "stopped": "The work stopped twice before the report was finished. Try again, or tell your administrator.",
+      "data_damaged": "The stored data of this report was damaged. Try again.",
+      "complaint_not_found": "This complaint cannot be shown now. It may be practice data that is only shown in Lab mode."
+    },
+    "earlier": "Earlier reports",
+    "none": "No report has been made for this complaint yet.",
+    "officers": "Only for analysts and reviewers",
+    "page": {
+      "title": "Complaint reports",
+      "what": "The newest reports made with the Generate report button on a complaint. Each download is written to the activity log.",
+      "none": "No complaint report has been made yet. Open a complaint and press Generate report."
+    }
   }
 }
