@@ -1,7 +1,7 @@
 // The report button (F30, F30b; DECISIONS C68, C69). Standalone on purpose: the ordinary Button stays as it is, and no other button
 // may glow (written exception to the rule "no gradients, no glow").
 // - variant glow: the one important action of a screen, used once: "Generate all reports".
-// - variant quiet: table rows. A plain border; the amber ring comes with hover, focus, making and ready, the soft glow only with
+// - variant quiet: table rows. A plain border; the gold ring comes with hover, focus, making and ready, the soft glow only with
 //   hover and focus. So at rest one element on the screen glows, also when 25 rows are ready.
 // The label says the state in words; the glow only adds to it. All motion is in GlowButton.module.css and stops when the
 // system asks for less motion or the tab is not visible.
@@ -19,7 +19,7 @@ const ICONS: Record<GlowState, string> = {
   error: 'M16 10a6 6 0 1 1-1.8-4.3M16 3v4h-4',
 }
 
-/** `look` a = graphite with an amber ring (the owner's choice, 24 Dec 2026), b = solid amber. */
+/** `look` a = navy with a gold ring (deck theme; the shape is the owner's choice of 24 Dec 2026), b = solid gold. */
 export function GlowButton({ state, onClick, look = 'a', variant = 'glow', size = 'default', waiting = false, label, name, say }: {
   state: GlowState; onClick: () => void; look?: 'a' | 'b'; variant?: 'glow' | 'quiet'; size?: 'default' | 'compact'
   /** Asked for, but its turn has not come: the same as busy, without movement. */

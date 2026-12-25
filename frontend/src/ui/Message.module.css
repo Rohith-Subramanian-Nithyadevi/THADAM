@@ -1,6 +1,6 @@
 .msg { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); border: 1px solid; border-radius: var(--radius-field);
   line-height: 1.5; margin: var(--s-3) 0 0; }
-.mark { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; color: #fff; }
+.mark { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; color: var(--color-surface); }
 .body { min-width: 0; overflow-wrap: anywhere; }
 .error { color: var(--st-bad-ink); background: var(--st-bad-bg); border-color: var(--st-bad-line); }
 .error .mark { background: var(--st-bad-ink); }

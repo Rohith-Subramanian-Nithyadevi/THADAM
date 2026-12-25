@@ -1,4 +1,4 @@
-/* F30: the only glowing control. A round sweep of amber sits behind an inset face, so only a 2 px ring of it shows; a blurred copy
+/* F30: the only glowing control. A round sweep of gold sits behind an inset face, so only a 2 px ring of it shows; a blurred copy
    behind makes the glow. Only transform and opacity ever move. Sizes in em, so A / A+ / A++ scale it. */
 .wrap { position: relative; display: inline-flex; } /* holds the spoken text too, or a scrolling table would widen the page */
 .glow {
