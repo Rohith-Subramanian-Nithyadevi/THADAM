@@ -1,6 +1,6 @@
 /* Stage 4 screens: one daily file (BatchPage) and the Complaint Intelligence layer (ComplaintPage). C48-C50 look:
-   white cards, 1px lines, navy only for the current place and primary actions; group colours of highlights are
-   light fills with a coloured underline, never red/amber/green (those are kept for risk and status). */
+   white cards, 1px lines, navy only for the current place and primary actions; a scam detail in
+   the complaint text stands on the deck's marker colour, and the line under it tells the groups apart. */
 .page { display: flex; flex-direction: column; gap: var(--s-4); }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--s-3); }
 /* Previous / Next and the report button stay together at the right edge, also on a line of their own. */
@@ -24,10 +24,10 @@
 
 /* complaint text */
 .text { white-space: pre-wrap; line-height: 1.7; max-height: 28rem; overflow: auto; }
-.mark { background: var(--color-surface-2); color: inherit; padding: 0 1px; border-bottom: 2px solid var(--color-line-strong);
+.mark { background: var(--marker); color: var(--color-text); padding: 1px 2px; border-bottom: 2px solid var(--color-line-strong);
   cursor: pointer; scroll-margin: 4rem; }
-.g_web { border-bottom-color: var(--color-primary); background: var(--color-primary-tint); }
-.g_money { border-bottom-style: double; border-bottom-width: 3px; border-bottom-color: var(--color-text); background: var(--color-surface-3); }
+.g_web { border-bottom-color: var(--color-primary); }
+.g_money { border-bottom-style: double; border-bottom-width: 3px; border-bottom-color: var(--color-text); }
 .g_contact { border-bottom-color: var(--color-text-2); }
 .g_own { border-bottom-style: dashed; }
 .mark[data-on] { outline: 2px solid var(--color-focus); outline-offset: 1px; }

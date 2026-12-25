@@ -1,49 +1,63 @@
-/* The Dashboard (redesign 22 Dec): one thing to do first, four numbers, then the list. One level of box only. */
+/* The Dashboard ("Quiet cards", the owner's sample A, in the deck colours): one thing to do first, four numbers, then the list.
+   White surfaces with one thin line, and one level of box only. */
 .page { max-width: 1180px; }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 20px; margin-bottom: 24px; }
 .head p { margin: 0; color: var(--ink-2); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.first { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 32px; align-items: center; background: var(--navy);
-  color: #fff; border-radius: 16px; padding: 32px 36px; }
-.first[data-tone='bad'] { background: #7a1522; }
-.first p { margin: 0; color: var(--navy-text); }
-.first[data-tone='bad'] p, .first[data-tone='bad'] .parts { color: #fbdcdc; }
-.big { font-size: 30px; line-height: 1.25; letter-spacing: -.01em; margin: 6px 0 12px; overflow-wrap: anywhere; }
-.why { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 10px; }
-.go { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 10px; text-align: center; text-decoration: none; }
-/* Amber: the one thing to do next on this screen. */
-.first .go, .first button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 10px; background: var(--gold); color: var(--on-gold); font-size: 16px; font-weight: 600; }
+/* Start here: the only card with a stripe and the only solid gold button on the screen. */
+.first { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 32px; align-items: center; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r-box); padding: 24px 28px; }
+.first::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--gold); }
+.first[data-tone='bad']::before { background: var(--bad-ink); }
+.first p { margin: 0; color: var(--ink-2); }
+.big { font-size: 24px; line-height: 1.3; font-weight: 700; color: var(--ink); margin: 4px 0 10px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.first[data-tone='bad'] .big { color: var(--bad-ink); }
+.why { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 8px; color: var(--ink-2); }
+.go { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: var(--r-ctl); text-align: center; text-decoration: none; }
+/* Gold: the one thing to do next on this screen. */
+.first .go, .first button { min-height: 48px; padding: 0 24px; border: 0; border-radius: var(--r-ctl); background: var(--gold); color: var(--on-gold); font-size: 16px; font-weight: 600; }
 .first .go:hover, .first button:hover { background: var(--gold-2); color: var(--on-gold); text-decoration: none; }
-.first :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.go2 { composes: go; min-height: 40px; padding: 0 16px; border-radius: 8px; background: var(--surface); color: var(--press); border: 1px solid var(--btn-line); }
-.go2:hover { background: var(--navy-tint); color: var(--press-2); }
-.nums { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 32px 0 36px; padding: 0; }
-.nums li { padding: 0 20px; border-left: 1px solid #cfcfd4; }
-.nums li:first-child { padding-left: 0; border-left: 0; }
-.nums a, .nums div { display: block; min-height: 44px; color: var(--ink); font-weight: 400; text-decoration: none; }
-.nums b { display: block; font-size: 38px; line-height: 1.15; color: var(--navy); font-variant-numeric: tabular-nums; }
-.nums a:hover span { color: var(--press); text-decoration: underline; }
-.two { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 40px; align-items: start; }
-.two h2 { margin: 0 0 12px; }
-.two aside section { margin-bottom: 28px; }
-.two aside p { margin: 0 0 6px; overflow-wrap: anywhere; }
-.list { list-style: none; margin: 0 0 14px; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.list li + li { border-top: 1px solid var(--sand-2); }
-.list a { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 120px; gap: 6px 16px; align-items: center; padding: 14px 20px; min-height: 44px; color: var(--ink); font-weight: 400; text-decoration: none; }
+.go2 { composes: go; min-height: 40px; padding: 0 16px; background: var(--surface); color: var(--press); border: 1px solid var(--btn-line); }
+.go2:hover { background: var(--navy-tint); color: var(--press-2); text-decoration: none; }
+
+/* Four numbers in one card, a thin line between them. The label stands above its number; read aloud the number comes first, as before. */
+.nums { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px 0; padding: 0; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r-box); overflow: hidden; }
+.nums li + li { border-left: 1px solid var(--line); }
+.nums a, .nums div { display: flex; flex-direction: column-reverse; justify-content: space-between; gap: 4px; height: 100%; min-height: 44px; padding: 16px 20px; color: var(--ink-2);
+  font-size: 15px; line-height: 1.4; font-weight: 400; text-decoration: none; }
+.nums b { font-size: 32px; line-height: 1.15; font-weight: 600; color: var(--navy); font-variant-numeric: tabular-nums; }
+.nums [data-zero] b { color: var(--ink-2); font-weight: 400; }
+.nums a:hover { background: var(--sand-1); } .nums a:hover span { color: var(--press); text-decoration: underline; }
+.nums a:focus-visible { outline-offset: -3px; }
+.over { margin: 24px 0 -8px; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.two h2 { margin: 0 0 8px; font-size: 17px; }
+.two aside { display: grid; gap: 20px; }
+.card, .two aside section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-box); padding: 16px 20px; }
+.two aside p, .card > p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.card + a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; }
+/* Rows on the card itself, not a box in a box. */
+.list { list-style: none; margin: 4px -20px 0; padding: 0; }
+.card:has(> .list:last-child) { padding-bottom: 0; } .card > .list:last-child li:last-child a { border-radius: 0 0 11px 11px; }
+.list li { border-top: 1px solid var(--line); }
+.list a { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 120px; gap: 6px 16px; align-items: center; padding: 10px 20px; min-height: 44px; color: var(--ink); font-weight: 400; text-decoration: none; }
 .list a:hover { background: var(--sand-1); text-decoration: none; }
 .list a:focus-visible { outline-offset: -3px; }
-.list span { overflow-wrap: anywhere; }
+.list span { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .list b { font-weight: 600; }
+.list + a { display: inline-flex; align-items: center; min-height: 44px; }
 .sub { display: block; font-size: 14px; color: var(--ink-2); }
 .parts { margin: 12px 0 0; padding-left: 20px; }
 .two[data-solo] { grid-template-columns: minmax(0, 1fr); }
-.two[data-solo] aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
-@media (max-width: 1000px) { .two { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+.two[data-solo] aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .two { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 @media (max-width: 700px) {
-  .first { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; } .big { font-size: 24px; }
-  .two[data-solo] aside { display: block; }
-  .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 0; }
-  .nums li:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .first { grid-template-columns: minmax(0, 1fr); padding: 20px; } .big { font-size: 21px; }
+  .two[data-solo] aside { grid-template-columns: minmax(0, 1fr); }
+  .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nums li:nth-child(odd) { border-left: 0; } .nums li:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .list a { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
 }
 @media (max-width: 900px) { .go2 { min-height: 44px; } }

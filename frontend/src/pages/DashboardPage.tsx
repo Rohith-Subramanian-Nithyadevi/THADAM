@@ -62,7 +62,7 @@ function Numbers({ items }: { items: { n: number; label: string; to?: string }[]
   return (
     <ul className={s.nums}>
       {items.map(({ n, label, to }) => (
-        <li key={label}>{to ? <Link to={to}><b>{whole(n)}</b> <span>{label}</span></Link> : <div><b>{whole(n)}</b> <span>{label}</span></div>}</li>
+        <li key={label} data-zero={n === 0 || undefined}>{to ? <Link to={to}><b>{whole(n)}</b> <span>{label}</span></Link> : <div><b>{whole(n)}</b> <span>{label}</span></div>}</li>
       ))}
     </ul>
   )
@@ -127,7 +127,7 @@ function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
       <div className={s.two}>
         <div>
           {rest.length > 0 && (
-            <>
+            <section className={s.card} aria-labelledby="d-next">
               <h2 id="d-next">{t('dash.analyst.next')}</h2>
               <ul className={s.list} aria-labelledby="d-next">
                 {rest.map((c) => (
@@ -141,7 +141,7 @@ function Analyst({ d, desk }: { d: CaseDashboard; desk: AnalystDesk }) {
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
           {desk.next.length > 0 && <Link to={q(list, { show: 'to_decide' })}>{t('dash.analyst.all')}</Link>}
         </div>
@@ -187,7 +187,7 @@ function Reviewer({ d, desk }: { d: CaseDashboard; desk: ReviewerDesk }) {
       <div className={s.two} data-solo={top || desk.own_waiting ? undefined : true}>
         <div hidden={!top && !desk.own_waiting}>
           {desk.approvals.length > 0 && (
-            <>
+            <section className={s.card} aria-labelledby="d-wait">
               <h2 id="d-wait">{t('dash.reviewer.list')}</h2>
               <ul className={s.list} aria-labelledby="d-wait">
                 {desk.approvals.map((a) => (
@@ -200,7 +200,7 @@ function Reviewer({ d, desk }: { d: CaseDashboard; desk: ReviewerDesk }) {
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
           {desk.own_waiting > 0 && <p className="small">{t('dash.reviewer.own', { count: desk.own_waiting })}</p>}
         </div>
@@ -233,13 +233,13 @@ function Auditor({ desk }: { desk: AuditorDesk }) {
         <p>{chain ? t('dash.auditor.checked', { n: whole(chain.checked), at: when(chain.at) }) : t('dash.auditor.never_text')}</p>
         {check.isError && <Message tone="error">{t('dash.auditor.failed')}</Message>}
       </First>
-      <h2 style={{ margin: '28px 0 -12px' }}>{t('dash.auditor.week')}</h2>
+      <h2 className={s.over}>{t('dash.auditor.week')}</h2>
       <Numbers items={[
         { n: week.decisions, label: t('dash.auditor.n_decisions') }, { n: week.approvals, label: t('dash.auditor.n_approvals') },
         { n: week.text_opened, label: t('dash.auditor.n_text') }, { n: week.refused, label: t('dash.auditor.n_refused') },
       ]} />
       <div className={s.two}>
-        <div>
+        <div className={s.card}>
           <h2 id="d-files">{t('dash.auditor.files')}</h2>
           {desk.bundles.length === 0 ? <p>{t('dash.auditor.files_none')}</p> : (
             <ul className={s.list} aria-labelledby="d-files">
@@ -285,7 +285,7 @@ function Admin({ d, health, loading }: { d: SystemDashboard; health: HealthResul
         { n: d.batches.by_state.failed ?? 0, label: t('dash.admin.n_stopped') },
       ]} />
       <div className={s.two}>
-        <section aria-labelledby="d-mode">
+        <section className={s.card} aria-labelledby="d-mode">
           <h2 id="d-mode">{t('dash.admin.mode')}</h2>
           <p>{body?.network_mode && t('dash.admin.mode_now', { mode: t(`health.net.${body.network_mode}`) })} {d.desk.mode_since ? t('dash.admin.mode_since', { at: when(d.desk.mode_since) }) : t('dash.admin.mode_never')}</p>
         </section>
