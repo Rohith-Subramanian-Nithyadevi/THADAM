@@ -6,6 +6,7 @@ failed connection, not from a mock.
 """
 
 import json
+import threading
 import time
 
 import pytest
@@ -52,6 +53,27 @@ def test_redis_down_when_unreachable(settings):
 def test_worker_answers_ping(settings):
     c = health.check_worker(settings)
     assert c.status == "ok", c.detail
+
+
+def test_many_worker_checks_at_once_all_finish(settings):
+    """25 Dec: a check took one connection from Celery's shared pool of 10 and then waited, without a time limit, for a
+    second one. Ten checks at the same moment each held one and waited for ever, and the api stopped answering."""
+    n = 30
+    together, results = threading.Barrier(n), []
+
+    def check():
+        together.wait()
+        results.append(health.check_worker(settings))
+
+    # daemon: if they hang again the test fails, and the test run can still end
+    threads = [threading.Thread(target=check, daemon=True) for _ in range(n)]
+    for t in threads:
+        t.start()
+    deadline = time.time() + 20
+    for t in threads:
+        t.join(max(0, deadline - time.time()))
+    assert sum(t.is_alive() for t in threads) == 0, "worker checks still waiting after 20 s"
+    assert [c.status for c in results] == ["ok"] * n, {c.detail for c in results}
 
 
 def test_worker_unknown_when_queue_down(settings):
