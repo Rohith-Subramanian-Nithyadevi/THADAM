@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useTranslation } from 'react-i18next'
 import type { Me, NetworkMode } from '../api'
 import { setLanguage, type Lang } from '../i18n'
+import { Fingerprint } from '../ui/Fingerprint'
 import { Info } from '../ui/Info'
 import { Link, navigate, useLocation } from './router'
 import { canOpen, href, menuFor, routeDef, settingsFor, type RouteName } from './routes'
@@ -17,6 +18,8 @@ interface Props {
 }
 
 const LANGS: Lang[] = ['en', 'ta']
+// The name in Tamil ("trace"), as on the pitch deck: a name, so it is the same in both languages.
+const NAME_TA = 'தடம்'
 
 // Text size: three steps for the work area (menu and header stay put), remembered on this computer.
 const TEXT_SIZES = ['m', 'l', 'xl'] as const
@@ -78,21 +81,24 @@ export default function Shell({ networkMode, me, current, onSignOut, children }:
       ))}
     </div>
   )
-  const brand = (
-    <div className="brand">
-      <span className="word">{t('app.name')}</span>
-      <span className="sub">{t('app.tagline')}</span>
-    </div>
-  )
   const foot = <footer>{footer.join(' · ')}</footer>
 
   if (!me) {
     return (
-      <div className="app">
+      <div className="app out">
         <a className="skip" href="#work">{t('nav.skip')}</a>
-        <header className="band out-band">{brand}<div className="who">{textSize}{lang}</div></header>
-        <main id="work" className="centre" tabIndex={-1}>{children}</main>
-        {foot}
+        <div className="hello">
+          <Fingerprint variant="mark" className="mark" />
+          <span className="word">{t('app.name')}</span>
+          <span className="word-ta" lang="ta">{NAME_TA}</span>
+          <span className="sub">{t('app.tagline')}</span>
+          <Fingerprint variant="full" className="print" draw />
+        </div>
+        <div className="col">
+          <header className="band out-band"><div className="who">{textSize}{lang}</div></header>
+          <main id="work" className="centre" tabIndex={-1}>{children}</main>
+          {foot}
+        </div>
       </div>
     )
   }
@@ -102,7 +108,7 @@ export default function Shell({ networkMode, me, current, onSignOut, children }:
     <div className="app in">
       <a className="skip" href="#work">{t('nav.skip')}</a>
       <div className="side" data-open={open}>
-        <div className="brand"><span className="word">{t('app.name')}</span><Info about={t('app.name')}><p>{t('app.tagline')}</p></Info></div>
+        <div className="brand"><Fingerprint variant="mark" /><span className="word">{t('app.name')}</span><Info about={t('app.name')}><p>{t('app.tagline')}</p></Info></div>
         <button type="button" className="menu-btn" aria-expanded={open} aria-controls="menu" onClick={() => setOpen((o) => !o)}>{t('nav.menu')}</button>
         <nav id="menu" ref={navRef} aria-label={t('nav.label')}>
           {menuFor(me.role).map((r) => (

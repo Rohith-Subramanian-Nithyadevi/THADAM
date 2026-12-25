@@ -5,8 +5,10 @@
 @keyframes pulse { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
 
-.empty { padding: var(--s-6) var(--s-4); text-align: center; border: 1px dashed var(--color-line); border-radius: var(--radius-field);
-  background: var(--color-surface-2); }
+/* "Nothing here yet": never for an error, and never for Unknown. */
+.empty { display: flex; align-items: center; gap: var(--s-5); padding: var(--s-5) var(--s-6); border: 1px solid var(--color-line); border-radius: var(--radius-surface);
+  background: var(--color-surface); }
+.emptyPrint { flex: none; width: 62px; height: 64px; }
 .emptyTitle { margin: 0; font-weight: 600; }
-.emptyText { margin: var(--s-2) auto 0; max-width: 46rem; color: var(--color-text-2); }
-.emptyAction { margin-top: var(--s-4); }
+.emptyText { margin: var(--s-1) 0 0; max-width: 46rem; color: var(--color-text-2); }
+.emptyAction { margin-top: var(--s-3); }

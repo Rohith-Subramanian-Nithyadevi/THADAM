@@ -1,0 +1,12 @@
+.print { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ridge { stroke: var(--ridge); stroke-width: 5; }
+.quiet .ridge { stroke: var(--line); }
+.trace { stroke: var(--gold); stroke-width: 4.5; }
+.mark { width: 30px; height: 30px; flex: none; }
+.ground { fill: var(--navy); }
+.markRidge { stroke: var(--periwinkle); stroke-width: 2.2; }
+.markTrace { stroke: var(--gold); stroke-width: 2.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .draw { stroke-dasharray: 1 2; animation: draw .9s ease-out 1 both; }
+}
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

@@ -1,0 +1,26 @@
+/* --d: size of the dot, --c: width of its column. The line runs from the middle of one dot to the middle of the next, behind both. */
+.steps { --d: 14px; --c: 24px; list-style: none; margin: 0; padding: 0; }
+.step { position: relative; display: grid; grid-template-columns: var(--c) minmax(0, 1fr); column-gap: 12px; padding-bottom: 20px; }
+.step:last-child { padding-bottom: 0; }
+.body { min-width: 0; }
+.dot { position: relative; z-index: 1; justify-self: center; width: var(--d); height: var(--d); margin-top: calc(.75em - var(--d) / 2); box-sizing: border-box;
+  border-radius: 50%; background: var(--gold); display: grid; place-items: center; }
+.step:not(:last-child)::before { content: ''; position: absolute; left: calc(var(--c) / 2 - 1.5px); top: .75em; bottom: -.75em; width: 3px; background: var(--gold); }
+.now::before, .wait::before, .stop::before, .unknown::before { background: var(--line) !important; }
+.now .dot { width: 20px; height: 20px; margin-top: calc(.75em - 10px); border: 3px solid var(--navy); }
+.wait .dot { background: var(--surface); border: 2px solid var(--line-strong); }
+.stop .dot { background: var(--st-bad-ink); }
+.unknown .dot { background: var(--st-unk-bg); border: 2px solid var(--st-unk-ink); }
+
+/* A number in the dot: the four steps of a complaint. */
+.numbered { --d: 32px; --c: 32px; column-gap: 16px; }
+.numbered .dot, .numbered.now .dot { width: var(--d); height: var(--d); margin-top: 0; color: var(--on-gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+.numbered:not(:last-child)::before { top: 16px; bottom: -16px; }
+
+/* Side by side, the line on top. */
+.across { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.across .step { grid-template-columns: minmax(0, 1fr); row-gap: 8px; padding: 0 12px 0 0; }
+.across .dot { justify-self: start; }
+.across .step:not(:last-child)::before { left: 0; right: 0; top: calc(.75em - 1.5px); bottom: auto; width: auto; height: 3px; }
+@media (max-width: 600px) { .numbered { --d: 28px; --c: 28px; } .numbered:not(:last-child)::before { top: 14px; bottom: -14px; } }
+@media (forced-colors: active) { .dot { border: 2px solid CanvasText; } .step::before { background: CanvasText !important; } }

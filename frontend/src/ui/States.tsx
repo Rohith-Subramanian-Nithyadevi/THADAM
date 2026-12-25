@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ApiError } from '../api/query'
 import { Button } from './Button'
+import { Fingerprint } from './Fingerprint'
 import { Message } from './Message'
 import s from './States.module.css'
 
@@ -23,9 +24,12 @@ export function LoadingState({ lines = 3, label }: { lines?: number; label?: str
 export function EmptyState({ title, children, action }: { title: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className={s.empty}>
-      <p className={s.emptyTitle}>{title}</p>
-      {children && <p className={s.emptyText}>{children}</p>}
-      {action && <div className={s.emptyAction}>{action}</div>}
+      <Fingerprint variant="full" quiet className={s.emptyPrint} />
+      <div>
+        <p className={s.emptyTitle}>{title}</p>
+        {children && <p className={s.emptyText}>{children}</p>}
+        {action && <div className={s.emptyAction}>{action}</div>}
+      </div>
     </div>
   )
 }
