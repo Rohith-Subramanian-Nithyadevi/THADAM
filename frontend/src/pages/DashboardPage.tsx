@@ -22,7 +22,7 @@ const DAY_MS = 86_400_000
 const q = (base: string, params: Record<string, string>) => `${base}?${new URLSearchParams(params).toString()}`
 const rupees = (amount: string) => Number(amount).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const whole = (n: number) => n.toLocaleString('en-IN')
-const TONE: Record<string, Tone> = { critical: 'bad', high: 'bad', medium: 'warn', low: 'ok' }
+const TONE: Record<string, Tone> = { critical: 'bad', high: 'bad', medium: 'medium', low: 'ok' }
 
 export default function DashboardPage({ me, health, healthLoading }: { me: Me; health: HealthResult | null; healthLoading: boolean }) {
   const { t } = useTranslation()

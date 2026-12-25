@@ -10,6 +10,7 @@ import { Loading, useLoad, useRefusal } from '../components/load'
 import { Link, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
 import { PageHead } from '../ui/Info'
+import { EmptyState } from '../ui/States'
 
 type AlertState = '' | 'open' | 'acknowledged'
 
@@ -88,7 +89,7 @@ export default function MonitoringPage({ me, onSessionEnded }: { me: Me; onSessi
       </div>
       {tab === 'watched' && (<>
       <Loading state={targets}>
-        {(targets.data?.targets.length ?? 0) === 0 ? <p className="box body pad">{t('monitoring.no_targets')}</p> : (
+        {(targets.data?.targets.length ?? 0) === 0 ? <EmptyState title={t('monitoring.no_targets')} /> : (
           <div className="box list">
             <table aria-label={t('monitoring.watched')}>
               <thead><tr>

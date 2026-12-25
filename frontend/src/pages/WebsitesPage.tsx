@@ -13,7 +13,7 @@ import { LevelBadge, StatusBadge, useLabel } from '../components/CaseBits'
 import type { Tone } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { DataTable, Pager, type Column } from '../ui/DataTable'
-import { ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import {
   BLACKLISTS, getSites, LEVEL_FILTERS, REVIEWS, SITES_PAGE, SORTS, STATUSES, VISITS, type SiteFilters, type SiteRow,
 } from '../websites'
@@ -176,7 +176,7 @@ export default function WebsitesPage() {
         <>
           <p className="small" role="status">{t('site.count', { count: q.data.total })}</p>
           <DataTable quiet caption={t('site.caption')} columns={columns} rows={q.data.websites} rowKey={(w) => w.name}
-            busy={q.isFetching} empty={<p className="box body pad">{t(anyFilter ? 'site.empty_filter' : 'site.empty')}</p>} />
+            busy={q.isFetching} empty={anyFilter ? <p className="box body pad">{t('site.empty_filter')}</p> : <EmptyState title={t('site.empty')} />} />
           <Pager offset={f.offset ?? 0} limit={SITES_PAGE} shown={q.data.websites.length} total={q.data.total}
             onPage={(o) => setSearch({ offset: o ? String(o) : null })} />
         </>

@@ -23,10 +23,7 @@ kbd { font: 600 12px/1 var(--mono, ui-monospace, monospace); color: var(--ink); 
 .case .attach li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-1) 0; }
 .case .actions kbd { margin-left: var(--s-2); }
 ol.steps { list-style: none; padding: 0; margin: var(--s-3) 0 var(--s-4); display: grid; gap: var(--s-2); }
-ol.steps li { border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--r-ctl); padding: var(--s-2) var(--s-4); background: var(--surface); }
-ol.steps li.step-done { border-left-color: var(--ok-ink); }
-ol.steps li.step-now { border-left-color: var(--navy); }
-ol.steps li.step-blocked { border-left-color: var(--line-strong); border-left-style: dashed; }
+ol.steps li { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s-2) var(--s-4); background: var(--surface); }
 @media (max-width: 600px) {
   .case .casenav button { min-height: 44px; }
 }
@@ -197,9 +194,9 @@ details[open] > summary::after { transform: rotate(180deg); }
 .fold > summary:hover { background: var(--sand-1); }
 .fold[open] > summary { border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
 .foldbody { padding: 16px; }
-.foldbody ul { list-style: none; margin: 0; padding: 0; } .foldbody li + li { margin-top: 12px; }
+.foldbody ul { list-style: none; margin: 0; padding: 0; } .foldbody li:not([class]) + li { margin-top: 12px; }
 .foldbody h4 { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); font-weight: 600; }
-.foldbody li > span { display: block; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; } .foldbody li > span::first-letter { text-transform: uppercase; }
+.foldbody li:not([class]) > span, .foldbody li > div > span { display: block; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; } .foldbody :is(li:not([class]), li > div) > span::first-letter { text-transform: uppercase; }
 .looked { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; }
 @media (max-width: 700px) { .looked { grid-template-columns: minmax(0, 1fr); } }
 
@@ -250,7 +247,7 @@ table.audit details.more > summary { min-height: 0; }
 .box.inset { padding: 20px 24px 24px; } .box.inset > :first-child { margin-top: 0; } .box.inset > :last-child { margin-bottom: 0; }
 .tabs.sub button.mini { margin: 0; } main .box.up { padding: 18px 24px 20px; } .rcwhy label { margin-top: 0; }
 /* Lists whose columns must not break an ID or stack their buttons. */
-table.changes { table-layout: fixed; min-width: 900px; } table.changes th:nth-child(1) { width: 11%; } table.changes th:nth-child(2) { width: 16%; } table.changes th:nth-child(3) { width: 17%; } table.changes th:nth-child(4), table.changes th:nth-child(5) { width: 20.5%; }
+table.changes { table-layout: fixed; min-width: 900px; } table.changes th:nth-child(1) { width: 11%; } table.changes th:nth-child(2) { width: 15.5%; } table.changes th:nth-child(3) { width: 16%; } table.changes th:nth-child(4), table.changes th:nth-child(5) { width: 20.5%; }
 .idv { display: block; font-size: 14px; overflow-wrap: anywhere; } table.changes .seen { min-width: 0; }
 table.notes .rowacts { flex-wrap: nowrap; }
 .seen button.plain { white-space: nowrap; padding: 0 12px; } .levels .field { width: 64px; } .levels > div { padding: 14px 16px; }
@@ -269,3 +266,14 @@ table.changes .nw { white-space: normal; } table.changes .seen button { max-widt
   main :not(.tabs) > button { max-width: 100%; } button.act, button.plain { white-space: normal; padding-top: 6px; padding-bottom: 6px; }
 }
 .up .grow { min-width: 0; }
+
+/* Deck theme: the steps of a draft notice and the history lists stand on the trace (ui/TraceSteps). */
+.notesteps { margin: 16px 0 20px; }
+.panel > h2 + .box.list, .panel > h2 + table { margin-top: 12px; }
+/* No frame inside a frame: what folds open in a card is a row of that card. */
+.box .fold { border-width: 1px 0; border-radius: 0; background: none; } .box .fold + .fold { border-top: 0; }
+.box .fold > summary, .box .fold[open] > summary { padding: 0 4px; border-radius: 0; } .box .fold[open] > summary { border-bottom: 0; } .box .foldbody { padding: 4px 4px 16px; }
+.case .right { display: grid; gap: 16px; align-content: start; } .case .right > * { margin: 0; }
+/* Phones: the file field takes a line of its own (long Tamil buttons), and Show is as tall as its field. */
+@media (max-width: 600px) { .up .grow { flex: 1 0 100%; } }
+@media (max-width: 900px) { .pw .show { top: 0; bottom: 0; } }

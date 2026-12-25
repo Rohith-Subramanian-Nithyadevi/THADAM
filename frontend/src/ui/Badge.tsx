@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { cx } from './cx'
 import s from './Badge.module.css'
 
-export type Tone = 'ok' | 'bad' | 'unknown' | 'wait' | 'warn' | 'neutral'
+export type Tone = 'ok' | 'bad' | 'unknown' | 'wait' | 'warn' | 'medium' | 'neutral'
 export type Family = 'review' | 'status' | 'outcome' | 'plain'
 
 export function Badge({ tone = 'neutral', children, title }: {

@@ -7,4 +7,5 @@
 .unknown { color: var(--st-unk-ink); background: var(--st-unk-bg); border-color: var(--st-unk-line); }
 .wait { color: var(--st-wait-ink); background: var(--st-wait-bg); border-color: var(--st-wait-line); }
 .warn { color: var(--st-warn-ink); background: var(--st-warn-bg); border-color: var(--st-warn-line); }
+.medium { color: var(--risk-medium-ink); background: var(--risk-medium-bg); }
 .neutral { color: var(--color-text); background: var(--color-surface-3); border-color: var(--color-line); }

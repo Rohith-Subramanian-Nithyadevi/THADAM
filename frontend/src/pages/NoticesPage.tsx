@@ -10,6 +10,7 @@ import { when } from '../components/CaseBits'
 import { Loading, useLoad } from '../components/load'
 import { Badge, type Tone } from '../ui/Badge'
 import { PageHead } from '../ui/Info'
+import { EmptyState } from '../ui/States'
 
 const STATES = ['', 'awaiting_approval', 'preparing', 'approved', 'returned', 'failed'] as const
 type State = (typeof STATES)[number]
@@ -39,7 +40,7 @@ export default function NoticesPage({ onSessionEnded }: { onSessionEnded: () => 
         </div>
       )}
       <Loading state={list}>
-        {rows.length === 0 ? <p className="box body pad">{t(state ? 'notices.none_state' : 'notices.none')}</p> : (
+        {rows.length === 0 ? (state ? <p className="box body pad">{t('notices.none_state')}</p> : <EmptyState title={t('notices.none')} />) : (
           <div className="box list">
             <table aria-label={t('notices.table')} className="notes">
               <thead><tr>{(['ref', 'records', 'state', 'by', 'files'] as const).map((c) => <th key={c} scope="col">{t(`notices.col.${c}`)}</th>)}</tr></thead>

@@ -9,6 +9,8 @@
 .empty { display: flex; align-items: center; gap: var(--s-5); padding: var(--s-5) var(--s-6); border: 1px solid var(--color-line); border-radius: var(--radius-surface);
   background: var(--color-surface); }
 .emptyPrint { flex: none; width: 62px; height: 64px; }
+.empty > div { min-width: 0; overflow-wrap: anywhere; }
 .emptyTitle { margin: 0; font-weight: 600; }
 .emptyText { margin: var(--s-1) 0 0; max-width: 46rem; color: var(--color-text-2); }
 .emptyAction { margin-top: var(--s-3); }
+@media (max-width: 600px) { .empty { padding: var(--s-4); gap: var(--s-4); } .emptyPrint { width: 47px; height: 48px; } }

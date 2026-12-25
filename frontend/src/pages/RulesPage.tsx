@@ -140,11 +140,11 @@ export default function RulesPage({ me, onSessionEnded }: { me: Me; onSessionEnd
           <h3>{t('rules.rules')}</h3>
           <div className="box list">
             <table aria-label={t('rules.rules')}>
-              <thead><tr><th scope="col">{t('rules.col.rule')}</th><th scope="col">{t('rules.col.weight')}</th><th scope="col">{t('rules.col.built')}</th></tr></thead>
+              <thead><tr><th scope="col">{t('rules.col.rule')}</th><th scope="col" className="num">{t('rules.col.weight')}</th><th scope="col">{t('rules.col.built')}</th></tr></thead>
               <tbody>{cfg.rules.map((r, i) => (
                 <tr key={r.code}>
                   <td><span className="small code">{r.code}</span> {title(r.title_en, r.title_ta)}</td>
-                  <td>{edit
+                  <td className="num">{edit
                     ? <input type="number" className="field weight" min={1} max={10} value={r.weight} aria-label={t('rules.weight_of', { code: r.code })}
                         onChange={(e) => { const c = structuredClone(edit); c.rules[i].weight = Number(e.target.value); setEdit(c) }} />
                     : r.weight}</td>

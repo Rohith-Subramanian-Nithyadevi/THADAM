@@ -11,7 +11,7 @@ import { StatusBadge, when } from '../components/CaseBits'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { DataTable, Pager, type Column } from '../ui/DataTable'
-import { ErrorState, LoadingState, QueryView } from '../ui/States'
+import { EmptyState, ErrorState, LoadingState, QueryView } from '../ui/States'
 import { getIds, getSightings, IDS_PAGE, type IdRow, type Sighting } from '../websites'
 import s from './Website.module.css'
 import { PageHead } from '../ui/Info'
@@ -89,7 +89,7 @@ export default function IdentifiersPage() {
         <>
           <p className="small" role="status">{t('ids.count', { count: q.data.total })}</p>
           <DataTable quiet caption={t('ids.caption')} columns={columns} rows={q.data.indicators} rowKey={(i) => String(i.id)}
-            busy={q.isFetching} empty={<p className="box body pad">{t(type || find || repeated ? 'ids.empty_filter' : 'ids.empty')}</p>} />
+            busy={q.isFetching} empty={type || find || repeated ? <p className="box body pad">{t('ids.empty_filter')}</p> : <EmptyState title={t('ids.empty')} />} />
           <Pager offset={offset} limit={IDS_PAGE} shown={q.data.indicators.length} total={q.data.total}
             onPage={(o) => setSearch({ offset: o ? String(o) : null })} />
         </>

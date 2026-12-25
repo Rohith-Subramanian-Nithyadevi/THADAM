@@ -440,7 +440,7 @@ export function BatchView({ id, onBack, onSessionEnded, embedded = false }: {
       {failed && !batch && <p className="err" role="alert">{t('intake.b.err_load')}</p>}
       {batch && (
         <>
-          {!embedded && <h1 className="mono" style={{ fontSize: 19 }}>{batch.file_name}</h1>}
+          {!embedded && <h1 className="wrap">{batch.file_name}</h1>}
           <p className="what small">{t('intake.b.meta', { when: when(batch.uploaded_at), by: batch.uploaded_by, sha })}</p>
           {batch.state === 'failed' && batch.last_error && (
             <p className="err" role="alert">{t('intake.b.stopped', { error: batch.last_error })}</p>

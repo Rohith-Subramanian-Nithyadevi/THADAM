@@ -11,7 +11,7 @@ import { when } from '../components/CaseBits'
 import { Badge, type Tone } from '../ui/Badge'
 import { DataTable, Pager, type Column } from '../ui/DataTable'
 import { PageHead } from '../ui/Info'
-import { ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { COMPLAINTS_PAGE, getComplaints, SHOWS, type ComplaintRow, type Show } from '../worklist'
 import { isOpen } from '../reports'
 import AllReports from './AllReports'
@@ -19,7 +19,7 @@ import ReportBox from './ReportBox'
 import s from './Complaints.module.css'
 
 const n = (x: number) => x.toLocaleString('en-IN')
-const TONE: Record<string, Tone> = { critical: 'bad', high: 'bad', medium: 'warn', low: 'ok' }
+const TONE: Record<string, Tone> = { critical: 'bad', high: 'bad', medium: 'medium', low: 'ok' }
 const MOST = 2
 /** While a report is being made, this list alone is asked again: one question for every row and the batch. */
 export const REPORT_POLL_MS = 2000
@@ -135,7 +135,7 @@ export default function ComplaintsPage({ me }: { me: Me }) {
       {q.data && (
         <div className={s.listing}>
           <DataTable quiet caption={t('list.title')} columns={columns} rows={q.data.complaints} rowKey={(c) => String(c.id)} busy={q.isPlaceholderData}
-            empty={<p className="box body pad">{t(show !== 'all' || find || batch || high ? 'list.empty_filter' : 'list.empty')}</p>} />
+            empty={show !== 'all' || find || batch || high ? <p className="box body pad">{t('list.empty_filter')}</p> : <EmptyState title={t('list.empty')} />} />
           <Pager offset={offset} limit={COMPLAINTS_PAGE} shown={q.data.complaints.length} total={q.data.counts[show]}
             onPage={(o) => setSearch({ offset: o ? String(o) : null }, { push: true })} />
         </div>

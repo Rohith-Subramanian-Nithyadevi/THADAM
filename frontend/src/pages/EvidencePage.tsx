@@ -15,7 +15,7 @@ import { useRefusal } from '../components/load'
 import { Button } from '../ui/Button'
 import { DataTable, Pager, type Column } from '../ui/DataTable'
 import { Hash } from '../ui/Hash'
-import { ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import s from './Website.module.css'
 import { PageHead } from '../ui/Info'
 
@@ -114,7 +114,7 @@ export default function EvidencePage({ me }: { me: Me }) {
           <p className="small" role="status">{t('evidence.count', { count: q.data.total })}</p>
           <DataTable quiet caption={t('evidence.caption')} columns={columns} rows={q.data.bundles} rowKey={(b) => String(b.id)}
             busy={q.isFetching}
-            empty={<p className="box body pad">{t(find ? 'evidence.empty_find' : me.role === 'auditor' ? 'evidence.empty_auditor' : 'evidence.empty')}</p>} />
+            empty={find ? <p className="box body pad">{t('evidence.empty_find')}</p> : <EmptyState title={t(me.role === 'auditor' ? 'evidence.empty_auditor' : 'evidence.empty')} />} />
           <Pager offset={offset} limit={BUNDLES_PAGE} shown={q.data.bundles.length} total={q.data.total}
             onPage={(o) => setSearch({ offset: o ? String(o) : null }, { push: true })} />
         </>

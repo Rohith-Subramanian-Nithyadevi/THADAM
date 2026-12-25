@@ -55,7 +55,7 @@ export default function BlacklistsPage({ onSessionEnded }: { onSessionEnded: () 
         <div className="box list">
           <table>
             <thead><tr>
-              <th scope="col">{t('blacklists.col.name')}</th><th scope="col">{t('blacklists.col.entries')}</th>
+              <th scope="col">{t('blacklists.col.name')}</th><th scope="col" className="num">{t('blacklists.col.entries')}</th>
               <th scope="col">{t('blacklists.col.copy')}</th><th scope="col">{t('blacklists.col.state')}</th>
               <th scope="col"><span className="sr-only">{t('blacklists.col.actions')}</span></th></tr></thead>
             <tbody>{sources.map((s) => {
@@ -63,7 +63,7 @@ export default function BlacklistsPage({ onSessionEnded }: { onSessionEnded: () 
               return (
                 <tr key={s.code}>
                   <td><b>{s.name}</b><div className="small">{s.licence_note}</div></td>
-                  <td>{s.entries.toLocaleString('en-US')}</td>
+                  <td className="num">{s.entries.toLocaleString('en-US')}</td>
                   <td>{s.refreshed_at ? when(s.refreshed_at) : t(s.entries > 0 ? 'blacklists.idle' : 'blacklists.never')}
                     <div className="small">{t('blacklists.keeps', { n: s.ttl_hours })}</div>
                     {s.last_status && s.last_status !== 'ok' && <div className="warn2">{t('blacklists.failed', { why: s.last_detail ?? s.last_status })}</div>}</td>

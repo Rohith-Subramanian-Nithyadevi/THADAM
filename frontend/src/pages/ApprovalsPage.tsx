@@ -13,7 +13,7 @@ import { listConfigs } from '../rules'
 import { Badge } from '../ui/Badge'
 import { Pager } from '../ui/DataTable'
 import { PageHead } from '../ui/Info'
-import { ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { APPROVALS_PAGE, getApprovals, getComplaintSites, type WaitingDecision } from '../worklist'
 import { Check, Decide } from './WebsiteDecision'
 import s from './Approvals.module.css'
@@ -46,7 +46,7 @@ export default function ApprovalsPage({ me, onSessionEnded }: { me: Me; onSessio
       </div>
       {show === 'decisions' && (list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} />
         : !list.data ? <LoadingState lines={6} />
-          : list.data.approvals.length === 0 ? <p className="box body pad">{t('appr.none')}</p>
+          : list.data.approvals.length === 0 ? <EmptyState title={t('appr.none')} />
             : (
               <>
                 <Decisions rows={list.data.approvals} me={me} onSessionEnded={onSessionEnded} />
@@ -56,14 +56,14 @@ export default function ApprovalsPage({ me, onSessionEnded }: { me: Me; onSessio
             ))}
       {show === 'notices' && (notices.isError ? <ErrorState error={notices.error} onRetry={() => void notices.refetch()} />
         : !waitingNotices ? <LoadingState lines={3} />
-          : waitingNotices.length === 0 ? <p className="box body pad">{t('appr.no_notices')}</p> : (
+          : waitingNotices.length === 0 ? <EmptyState title={t('appr.no_notices')} /> : (
             <ul className={s.plain}>{waitingNotices.map((n) => (
               <li key={n.id}><span><b>{n.ref_no}</b><span className="small">{n.created_by}, {when(n.created_at)}</span></span>
                 {n.records[0] && <Link to={`${href('case', { id: n.records[0].record_id })}?tab=evidence`}>{t('appr.open_notice')}</Link>}</li>))}</ul>
           ))}
       {show === 'rules' && (rules.isError ? <ErrorState error={rules.error} onRetry={() => void rules.refetch()} />
         : !drafts ? <LoadingState lines={3} />
-          : drafts.length === 0 ? <p className="box body pad">{t('appr.no_rules')}</p> : (
+          : drafts.length === 0 ? <EmptyState title={t('appr.no_rules')} /> : (
             <ul className={s.plain}>{drafts.map((c) => (
               <li key={c.id}><span><b>{t('appr.rule', { n: c.version })}</b><span className="small">{c.authored_by}, {when(c.created_at)}</span>{c.note && <span>{c.note}</span>}</span>
                 <Link to={href('rules')}>{t('appr.open_rules')}</Link></li>))}</ul>
