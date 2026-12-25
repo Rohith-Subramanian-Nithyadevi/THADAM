@@ -6,11 +6,15 @@
 .dot { position: relative; z-index: 1; justify-self: center; width: var(--d); height: var(--d); margin-top: calc(.75em - var(--d) / 2); box-sizing: border-box;
   border-radius: 50%; background: var(--gold); display: grid; place-items: center; }
 .step:not(:last-child)::before { content: ''; position: absolute; left: calc(var(--c) / 2 - 1.5px); top: .75em; bottom: -.75em; width: 3px; background: var(--gold); }
-.now::before, .wait::before, .stop::before, .unknown::before { background: var(--line) !important; }
+:is(.now, .wait, .stop, .look, .unknown):not(:last-child)::before, :is(.now, .wait, .stop, .look, .unknown) ~ .step:not(:last-child)::before { background: var(--line); }
 .now .dot { width: 20px; height: 20px; margin-top: calc(.75em - 10px); border: 3px solid var(--navy); }
 .wait .dot { background: var(--surface); border: 2px solid var(--line-strong); }
 .stop .dot { background: var(--st-bad-ink); }
+.look .dot { background: var(--st-warn-ink); }
 .unknown .dot { background: var(--st-unk-bg); border: 2px solid var(--st-unk-ink); }
+
+/* A plain list (history): small dots, all the same. */
+.plain:not(.numbered) { --d: 10px; padding-bottom: 14px; }
 
 /* A number in the dot: the four steps of a complaint. */
 .numbered { --d: 32px; --c: 32px; column-gap: 16px; }

@@ -22,6 +22,7 @@ import { ErrorState, LoadingState, QueryView } from '../ui/States'
 import { BatchView, POLL_MS } from './IntakePage'
 import s from './Complaint.module.css'
 import { WithInfo } from '../ui/Info'
+import { TraceStep, TraceSteps, type TraceState } from '../ui/TraceSteps'
 
 const TABS = ['progress', 'complaints', 'rows'] as const
 type Tab = (typeof TABS)[number]
@@ -39,7 +40,7 @@ export default function BatchPage({ id, onSessionEnded }: { id: number; onSessio
       {batch.isError && <ErrorState error={batch.error} onRetry={() => void batch.refetch()} />}
       {batch.data && (
         <>
-          <h1 className="mono" style={{ fontSize: 19 }}>{batch.data.file_name}</h1>
+          <h1 className="wrap">{batch.data.file_name}</h1>
           <p className="what small">
             {t('ci.b.meta', { rows: n(batch.data.row_count), when: new Date(batch.data.uploaded_at).toLocaleString('en-IN'), by: batch.data.uploaded_by })}
             {batch.data.is_synthetic && <> · <Badge tone="neutral">{t('ci.synthetic')}</Badge></>}
@@ -110,6 +111,9 @@ function useLines() {
   }
 }
 
+/** The dot of a step, from the same tone its word has. */
+const DOT: Record<Tone, TraceState> = { ok: 'done', bad: 'stop', warn: 'look', medium: 'look', wait: 'wait', neutral: 'wait', unknown: 'unknown' }
+
 function ProgressTab({ id }: { id: number }) {
   const { t } = useTranslation()
   const lines = useLines()
@@ -128,15 +132,15 @@ function ProgressTab({ id }: { id: number }) {
             <>
               <p className="small" role="status">{p.active ? t('ci.p.live') : t('ci.p.still')}</p>
               {p.network_mode === 'offline' && <Message tone="info">{t('ci.p.offline')}</Message>}
-              <ol className={s.steps}>
+              <TraceSteps className={s.steps}>
                 {lines(p).map((l) => (
-                  <li key={l.key} className={s.step}>
+                  <TraceStep key={l.key} state={DOT[l.tone]}><div className={s.step}>
                     <span className={s.stepName}>{t(`ci.p.step.${l.key}`)}</span>
                     <Badge tone={l.tone} family="status">{t(`ci.p.state.${l.state}`)}</Badge>
                     <span className={s.stepText}>{l.text}</span>
-                  </li>
+                  </div></TraceStep>
                 ))}
-              </ol>
+              </TraceSteps>
             </>
           )}
         </QueryView>

@@ -10,10 +10,9 @@
 .off { color: var(--color-text-2); }
 
 /* progress */
-.steps { list-style: none; margin: var(--s-3) 0; padding: 0; counter-reset: step; }
+.steps { margin: var(--s-4) 0 0; counter-reset: step; }
 .step { display: grid; grid-template-columns: minmax(10rem, 14rem) auto minmax(0, 1fr); gap: var(--s-2) var(--s-3);
-  align-items: baseline; padding: var(--s-3) 0; border-bottom: 1px solid var(--color-line); counter-increment: step; }
-.step:last-child { border-bottom: 0; }
+  align-items: baseline; counter-increment: step; }
 .stepName { font-weight: 600; }
 .stepName::before { content: counter(step) ". "; color: var(--color-text-2); font-weight: 400; }
 .stepText { font-size: var(--text-sm); color: var(--color-text); }

@@ -8,6 +8,8 @@ import { Loading, useLoad, useRefusal } from '../components/load'
 import { Link, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
 import { PageHead, WithInfo } from '../ui/Info'
+import { EmptyState } from '../ui/States'
+import { TraceStep, TraceSteps } from '../ui/TraceSteps'
 import css from './Campaigns.module.css'
 
 const DRAWN = 8   // more websites than this and the lines and names cover each other
@@ -200,10 +202,10 @@ function Detail({ id, me, others, onChanged, onSessionEnded }: {
           {c.history.length > 0 && (
             <details className="fold">
               <summary>{t('campaigns.history')}</summary>
-              <div className="foldbody"><ul>{repeated(c.history).map(([h, times], i) => (
-                <li key={i}>{t(`campaigns.event.${h.kind}`)}{times > 1 ? ` (${times})` : ''}{h.detail.reason ? `: ${h.detail.reason}` : ''}
-                  <span>{when(h.at)}{h.by ? `, ${h.by}` : ''}</span></li>
-              ))}</ul></div>
+              <div className="foldbody"><TraceSteps as="ul">{repeated(c.history).map(([h, times], i) => (
+                <TraceStep key={i}>{t(`campaigns.event.${h.kind}`)}{times > 1 ? ` (${times})` : ''}{h.detail.reason ? `: ${h.detail.reason}` : ''}
+                  <span>{when(h.at)}{h.by ? `, ${h.by}` : ''}</span></TraceStep>
+              ))}</TraceSteps></div>
             </details>
           )}
         </section>
@@ -234,7 +236,7 @@ export default function CampaignsPage({ me, onSessionEnded }: { me: Me; onSessio
     <>
       <PageHead title={t('campaigns.title')} info={[t('campaigns.what'), t('campaigns.next')]} />
       <Loading state={state}>
-        {all.length === 0 ? <p>{t('campaigns.none')}</p> : (
+        {all.length === 0 ? <EmptyState title={t('campaigns.none')} /> : (
           <div className="box list">
             <table aria-label={t('campaigns.title')}>
               <thead><tr>

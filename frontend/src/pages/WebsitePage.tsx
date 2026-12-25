@@ -22,7 +22,7 @@ import { Hash } from '../ui/Hash'
 import { LinkGraph } from '../ui/LinkGraph'
 import { AiBlock } from '../ui/Provenance'
 import { Fact, RiskFacts } from '../ui/RiskFacts'
-import { ErrorState, LoadingState, QueryView } from '../ui/States'
+import { EmptyState, ErrorState, LoadingState, QueryView } from '../ui/States'
 import { getLinks, getSite, type HistoryLine, type Link as SiteLink, type Site, type SiteRecord } from '../websites'
 import BlacklistBox from './BlacklistBox'
 import { Domain, Reasons, Visit } from './CasePage'
@@ -32,6 +32,7 @@ import WatchBox from './WatchBox'
 import { reviewWords } from './WebsitesPage'
 import s from './Website.module.css'
 import { Info, WithInfo } from '../ui/Info'
+import { TraceStep, TraceSteps } from '../ui/TraceSteps'
 
 const TABS = ['summary', 'visits', 'domain', 'blacklist', 'payment', 'risk', 'links', 'complaints', 'history'] as const
 type Tab = (typeof TABS)[number]
@@ -362,13 +363,13 @@ function History({ site }: { site: Site }) {
       default: return h.value ? t(`site.h.value.${h.value}`, { defaultValue: h.value.replace(/_/g, ' ') }) : ''
     }
   }
-  if (site.history.length === 0) return <p className="box body pad">{t('site.h.none')}</p>
+  if (site.history.length === 0) return <EmptyState title={t('site.h.none')} />
   return (
     <section className="box panel" aria-labelledby="hist-title">
       <h2 id="hist-title">{t('site.tab.history')}</h2>
-      <ol className={s.hist}>
+      <TraceSteps className={s.hist}>
         {site.history.map((h, i) => (
-          <li key={i}>
+          <TraceStep key={i}><div className={s.line}>
             <span className={s.when}>{when(h.at)}</span>
             <b>{t(`site.h.kind.${h.kind}`)}</b>
             <span>{what(h)}</span>
@@ -376,9 +377,9 @@ function History({ site }: { site: Site }) {
             {h.record_id !== null && <Link to={href('case', { id: h.record_id })} className="mono small">{acks.get(h.record_id) ?? `#${h.record_id}`}</Link>}
             {h.by && <span className="small">{h.by}</span>}
             {h.remark && <span className="wrap small">“{h.remark}”</span>}
-          </li>
+          </div></TraceStep>
         ))}
-      </ol>
+      </TraceSteps>
       {site.history.length >= 300 && <p className="small">{t('site.h.cut')}</p>}
     </section>
   )

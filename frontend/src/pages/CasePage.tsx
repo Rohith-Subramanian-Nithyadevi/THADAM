@@ -28,6 +28,7 @@ import { Link, setSearch, useLocation } from '../app/router'
 import { href } from '../app/routes'
 import { type Neighbour } from '../app/neighbours'
 import { WithInfo } from '../ui/Info'
+import { TraceStep, TraceSteps } from '../ui/TraceSteps'
 
 // Side by side only where the names are spelled alike (Stage 5). A brand lure or a picture/page match has nothing to
 // line up letter by letter.
@@ -704,8 +705,8 @@ export function History({ record }: { record: CaseRecord }) {
       <h2>{t('case.h.title')}</h2>
       <div className="body">
         {lines.length === 0 && <p className="small">{t('case.h.none')}</p>}
-        <ul>{lines.map((l, i) => (
-          <li key={i}><b>{l.what}</b> <span className="small">{l.by}, {when(l.at)}</span>{l.remark && <div className="wrap">{l.remark}</div>}</li>))}</ul>
+        <TraceSteps as="ul">{lines.map((l, i) => (
+          <TraceStep key={i}><b>{l.what}</b> <span className="small">{l.by}, {when(l.at)}</span>{l.remark && <div className="wrap">{l.remark}</div>}</TraceStep>))}</TraceSteps>
       </div>
     </section>
   )

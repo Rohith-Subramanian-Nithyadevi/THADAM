@@ -9,6 +9,7 @@ import {
 import { useLabel, Value, when } from '../components/CaseBits'
 import { Loading, useLoad, useRefusal } from '../components/load'
 import { WithInfo } from '../ui/Info'
+import { TraceStep, TraceSteps } from '../ui/TraceSteps'
 
 interface Props { record: CaseRecord; me: Me; onSessionEnded: () => void }
 
@@ -121,15 +122,15 @@ function NoticeSteps({ record, latest, writing }: { record: CaseRecord; latest: 
       detail: files ? t('case.o.s.files_ready') : t('case.o.s.files_how') },
   ]
   return (
-    <ol className="steps" aria-label={t('case.o.s.title')}>
+    <TraceSteps className="notesteps" aria-label={t('case.o.s.title')}>
       {steps.map((x, i) => (
-        <li key={x.key} className={`step-${x.state}`}>
+        <TraceStep key={x.key} state={x.state === 'done' || x.state === 'now' ? x.state : 'wait'}>
           <b>{i + 1}. {t(`case.o.s.${x.key}`)}</b>{' '}
           <span className="small">({t(`case.o.s.state.${x.state}`)})</span>
           <div className="small">{x.detail}</div>
-        </li>
+        </TraceStep>
       ))}
-    </ol>
+    </TraceSteps>
   )
 }
 
