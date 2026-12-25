@@ -109,8 +109,12 @@ def check_worker(settings: Settings, queue: Component | None = None) -> Componen
         return make("unknown", "queue_down", "Cannot ask the workers because the job queue is down")
     app = Celery(broker=settings.redis_url())
     app.conf.broker_connection_retry_on_startup = False
+    # One connection of its own for the question and the answers. By default a ping holds one connection of Celery's shared
+    # pool (10 for the whole process) while it waits, with no time limit, for a second: ten at once stopped the api (25 Dec).
+    app.control.mailbox.producer_pool = None
     try:
-        replies = app.control.ping(timeout=settings.check_timeout) or []
+        with app.connection_for_write() as conn:
+            replies = app.control.ping(timeout=settings.check_timeout, connection=conn) or []
     except Exception as exc:
         return make("down", "worker_ping_failed", f"Ping failed: {_reason(exc)}")
     finally:
