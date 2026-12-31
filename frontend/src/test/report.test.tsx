@@ -176,6 +176,23 @@ describe('Generate report: every state', () => {
     expect(await d.findByRole('button', { name: 'Make the report' })).toBeTruthy()
   }, 15000)
 
+  it('never says the PDF failed while the answer about the finished report is on its way', async () => {
+    let state = 'rendering'
+    let deliver = () => {}
+    const slow = new Promise<void>((done) => { deliver = done })
+    latest('rendering')
+    open({ [JOB]: async () => { if (state === 'ready') await slow; return json(rep(state)) } })
+    await userEvent.click(await button('busy'))
+    const d = within(await screen.findByRole('dialog'))
+    expect(await d.findByText('Making the PDF…')).toBeTruthy()
+    latest(state = 'ready')
+    await waitFor(() => expect(d.queryByText('Making the PDF…')).toBeNull(), { timeout: 8000 })
+    expect(d.queryByText('The PDF could not be made. Try again.')).toBeNull()
+    expect(d.queryByRole('button', { name: 'Try again' })).toBeNull()
+    deliver()
+    expect(await d.findByText('Report THADAM-RPT-2026-000009 is ready.')).toBeTruthy()
+  }, 15000)
+
   it('a finished report is still offered after a reload, and only on its own row', async () => {
     latest('ready')
     open({ [JOB]: [rep('ready'), 200] })

@@ -60,7 +60,8 @@ export default function ReportBox({ revision, ack, role, hasText, latest }: {
   let body: ReactNode
   if (!now || again) body = <Choose officer={isOfficer(role)} canText={text} choice={choice} onChoice={setChoice} starting={ask.isPending} onStart={() => ask.mutate(choice)} />
   else if (isOpen(now.state)) body = <Working state={now.state} stopping={stop.isPending} onStop={() => stop.mutate()} />
-  else if (!report) body = job.isError ? null : <LoadingState lines={2} />
+  // the list may know it is finished while `report` is still the earlier answer (placeholderData): wait, it has not failed
+  else if (!report || isOpen(report.state)) body = job.isError ? null : <LoadingState lines={2} />
   else if (report.state === 'ready') body = <Ready report={report} onAgain={() => setAgain(true)} />
   else {
     const same = { ...firstChoice(report.language, false), ...report.options }
