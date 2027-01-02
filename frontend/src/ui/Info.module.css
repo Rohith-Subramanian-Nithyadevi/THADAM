@@ -4,7 +4,7 @@
 .i:hover, .i[aria-expanded='true'] { background: var(--press); border-color: var(--press); color: var(--on-navy); }
 .card { position: fixed; z-index: 50; width: max-content; padding: 16px 20px; border-radius: 12px; background: var(--surface); color: var(--ink);
   border: 1px solid var(--line); box-shadow: var(--elevation-2); /* it floats above the page */
-  font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+  font-size: calc(15px * var(--page-zoom, 1)); line-height: 1.55; overflow-wrap: anywhere; } /* drawn outside #root */
 .card p { margin: 0; } .card p + p { margin-top: 10px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 20px; }
 .head h1 { margin: 0 !important; }

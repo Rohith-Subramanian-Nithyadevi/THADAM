@@ -66,25 +66,76 @@ def _listed(show: str, batch: int | None, find: str | None, high: bool) -> tuple
     return sql, {"batch": batch, "find": _like(find)}
 
 
-def chosen(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, high: bool, most: int) -> list[int]:
-    """The latest version of every complaint one filter holds, in the order of the list; at most `most` (F30b)."""
-    sql, args = _listed(show, batch, find, high)
+# The Filter window of the list (C73). Money: more than the first number, up to the second.
+RISKS = ("high", "medium", "low", "unknown")
+MONEY = {"none": None, "to_10k": (0, 10_000), "to_1l": (10_000, 100_000), "to_10l": (100_000, 1_000_000), "over_10l": (1_000_000, None)}
+FILE_ORDER = "batch_id DESC, row_no"
+SORTS = {"file": "", "amount_desc": "amount DESC NULLS LAST, ", "amount_asc": "amount NULLS LAST, ", "risk": "rank DESC NULLS LAST, ",
+         "newest": "at DESC NULLS LAST, ", "oldest": "at NULLS LAST, "}
+KIND = "lower(btrim(coalesce(cr.sub_category, cr.category)))"
+# The highest level shown for a complaint's websites (1 low to 4 critical); null: too little was checked, as in websites().
+RANK = f"""(SELECT r.complaint_id, max(CASE WHEN s.level = 'low' AND coalesce(s.coverage_pct, 0) < {scoring.MIN_COVERAGE} THEN NULL
+              ELSE array_position(ARRAY['low', 'medium', 'high', 'critical'], s.level::text) END) AS rank
+              FROM app.record r LEFT JOIN (SELECT DISTINCT ON (indicator_id) indicator_id, level, coverage_pct FROM app.score_run
+                                            ORDER BY indicator_id, id DESC) s ON s.indicator_id = r.indicator_id GROUP BY 1)"""
+
+
+def _narrowed(sql: str, args: dict, more: dict | None) -> tuple[str, dict, str]:
+    """The list `z`: `x` with the choices of the Filter window (risk, money, about, date_from, date_to), and its order."""
+    more = {k: v for k, v in (more or {}).items() if v is not None}
+    sort = more.pop("sort", "file")
+    if sort not in SORTS or more.get("risk", "low") not in RISKS or more.get("money", "none") not in MONEY:
+        raise ValueError(more)
+    if not more and sort == "file":
+        return sql + ", z AS (SELECT * FROM x)", args, FILE_ORDER
+    ranked = "risk" in more or sort == "risk"
+    where = ["true"]
+    if "risk" in more:
+        where.append({"high": "l.rank >= 3", "medium": "l.rank = 2", "low": "l.rank = 1",
+                      "unknown": "l.complaint_id IS NOT NULL AND l.rank IS NULL"}[more["risk"]])
+    if "money" in more:
+        low, top = MONEY[more["money"]] or (None, None)
+        where.append("coalesce(cr.fraud_amount, 0) = 0" if low is None else
+                     f"cr.fraud_amount > {low}" + (f" AND cr.fraud_amount <= {top}" if top else ""))
+    if "about" in more:
+        where.append(f"{KIND} = lower(btrim(%(about)s))")
+    day = "(cr.complaint_datetime AT TIME ZONE 'Asia/Kolkata')::date"
+    if "date_from" in more:
+        where.append(f"{day} >= %(date_from)s")
+    if "date_to" in more:
+        where.append(f"{day} <= %(date_to)s")
+    return (sql + f""", z AS (SELECT x.*, cr.fraud_amount AS amount, cr.complaint_datetime AS at{", l.rank" if ranked else ""}
+        FROM x JOIN app.complaint_revision cr ON cr.id = x.rev {f"LEFT JOIN {RANK} l ON l.complaint_id = x.complaint_id" if ranked else ""}
+       WHERE {" AND ".join(where)})""", {**args, **more}, SORTS[sort] + FILE_ORDER)
+
+
+def kinds(conn: psycopg.Connection, batch: int | None) -> list[dict]:
+    """What the complaints of one file, or of every file, are about, for the Filter window. "Loan" and "loan " are one."""
+    sql, args = _listed("all", batch, None, False)
     conn.execute("SET LOCAL jit = off")
-    return [r[0] for r in conn.execute(sql + f""" SELECT coalesce(v.id, x.rev) FROM x JOIN app.complaint c ON c.id = x.complaint_id
+    return [{"name": n, "count": c} for n, c in conn.execute(sql + f""" SELECT min(btrim(coalesce(cr.sub_category, cr.category))), count(*)
+        FROM x JOIN app.complaint_revision cr ON cr.id = x.rev WHERE {KIND} <> '' GROUP BY {KIND} ORDER BY 1""", args).fetchall()]
+
+
+def chosen(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, high: bool, most: int, more: dict | None = None) -> list[int]:
+    """The latest version of every complaint one filter holds, in the order of the list; at most `most` (F30b)."""
+    sql, args, order = _narrowed(*_listed(show, batch, find, high), more)
+    conn.execute("SET LOCAL jit = off")
+    return [r[0] for r in conn.execute(sql + f""" SELECT coalesce(v.id, z.rev) FROM z JOIN app.complaint c ON c.id = z.complaint_id
         LEFT JOIN app.complaint_revision v ON v.id = c.latest_revision_id  -- not there when only Lab mode shows it
-        WHERE {SHOW[show]} ORDER BY x.batch_id DESC, x.row_no LIMIT %(lim)s""", {**args, "lim": most}).fetchall()]
+        WHERE {SHOW[show]} ORDER BY {order} LIMIT %(lim)s""", {**args, "lim": most}).fetchall()]
 
 
 def page(conn: psycopg.Connection, show: str, batch: int | None, find: str | None, offset: int, limit: int,
-         high: bool = False, user_id=None) -> dict:
-    """Newest file first, then the order of the file. The counts cover every filter for the same file and search.
+         high: bool = False, user_id=None, more: dict | None = None) -> dict:
+    """Newest file first, then the order of the file, unless `more` sorts. The counts cover every filter for the same file and search.
     `latest_report`: the newest report this person made of the latest version (F30b), so that a row never offers a colleague's."""
-    sql, args = _listed(show, batch, find, high)
+    sql, args, order = _narrowed(*_listed(show, batch, find, high), more)
     args |= {"off": offset, "lim": limit, "me": user_id}
     conn.execute("SET LOCAL jit = off")
     rows = conn.execute(sql + ", n AS (SELECT " + ", ".join(
-        f"count(*) FILTER (WHERE {cond}) AS n_{key}" for key, cond in SHOW.items()) + f""" FROM x),
-        o AS (SELECT * FROM x WHERE {SHOW[show]} ORDER BY batch_id DESC, row_no OFFSET %(off)s LIMIT %(lim)s)
+        f"count(*) FILTER (WHERE {cond}) AS n_{key}" for key, cond in SHOW.items()) + f""" FROM z),
+        o AS (SELECT *, row_number() OVER (ORDER BY {order}) AS pos FROM z WHERE {SHOW[show]} ORDER BY pos OFFSET %(off)s LIMIT %(lim)s)
         SELECT {", ".join("n.n_" + k for k in SHOW)}, o.complaint_id, o.rev, c.ncrp_ack_no, o.batch_id, b.file_name, o.row_no,
                o.status, o.returned, o.further, cr.category, cr.sub_category, cr.fraud_amount, cr.complaint_datetime,
                cr.incident_datetime, cr.district, c.is_synthetic, coalesce(lr.id, o.rev),
@@ -96,7 +147,7 @@ def page(conn: psycopg.Connection, show: str, batch: int | None, find: str | Non
           LEFT JOIN LATERAL (SELECT r.id, r.state, r.created_at FROM app.report r WHERE r.complaint_id = c.id
                                AND r.revision_id = coalesce(lr.id, o.rev) AND r.created_by = %(me)s AND r.state <> 'cancelled'
                               ORDER BY r.id DESC LIMIT 1) rp ON true
-         ORDER BY o.batch_id DESC, o.row_no""", args).fetchall()
+         ORDER BY o.pos""", args).fetchall()
     k = len(SHOW)
     keys = ("id", "revision_id", "ack_no", "batch_id", "file_name", "row_no", "status", "returned", "further", "category",
             "sub_category", "amount", "complaint_at", "incident_at", "district", "synthetic", "latest_revision_id", "has_text",
@@ -108,6 +159,53 @@ def page(conn: psycopg.Connection, show: str, batch: int | None, find: str | Non
         c["amount"] = None if c["amount"] is None else str(c["amount"])
         c["websites"] = sites.get(c["id"], [])
     return {"counts": dict(zip(SHOW, rows[0][:k])), "offset": offset, "limit": limit, "complaints": out}
+
+
+FILE_KEYS = ("id", "file_name", "uploaded_at", "uploaded_by", "state", "is_synthetic", "rows", "not_saved", "header_list",
+             "complaints", "to_decide", "to_approve", "done", "no_website", "reading", "high")
+MONTH = "to_char(uploaded_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM')"
+
+
+# A file with work left: something waits for an officer or is still being read. A file that could not be read or saved stays
+# for a week, so that it is noticed; after that it is found under "all", or it would stand in the way for ever.
+FILE_SHOW = {"all": "true", "left": """(to_decide + to_approve + reading > 0 OR state::text IN ('received', 'queued', 'processing')
+    OR ((complaints = 0 OR state::text IN ('mapping_required', 'failed')) AND uploaded_at > now() - interval '7 days'))"""}
+
+
+def files(conn: psycopg.Connection, find: str | None, limit: int, batch: int | None = None, show: str = "all", month: str | None = None) -> dict:
+    """The Excel files, newest first, each with the counts of the table it opens (the same query, so they always agree).
+    `counts`: how many files each list holds under the same name and month (YYYY-MM, Indian time). `high`: as the high-risk filter.
+    A complaint named in two files counts in both; `all` counts it once."""
+    sql, args = _listed("all", batch, None, False)
+    one, each = "DISTINCT ON (cr.complaint_id)", "DISTINCT ON (cr.complaint_id, br.batch_id)"
+    order, by_file = "ORDER BY cr.complaint_id, br.id DESC", "ORDER BY cr.complaint_id, br.batch_id, br.id DESC"
+    if sql.count(one) != 1 or sql.count(order) != 1:
+        raise RuntimeError("the complaints query changed: files() must change with it")
+    high = HIGH.replace("p.complaint_id", "x.complaint_id", 1)
+    conn.execute("SET LOCAL jit = off")
+    rows = conn.execute(sql.replace(one, each).replace(order, by_file) + f""",
+        n AS (SELECT batch_id, count(*) AS total, count(*) FILTER (WHERE status = 'to_decide') AS to_decide,
+                     count(*) FILTER (WHERE status = 'to_approve') AS to_approve, count(*) FILTER (WHERE status = 'done') AS done,
+                     count(*) FILTER (WHERE status = 'no_website') AS no_website,
+                     count(*) FILTER (WHERE status = 'reading') AS reading, count(*) FILTER (WHERE {high}) AS high FROM x GROUP BY 1),
+        t AS (SELECT count(DISTINCT complaint_id) AS complaints,
+                     count(DISTINCT complaint_id) FILTER (WHERE status = 'to_decide') AS to_decide,
+                     count(DISTINCT complaint_id) FILTER (WHERE {high}) AS high FROM x),
+        b AS (SELECT a.*, coalesce(n.total, 0) AS complaints, coalesce(n.to_decide, 0) AS to_decide, coalesce(n.to_approve, 0) AS to_approve,
+                     coalesce(n.done, 0) AS done, coalesce(n.no_website, 0) AS no_website, coalesce(n.reading, 0) AS reading, coalesce(n.high, 0) AS high
+                FROM app.batch a LEFT JOIN n ON n.batch_id = a.id WHERE (%(batch)s::bigint IS NULL OR a.id = %(batch)s)
+                 AND (%(name)s::text IS NULL OR a.file_name ILIKE %(name)s)
+                 AND (%(month)s::text IS NULL OR {MONTH} = %(month)s)),
+        f AS (SELECT * FROM b WHERE {FILE_SHOW[show]} ORDER BY uploaded_at DESC, id DESC LIMIT %(lim)s)
+        SELECT t.complaints, t.to_decide, t.high, (SELECT count(*) FROM b), (SELECT count(*) FROM b WHERE {FILE_SHOW["left"]}),
+               ARRAY(SELECT DISTINCT {MONTH} FROM app.batch ORDER BY 1 DESC), f.id, f.file_name, f.uploaded_at, u.display_name, f.state::text,
+               f.is_synthetic, f.row_count, f.quarantined_count + f.error_count, f.header_list, f.complaints,
+               f.to_decide, f.to_approve, f.done, f.no_website, f.reading, f.high
+          FROM t LEFT JOIN f ON true LEFT JOIN app.app_user u ON u.id = f.uploaded_by
+         ORDER BY f.uploaded_at DESC, f.id DESC""", {**args, "name": _like(find), "lim": limit, "month": month}).fetchall()
+    counts = {"all": rows[0][3], "left": rows[0][4]}
+    return {"all": {"complaints": rows[0][0], "to_decide": rows[0][1], "high": rows[0][2]}, "total": counts[show], "counts": counts,
+            "months": rows[0][5], "files": [dict(zip(FILE_KEYS, r[6:])) for r in rows if r[6] is not None]}
 
 
 def websites(conn: psycopg.Connection, complaints: list[int]) -> dict[int, list[dict]]:

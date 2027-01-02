@@ -74,14 +74,14 @@ def website_links(indicator_id: int, response: Response, user: CurrentUser = Dep
 
 
 @router.get("/indicators")
-def list_indicators(response: Response, type: str | None = Query(default=None, pattern=r"^[a-z_]{1,40}$"),
+def list_indicators(response: Response, type: str | None = Query(default=None, pattern=r"^[a-z_]{1,40}(,[a-z_]{1,40}){0,29}$"),
                     find: str | None = Query(default=None, max_length=200), repeated: bool = False,
                     sort: Literal["complaints", "newest", "value"] = "complaints",
                     offset: int = Query(default=0, ge=0, le=1_000_000), limit: int = Query(default=50, ge=1, le=200),
                     user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
     response.headers["Cache-Control"] = "no-store"
-    return websites.indicators(conn, type=type, find=_like(find), repeated=repeated, sort=sort, offset=offset,
-                               limit=limit)
+    return websites.indicators(conn, types=type.split(",") if type else None, find=_like(find),
+                               repeated=repeated, sort=sort, offset=offset, limit=limit)
 
 
 @router.get("/indicators/{indicator_id}/sightings")

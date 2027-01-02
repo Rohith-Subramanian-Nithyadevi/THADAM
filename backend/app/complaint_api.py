@@ -9,6 +9,8 @@ All additive; no existing route changes.
 - POST /revisions/{id}/identifier-marks Analyst, Reviewer: confirm, reject (reason) or set the role of one identifier.
 - POST /revisions/{id}/identifiers      Analyst, Reviewer: add a missed identifier, or a corrected value for a wrong one.
 - GET /batches/{id}/complaints          Analyst, Reviewer: what was found in each complaint of a batch (counts, no text).
+- GET /complaint-types                 Analyst, Reviewer, Auditor: what the complaints are about, for the Filter window.
+- GET /complaint-files                 Analyst, Reviewer, Auditor: the Excel files with their counts (no text).
 - GET /batches/{id}/progress            Analyst, Reviewer: how far each step is; the screen polls it while work waits.
 - GET/POST /revisions/{id}/reading      Analyst, Reviewer: the local model's reading of the complaint (B11), asked for
                                         with the POST. It quotes the complaint text, so it is audited and kept from
@@ -20,13 +22,14 @@ All additive; no existing route changes.
 """
 
 import re
+from datetime import date
 from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import complaint, correlate, reading, report, review, worklist
+from app import complaint, correlate, intake, reading, report, review, worklist
 from app.audit import record_event
 from app.auth_api import CurrentUser, require_role
 from app.config import Settings, get_settings
@@ -174,11 +177,36 @@ def ask_reading(revision_id: int, user: CurrentUser = Depends(officers), conn: p
 def complaints(response: Response, show: Literal[tuple(worklist.SHOW)] = "all",  # type: ignore[valid-type]
                batch_id: int | None = Query(None, ge=1), find: str | None = Query(None, max_length=200),
                offset: int = Query(0, ge=0, le=1_000_000), limit: int = Query(25, ge=1, le=100), high: bool = False,
+               risk: Literal[worklist.RISKS] | None = None, money: Literal[tuple(worklist.MONEY)] | None = None,  # type: ignore[valid-type]
+               about: str | None = Query(None, max_length=300), date_from: date | None = None, date_to: date | None = None,
+               sort: Literal[tuple(worklist.SORTS)] = "file",  # type: ignore[valid-type]
                user: CurrentUser = Depends(readers), conn: psycopg.Connection = Depends(get_db)) -> dict:
     response.headers["Cache-Control"] = "no-store"
-    got = worklist.page(conn, show, batch_id, find, offset, limit, high, user.id)
+    more = {"risk": risk, "money": money, "about": about, "date_from": date_from, "date_to": date_to, "sort": sort}
+    got = worklist.page(conn, show, batch_id, find, offset, limit, high, user.id, more)
     # F30b: the same answer says how far this person's newest "all reports" is, so the page asks one question, not one per row
     return {**got, "report_limit": report.MAX_BATCH, "report_batch": next(iter(report.batches(conn, user, mine=True, limit=1)), None)}
+
+
+@router.get("/complaint-files")
+def complaint_files(response: Response, find: str | None = Query(None, max_length=200), limit: int = Query(12, ge=1, le=500),
+                    batch_id: int | None = Query(None, ge=1), show: Literal["all", "left"] = "all",
+                    month: str | None = Query(None, pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$"), user: CurrentUser = Depends(readers),
+                    conn: psycopg.Connection = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    got = worklist.files(conn, find, limit, batch_id, show, month)
+    for f in got["files"]:
+        # The columns were matched after the upload: the officer only has to send the file again.
+        f["layout_known"] = f["state"] == "mapping_required" and intake.find_profile(conn, f["header_list"]) is not None
+        del f["header_list"]
+    return got
+
+
+@router.get("/complaint-types")
+def complaint_types(response: Response, batch_id: int | None = Query(None, ge=1), user: CurrentUser = Depends(readers),
+                    conn: psycopg.Connection = Depends(get_db)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return {"types": worklist.kinds(conn, batch_id)}
 
 
 @router.get("/approvals")

@@ -124,7 +124,7 @@ export default function WebsitesPage() {
   return (
     <div className={s.page}>
       <PageHead title={t('site.list_title')} info={[t('site.list_what'), t('site.list_note')]} />
-      <form className="filters" role="search" onSubmit={submit} aria-label={t('site.filters')}>
+      <form className={`filters ${s.siteFilters}`} role="search" onSubmit={submit} aria-label={t('site.filters')}>
         <div className="wide">
           <label htmlFor="ws-find">{t('site.find')}</label>
           <input className="field" id="ws-find" type="search" value={typed} maxLength={200} onChange={(e) => setTyped(e.target.value)} />
@@ -142,6 +142,7 @@ export default function WebsitesPage() {
           <summary>{t('site.more')}</summary>
           <div className="filters">{more.map(select)}</div>
         </details>
+        {q.data && <p className={`small ${s.count}`} role="status">{t('site.count', { count: q.data.total })}</p>}
       </form>
 
       {(anyFilter || views.length > 0) && <div className={s.views} aria-label={t('site.views')} role="group">
@@ -174,7 +175,6 @@ export default function WebsitesPage() {
       {q.isPending && <LoadingState lines={8} />}
       {q.data && (
         <>
-          <p className="small" role="status">{t('site.count', { count: q.data.total })}</p>
           <DataTable quiet caption={t('site.caption')} columns={columns} rows={q.data.websites} rowKey={(w) => w.name}
             busy={q.isFetching} empty={anyFilter ? <p className="box body pad">{t('site.empty_filter')}</p> : <EmptyState title={t('site.empty')} />} />
           <Pager offset={f.offset ?? 0} limit={SITES_PAGE} shown={q.data.websites.length} total={q.data.total}

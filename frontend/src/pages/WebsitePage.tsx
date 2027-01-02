@@ -32,7 +32,6 @@ import WatchBox from './WatchBox'
 import { reviewWords } from './WebsitesPage'
 import s from './Website.module.css'
 import { Info, WithInfo } from '../ui/Info'
-import { TraceStep, TraceSteps } from '../ui/TraceSteps'
 
 const TABS = ['summary', 'visits', 'domain', 'blacklist', 'payment', 'risk', 'links', 'complaints', 'history'] as const
 type Tab = (typeof TABS)[number]
@@ -367,19 +366,32 @@ function History({ site }: { site: Site }) {
   return (
     <section className="box panel" aria-labelledby="hist-title">
       <h2 id="hist-title">{t('site.tab.history')}</h2>
-      <TraceSteps className={s.hist}>
-        {site.history.map((h, i) => (
-          <TraceStep key={i}><div className={s.line}>
-            <span className={s.when}>{when(h.at)}</span>
-            <b>{t(`site.h.kind.${h.kind}`)}</b>
-            <span>{what(h)}</span>
-            {h.address_id !== null && <span className="mono small wrap">{values.get(h.address_id) ?? `#${h.address_id}`}</span>}
-            {h.record_id !== null && <Link to={href('case', { id: h.record_id })} className="mono small">{acks.get(h.record_id) ?? `#${h.record_id}`}</Link>}
-            {h.by && <span className="small">{h.by}</span>}
-            {h.remark && <span className="wrap small">“{h.remark}”</span>}
-          </div></TraceStep>
-        ))}
-      </TraceSteps>
+      <div className={`xscroll ${s.hist}`}>
+        <table aria-labelledby="hist-title">
+          <thead>
+            <tr>{(['when', 'event', 'result', 'about', 'by'] as const).map((k) => <th key={k} scope="col">{t(`site.h.col.${k}`)}</th>)}</tr>
+          </thead>
+          <tbody>
+            {site.history.map((h, i) => (
+              <tr key={i}>
+                <td className={s.when}>{when(h.at)}</td>
+                <td><b>{t(`site.h.kind.${h.kind}`)}</b></td>
+                <td>
+                  {what(h) || '–'}
+                  {/* A score has no officer: the server sends its percentage in the same field. */}
+                  {h.kind === 'score' && h.by && ` (${h.by}%)`}
+                  {h.remark && <div className="wrap small">“{h.remark}”</div>}
+                </td>
+                <td className="wrap">
+                  {h.address_id !== null && <div>{values.get(h.address_id) ?? `#${h.address_id}`}</div>}
+                  {h.record_id !== null && <Link to={href('case', { id: h.record_id })}>{acks.get(h.record_id) ?? `#${h.record_id}`}</Link>}
+                </td>
+                <td>{h.kind !== 'score' && h.by ? h.by : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {site.history.length >= 300 && <p className="small">{t('site.h.cut')}</p>}
     </section>
   )

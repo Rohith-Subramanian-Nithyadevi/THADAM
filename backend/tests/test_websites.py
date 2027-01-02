@@ -217,6 +217,11 @@ def test_identifiers_with_complaint_counts_and_where_they_were_found(visited, cl
     assert counts == sorted(counts, reverse=True)
     urls = get(client, "/indicators", type="url")["indicators"]
     assert urls and all(i["type"] == "url" for i in urls)
+    # Several kinds at once (C75): exactly the sum of both, and nothing else.
+    both = get(client, "/indicators", type="url,domain", limit=200)
+    count = {t["type"]: t["count"] for t in got["types"]}
+    assert both["total"] == count["url"] + count["domain"] and {i["type"] for i in both["indicators"]} == {"url", "domain"}
+    assert get(client, "/indicators", type="url,no_such_kind")["total"] == count["url"]
     url = next(i for i in urls if i["value"] == URL)
     want = q(db, "SELECT count(DISTINCT cr.complaint_id) FROM app.sighting s JOIN app.complaint_revision cr "
                  "ON cr.id = s.complaint_revision_id WHERE s.indicator_id = %s", url["id"])[0][0]
@@ -230,6 +235,7 @@ def test_identifiers_with_complaint_counts_and_where_they_were_found(visited, cl
         assert "snippet" not in s and s["officer"] is None
     assert client.get(f"{API}/indicators/999999/sightings").status_code == 404
     assert client.get(f"{API}/indicators", params={"type": "Bad Type"}).status_code == 422
+    assert client.get(f"{API}/indicators", params={"type": "url,"}).status_code == 422
 
 
 # ------------------------------------------------------------------ who

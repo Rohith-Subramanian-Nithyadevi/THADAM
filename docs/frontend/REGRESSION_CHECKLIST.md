@@ -22,14 +22,14 @@ corrected. The server refuses the data in any case.
 |---|---|---|---|---|
 | `/` | Dashboard, by role | all | R, Admin | [ ] |
 | `/search?q=` | Search | A, R, U | R | [ ] |
-| `/intake` | Upload a file, files uploaded | A, R | R | [ ] |
+| `/intake` | Upload a file, match the columns | A, R | R | [ ] |
 | `/intake/{id}` | One file: Progress, Complaints, Rows and corrections | A, R | R (3 tabs) | [ ] |
 | `/complaints/{revision}` | One complaint, four steps | A, R, U | R | [ ] |
 | `/websites` | Websites | A, R, U | R | [ ] |
 | `/websites/{id}` | Website profile: Overview, Checks (6), Complaints, History | A, R, U | R (9 tabs) | [ ] |
 | `/identifiers`, `/identifiers/{id}` | Scam details | A, R, U | R | [ ] |
 | `/campaigns` (`?id=`) | Linked scams, link picture | A, R, U | R | [ ] |
-| `/complaints` | Complaints, all lists | A, R, U | A, R, U (23 Dec) | [ ] |
+| `/complaints`, `?file=<id>`, `?file=all` | Excel files as a table, table of one file or of all | A, R, U | A (2 Jan) | [ ] |
 | `/approvals` | Approvals: decisions, notices, rule changes | R | R (23 Dec) | [ ] |
 | `/case/{id}` | Full website check, 7 tabs | A, R, U | R (7 tabs) | [ ] |
 | `/monitoring` (`?tab=watched`) | Watchlist | A, R, U | R (2 tabs) | [ ] |

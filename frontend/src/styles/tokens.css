@@ -76,6 +76,9 @@
   --font-mono: ui-monospace, Consolas, monospace;
   --text-xs: 12.5px; --text-sm: 14px; --text-md: 16px; --text-lg: 18px; --text-xl: 20px; --text-2xl: 24px;
   --control-h: 40px;
+  /* The whole application at 90 % (owner, 31 Dec 2026, C72), like the browser's own zoom; A, A+ and A++ come on top of it.
+     Window sizes (vw, vh) inside #root are divided by it. */
+  --page-zoom: .9;
   --quick: 150ms ease-out;                                                         /* hover, focus, open and close */
   --row-pad-y: var(--s-3);                                                         /* table density: comfortable */
 }
@@ -85,5 +88,5 @@
 
 /* Touch screens and phones: 44 px targets (C48 e). */
 @media (pointer: coarse), (max-width: 600px) {
-  :root { --control-h: 44px; }
+  :root { --control-h: 44px; --page-zoom: 1; }  /* 90 % would make the targets smaller than 44 px */
 }

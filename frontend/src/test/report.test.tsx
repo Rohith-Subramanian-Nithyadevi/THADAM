@@ -22,7 +22,7 @@ const SHA = 'ab12'.repeat(16)
 const COUNTS = { all: 40, to_decide: 40, returned: 0, to_approve: 0, further: 0, done: 0, no_website: 0 }
 const row = (i: number, extra: Record<string, unknown> = {}) => ({
   id: 500 + i, revision_id: 1000 + i, latest_revision_id: 1000 + i, has_text: true, latest_report: null, ack_no: `SYNTHETIC-20261201${String(i).padStart(5, '0')}`,
-  file_name: 'SYNTHETIC.csv', number: i, row_no: i + 1, status: 'to_decide', returned: false, further: false, category: null, sub_category: 'Loan', amount: null,
+  batch_id: 9, file_name: 'SYNTHETIC.csv', number: i, row_no: i + 1, status: 'to_decide', returned: false, further: false, category: null, sub_category: 'Loan', amount: null,
   complaint_at: null, websites: [], ...extra,
 })
 /** What the server would answer for the list; a test changes it to let time pass. */
@@ -56,7 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function open(routes: Record<string, Reply> = {}, me: unknown = ME_ANALYST, path = '/complaints') {
+function open(routes: Record<string, Reply> = {}, me: unknown = ME_ANALYST, path = '/complaints?file=all') {
   window.history.replaceState(null, '', path)
   serve(fetchMock, {
     'GET /api/v1/auth/me': [me, 200], 'GET /api/v1/health': [HEALTHY, 200], 'GET /api/v1/batches': [{ batches: BATCHES, limits: LIMITS }, 200],
@@ -278,7 +278,7 @@ describe('the rows of the complaints list', () => {
   })
 
   it('Tab goes from the complaint to its button', async () => {
-    open()
+    open({ [`${PAGE}&batch_id=9`]: answer }, ME_ANALYST, '/complaints?file=9')
     const b = await button()
     screen.getByRole('link', { name: ACK }).focus()
     await userEvent.tab()
@@ -335,8 +335,8 @@ const allButton = (name: string | RegExp = 'Generate all reports (40)') => scree
 describe('Generate all reports', () => {
   it('says how many, leaves the complaint text out, warns when it is ticked, and sends the filters of the list', async () => {
     open({ [ASK_ALL]: () => { server.batch = all('running'); return json(server.batch, 201) }, [MINE]: [{ batches: [] }, 200],
-      'GET /api/v1/complaints?show=to_decide&offset=0&limit=25&batch_id=3&find=loan&high=true': answer }, ME_ANALYST,
-    '/complaints?show=to_decide&file=3&find=loan&high=1')
+      'GET /api/v1/complaints?show=to_decide&offset=0&limit=25&batch_id=3&find=loan&high=true&money=to_1l&sort=risk': answer }, ME_ANALYST,
+    '/complaints?show=to_decide&file=3&find=loan&high=1&money=to_1l&sort=risk')
     await userEvent.click(await allButton())
     const d = within(await screen.findByRole('dialog', { name: 'Reports for the whole list' }))
     expect(d.getByText(/This creates 40 separate reports/)).toBeTruthy()
@@ -344,7 +344,7 @@ describe('Generate all reports', () => {
     expect(text.checked).toBe(false)
     expect(d.getByText('The text of 40 complaints will be opened. Each one is recorded in the activity log.')).toBeTruthy()
     await userEvent.click(d.getByRole('button', { name: 'Make 40 reports' }))
-    expect(sentAll()).toEqual([{ show: 'to_decide', batch_id: 3, find: 'loan', high: true, expected: 40, language: 'en',
+    expect(sentAll()).toEqual([{ show: 'to_decide', batch_id: 3, find: 'loan', high: true, money: 'to_1l', sort: 'risk', expected: 40, language: 'en',
       include_narrative: false, include_screenshots: true, full_links: false }])
   })
 

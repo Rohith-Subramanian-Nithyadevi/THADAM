@@ -215,30 +215,9 @@
     "limits": "Up to {{mb}} MB, {{rows}} rows.",
     "synthetic_only": "SYNTHETIC test files only.",
     "choose_first": "Choose a file first.",
-    "received": "{{rows}} rows received. They are being saved in the background; this list updates by itself.",
-    "duplicate": "This file was already received on {{when}}. Nothing new was saved.",
     "unreachable": "THADAM is not answering. Try again in a minute; if it continues, tell your system administrator.",
-    "load_failed": "The list of files could not be loaded. Try again in a minute.",
-    "recent": "Recent files",
-    "empty": "No files received yet.",
-    "col_file": "File",
-    "col_rows": "Rows in the file",
-    "col_saved": "Accepted",
-    "col_aside": "Needs correction",
-    "col_status": "Status",
+    "load_failed": "The upload limits could not be loaded. Try again in a minute.",
     "col_actions": "Actions",
-    "open": "Open",
-    "match": "Match columns",
-    "st": {
-      "received": "Received",
-      "mapping_required": "Needs column matching",
-      "queued": "Waiting",
-      "processing": "Working: {{done}} of {{total}} rows",
-      "completed": "Done",
-      "completed_with_errors": "Done: {{n}} rows not saved",
-      "failed": "Stopped after {{n}} tries",
-      "layout_saved": "Column layout saved: send the file again"
-    },
     "refused": {
       "file_too_large": "The file is larger than {{mb}} MB.",
       "too_many_rows": "The file has more than {{rows}} rows.",
@@ -1757,8 +1736,7 @@
       "prev": "Previous",
       "next": "Next",
       "at": "{{n}} of {{of}}"
-    },
-    "back_files": "Files uploaded"
+    }
   },
   "site": {
     "open_profile": "Open the website profile",
@@ -1918,6 +1896,13 @@
     },
     "h": {
       "none": "Nothing has happened to this website yet.",
+      "col": {
+        "when": "Date and time",
+        "event": "Event",
+        "result": "Result",
+        "about": "Address or complaint",
+        "by": "Officer"
+      },
       "cut": "Only the newest 300 events are shown.",
       "kind": {
         "visit": "Visit",
@@ -1968,7 +1953,8 @@
     "title": "Scam details",
     "what": "Every website, phone number, UPI ID, bank account and other detail found in complaints, with how many complaints named it.",
     "types": "Kinds of scam detail",
-    "all": "All",
+    "types_hint": "Tick the kinds you want to see. With no tick, all kinds are shown.",
+    "show": "Show",
     "find": "Find a value",
     "repeated": "Only those in more than one complaint",
     "sort": {
@@ -2285,22 +2271,16 @@
   },
   "list": {
     "title": "Complaints",
-    "what": "Every complaint from the daily files. Open one to see what happened, what was found and what to decide.",
-    "order": "The newest file is first, then the order of the file. Complaint 1 is Excel row 2, because row 1 holds the column headings.",
+    "order": "Unless you choose another order, the newest file is first, then the order of the file. Complaint 1 is Excel row 2, because row 1 holds the column headings.",
     "risk": "The risk label comes from the Wing's fixed rules. \"Not enough data\" never means safe.",
-    "upload": "Upload a file",
-    "filters": "Find complaints",
     "find": "Complaint number, website or phone",
-    "file": "File",
-    "every_file": "Every file",
-    "go": "Find",
     "show": "Show",
     "place": "Complaint {{n}} (Excel row {{row}})",
     "no_type": "Type not given",
     "not_read": "Not read yet",
     "none": "No website named",
-    "more": "and {{n}} more",
-    "empty": "No complaints yet. Upload a daily file to start.",
+    "more": "+{{n}} more",
+    "empty": "No complaints yet.",
     "empty_filter": "No complaint matches this choice.",
     "col": {
       "complaint": "Complaint",
@@ -2308,7 +2288,8 @@
       "lost": "Money lost",
       "website": "Website and risk",
       "status": "Status",
-      "report": "Report"
+      "report": "Report",
+      "file": "Excel file"
     },
     "f": {
       "all": "All",
@@ -2328,7 +2309,88 @@
       "no_website": "No website",
       "reading": "Being read"
     },
-    "high": "Only high risk that nobody has decided"
+    "empty_file": "No complaints from this file yet."
+  },
+  "filter": {
+    "button": "Filter",
+    "button_n": "Filter ({{n}})",
+    "title": "Filter and sort",
+    "in_use": "Filters in use",
+    "remove": "Remove filter: {{what}}",
+    "clear": "Clear all",
+    "apply": "Show complaints",
+    "any": "Any",
+    "risk_of": "Website risk",
+    "risk": {
+      "high_open": "High risk, not decided yet",
+      "high": "High risk",
+      "medium": "Medium risk",
+      "low": "Low risk",
+      "unknown": "Not enough data"
+    },
+    "money": {
+      "none": "No money lost",
+      "to_10k": "Up to ₹10,000",
+      "to_1l": "₹10,000 to ₹1 lakh",
+      "to_10l": "₹1 lakh to ₹10 lakh",
+      "over_10l": "More than ₹10 lakh"
+    },
+    "date": "Date of the complaint",
+    "from": "From",
+    "to": "To",
+    "from_day": "From {{day}}",
+    "to_day": "Up to {{day}}",
+    "dates_wrong": "The first date is after the last date.",
+    "no_types": "The list could not be loaded.",
+    "sort_by": "Sort by",
+    "sort": {
+      "file": "Order of the Excel file",
+      "amount_desc": "Most money lost first",
+      "amount_asc": "Least money lost first",
+      "risk": "Highest risk first",
+      "newest": "Newest complaint first",
+      "oldest": "Oldest complaint first"
+    }
+  },
+  "files": {
+    "search": "Search for a file",
+    "upload": "Upload Excel file",
+    "list": "Excel files",
+    "all": "All complaints",
+    "to_approve_one": "{{n}} waiting for approval",
+    "to_approve_other": "{{n}} waiting for approval",
+    "finished": "Finished",
+    "reading": "Reading the file…",
+    "match": "Match the columns to continue",
+    "send_again": "Upload this file again to continue",
+    "failed": "This file could not be read",
+    "none_saved": "No complaint could be saved",
+    "not_saved_one": "{{n}} row was not saved",
+    "not_saved_other": "{{n}} rows were not saved",
+    "received": "The file was received. It is being read now, and this page updates by itself.",
+    "same": "This file was uploaded before. Nothing new was saved.",
+    "open": "Open the file",
+    "empty": "No Excel file yet. Press “Upload Excel file” to start.",
+    "empty_read": "No Excel file has been uploaded yet.",
+    "no_match": "No file fits this choice.",
+    "more": "Show more files",
+    "shown": "{{shown}} of {{n}} files shown",
+    "back": "All Excel files",
+    "back_one": "Back to the complaints of this file",
+    "uploaded": "Uploaded {{day}}",
+    "details": "File details",
+    "about": "One line for each Excel file, newest first. Press a line to see its complaints. \"Work left\" holds the files where a complaint still waits for a decision or an approval, or is being read. A file that could not be read stays there for 7 days.",
+    "month": "Month of upload",
+    "any_month": "Any month",
+    "none_left": "No work left.",
+    "show": {
+      "left": "Work left",
+      "all": "All files"
+    },
+    "col": {
+      "date": "Uploaded",
+      "high": "High risk to decide"
+    }
   },
   "steps": {
     "happened": "What happened",

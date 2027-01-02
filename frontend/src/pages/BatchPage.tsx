@@ -19,6 +19,7 @@ import { Button } from '../ui/Button'
 import { DataTable, Pager, type Column } from '../ui/DataTable'
 import { Message } from '../ui/Message'
 import { ErrorState, LoadingState, QueryView } from '../ui/States'
+import { tableOf } from './FileTable'
 import { BatchView, POLL_MS } from './IntakePage'
 import s from './Complaint.module.css'
 import { WithInfo } from '../ui/Info'
@@ -36,7 +37,7 @@ export default function BatchPage({ id, onSessionEnded }: { id: number; onSessio
 
   return (
     <div className="intake">
-      <p className="back"><Link to={href('intake')}>{t('ci.back_files')}</Link></p>
+      <p className="back"><Link to={tableOf(id)}>{t('files.back_one')}</Link></p>
       {batch.isError && <ErrorState error={batch.error} onRetry={() => void batch.refetch()} />}
       {batch.data && (
         <>
@@ -57,7 +58,7 @@ export default function BatchPage({ id, onSessionEnded }: { id: number; onSessio
       </div>
       {tab === 'progress' && <ProgressTab id={id} />}
       {tab === 'complaints' && <ComplaintsTab id={id} />}
-      {tab === 'rows' && <BatchView id={id} embedded onBack={() => navigate(href('intake'))} onSessionEnded={onSessionEnded} />}
+      {tab === 'rows' && <BatchView id={id} embedded onBack={() => navigate(href('complaints'))} onSessionEnded={onSessionEnded} />}
     </div>
   )
 }

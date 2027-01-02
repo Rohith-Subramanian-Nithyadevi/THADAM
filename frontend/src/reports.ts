@@ -82,9 +82,10 @@ export const isBatch = (x: unknown): x is ReportBatch =>
 const isBatches = (x: unknown): x is { batches: ReportBatch[] } => obj(x) && Array.isArray(x.batches) && x.batches.every(isBatch)
 
 /** The filters of the complaints list, and the number the officer saw: the server refuses when it counts another one. */
-export interface ListFilter { show: string; batch?: string; find?: string; high?: boolean }
+export interface ListFilter { show: string; batch?: string; find?: string; high?: boolean; risk?: string; money?: string; about?: string; date_from?: string; date_to?: string; sort?: string }
 export async function askAllReports(f: ListFilter, expected: number, choice: ReportChoice): Promise<Call<ReportBatch>> {
-  const a = await request('POST', '/api/v1/report-batches', {
+  const { show: _show, batch: _batch, find: _find, high: _high, ...narrow } = f
+  const a = await request('POST', '/api/v1/report-batches', { ...narrow,
     show: f.show, ...(f.batch ? { batch_id: Number(f.batch) } : {}), ...(f.find ? { find: f.find } : {}), ...(f.high ? { high: true } : {}), expected, ...choice })
   return toCall(a, a?.status === 200 ? 200 : 201, isBatch)
 }

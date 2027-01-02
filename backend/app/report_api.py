@@ -14,6 +14,7 @@ F30b (C69), the same roles:
 - GET  /report-batches/{id}/zip       the finished PDFs and INDEX.csv, written while it is sent
 """
 
+from datetime import date
 from typing import Literal
 
 import psycopg
@@ -44,6 +45,12 @@ class BatchIn(ReportIn):
     batch_id: int | None = Field(None, ge=1)     # the uploaded file, as in the list
     find: str | None = Field(None, max_length=200)
     high: StrictBool = False
+    risk: Literal[worklist.RISKS] | None = None                 # type: ignore[valid-type]
+    money: Literal[tuple(worklist.MONEY)] | None = None         # type: ignore[valid-type]
+    about: str | None = Field(None, max_length=300)
+    date_from: date | None = None
+    date_to: date | None = None
+    sort: Literal[tuple(worklist.SORTS)] = "file"               # type: ignore[valid-type]
     expected: int = Field(ge=0)
 
 
@@ -125,7 +132,8 @@ def download(report_id: int, request: Request, user: CurrentUser = Depends(reade
 @router.post("/report-batches", status_code=201)
 def ask_all(body: BatchIn, request: Request, response: Response, user: CurrentUser = Depends(readers),
             conn: psycopg.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
-    where = {"show": body.show, "batch": body.batch_id, "find": body.find, "high": body.high}
+    where = {"show": body.show, "batch": body.batch_id, "find": body.find, "high": body.high,
+             "more": body.model_dump(include={"risk", "money", "about", "date_from", "date_to", "sort"})}
     options = body.model_dump(include={"include_narrative", "include_screenshots", "full_links"})
     try:
         bid, new = report.create_batch(conn, user, where, body.expected, body.language, options)

@@ -66,6 +66,7 @@ const SITE = {
   history: [
     { kind: 'decision', at: '2026-12-12T07:00:00+00:00', address_id: null, record_id: 42, value: 'accept', by: 'demo.analyst1', remark: 'SYNTHETIC remark' },
     { kind: 'visit', at: '2026-12-12T06:00:00+00:00', address_id: 77, record_id: null, value: 'success', by: null, remark: null },
+    { kind: 'score', at: '2026-12-12T05:50:00+00:00', address_id: 77, record_id: null, value: 'high', by: '58.14', remark: null },
   ],
 }
 const LINKS = {
@@ -182,10 +183,13 @@ describe('Website profile', () => {
     expect(screen.getAllByRole('link', { name: 'SYNTHETIC-2026120100002' })).toHaveLength(1)   // one line per complaint
     await userEvent.click(screen.getByRole('button', { name: 'History' }))
     const hist = await screen.findByRole('heading', { name: 'History' })
-    const items = within(hist.closest('section')!).getAllByRole('listitem')
-    expect(items[0].textContent).toContain('Decision')
-    expect(items[0].textContent).toContain('demo.analyst1')
-    expect(items[1].textContent).toContain('https://kyc-update-labbank.test/verify')
+    const rows = within(within(hist.closest('section')!).getByRole('table')).getAllByRole('row')
+    const cells = (i: number) => within(rows[i]).getAllByRole(i ? 'cell' : 'columnheader').map((c) => c.textContent)
+    expect(cells(0)).toEqual(['Date and time', 'Event', 'Result', 'Address or complaint', 'Officer'])
+    expect(cells(1).slice(1)).toEqual(['Decision', expect.stringContaining('SYNTHETIC remark'), 'SYNTHETIC-2026120100003', 'demo.analyst1'])
+    expect(cells(2).slice(1)).toEqual(['Visit', expect.any(String), 'https://kyc-update-labbank.test/verify', '–'])
+    // A score's percentage belongs to the result, never under Officer.
+    expect(cells(3).slice(1)).toEqual(['Score', 'High (58.14%)', 'https://kyc-update-labbank.test/verify', '–'])
   })
 
   it('a refused or missing website says so', async () => {
@@ -214,6 +218,33 @@ describe('Identifiers', () => {
     await userEvent.click(screen.getByLabelText('Only those in more than one complaint'))
     expect(await screen.findByText('1 scam detail')).toBeTruthy()
     expect(window.location.search).toBe('?repeated=1')
+  })
+
+  it('the kinds are check boxes in a card behind the Filter button; several can be ticked', async () => {
+    const upi = { ...IDS, total: 1, indicators: [IDS.indicators[0]] }
+    start('/identifiers', {
+      'GET /api/v1/indicators?sort=complaints&offset=0&limit=50': [IDS, 200],
+      'GET /api/v1/indicators?type=upi_vpa%2Cphone&sort=complaints&offset=0&limit=50': [IDS, 200],
+      'GET /api/v1/indicators?type=upi_vpa&sort=complaints&offset=0&limit=50': [upi, 200],
+    })
+    await screen.findByRole('table', { name: 'Scam details found in complaints' })
+    expect(screen.queryByRole('checkbox', { name: /^UPI ID/ })).toBeNull()                // no kinds on the page itself
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    const card = screen.getByRole('dialog', { name: 'Kinds of scam detail' })
+    await userEvent.click(within(card).getByRole('checkbox', { name: /^UPI ID/ }))
+    await userEvent.click(within(card).getByRole('checkbox', { name: /^Phone number/ }))
+    expect(window.location.search).toBe('')                                                // nothing changes before Show
+    await userEvent.click(within(card).getByRole('button', { name: 'Show' }))
+    expect(window.location.search).toBe('?type=upi_vpa%2Cphone')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter: Phone number' }))
+    expect(window.location.search).toBe('?type=upi_vpa')
+    expect(await screen.findByText('1 scam detail')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (1)' }))
+    expect((screen.getByRole('checkbox', { name: /^UPI ID/ }) as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+    expect(window.location.search).toBe('')
   })
 
   it('one identifier: every complaint and how it was found', async () => {

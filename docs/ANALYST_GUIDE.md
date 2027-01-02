@@ -33,9 +33,9 @@ The **Dashboard** is the first screen. It shows what needs you now, and every nu
 
 ## 3. Upload the day's NCRP file
 
-1. Dashboard or Complaints → **Upload a file** → choose the XLSX or CSV file → **Upload**.
+1. Complaints → **Upload Excel file** → choose the XLSX or CSV file → **Upload**.
 2. If THADAM has not seen this column layout before, match each column once. The layout is remembered.
-3. **Open** the file to watch **Progress**: eight steps, from reading the rows to suggesting a website type.
+3. The file is now a line on **Complaints**. Press it to see its complaints. **File details** shows **Progress**: eight steps, from reading the rows to suggesting a website type.
 4. Rows that could not be read are under **Rows and corrections**, with the reason. They are not lost. Row 1 of the
    Excel file is the header, so complaint 1 is Excel row 2.
 

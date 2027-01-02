@@ -4,6 +4,7 @@
 /* Colour, spacing and shape values now live in tokens.css (frontend upgrade, Stage 3). */
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+#root { zoom: var(--page-zoom, 1); }
 body {
   font-family: 'Noto Sans', 'Noto Sans Tamil', system-ui, sans-serif; font-size: 16px; line-height: 1.5;
   color: var(--ink); background: var(--page); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
@@ -177,7 +178,7 @@ button.plain:hover { background: var(--sand-1); border-color: var(--navy-ink); }
 .tabs button:hover { background: var(--sand-2); }
 .tabs button[aria-pressed='true'] { background: var(--surface); font-weight: 600; color: var(--navy); border-color: var(--navy-ink); }
 /* The text panel stays in view while the officer scrolls the rows (browser check, 12 Dec). */
-.split .narr { position: sticky; top: 0; max-height: calc(100vh - 170px); overflow: auto; }
+.split .narr { position: sticky; top: 0; max-height: calc(100vh / var(--page-zoom, 1) - 170px); overflow: auto; }
 .narr .body { padding: 10px 16px 14px; font-size: 13.5px; }
 .narr h2:focus { outline: 2px solid var(--navy-ink); outline-offset: -2px; }
 .narr .text { background: var(--sand-1); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 8px 10px; margin: 8px 0;
@@ -200,7 +201,7 @@ a:hover { color: var(--navy); }
 .nw { white-space: nowrap; }
 .box.list { overflow-x: auto; }
 .case .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s-6); align-items: start; }
-.case .right { position: sticky; top: 0; max-height: calc(100vh - 130px); overflow: auto; }
+.case .right { position: sticky; top: 0; max-height: calc(100vh / var(--page-zoom, 1) - 130px); overflow: auto; }
 .case h1.site { font-size: 20px; overflow-wrap: anywhere; margin: var(--s-2) 0 var(--s-1); }
 h2.part { font-size: 17px; margin: var(--s-6) 0 var(--s-2); color: var(--navy); }
 .numbers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5);

@@ -24,6 +24,7 @@ import { Fact, FactList } from '../ui/Fact'
 import { Message } from '../ui/Message'
 import { AiBlock, AiValue } from '../ui/Provenance'
 import { ErrorState, LoadingState, QueryView, useErrorText } from '../ui/States'
+import { tableOf } from './FileTable'
 import { POLL_MS } from './IntakePage'
 import s from './Complaint.module.css'
 import c from './Complaints.module.css'
@@ -45,7 +46,7 @@ export default function ComplaintPage({ id, me, onSessionEnded }: { id: number; 
 
   return (
     <div className={s.page}>
-      <p className="back"><Link to={href('complaints')}>{t('nav.intake')}</Link></p>
+      <p className="back"><Link to={d ? tableOf(d.batch_id) : href('complaints')}>{t('nav.intake')}</Link></p>
       {details.isError && <ErrorState error={details.error} onRetry={() => void details.refetch()} />}
       {details.isPending && <LoadingState lines={2} />}
       {d && (

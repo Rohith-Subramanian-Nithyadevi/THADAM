@@ -3,6 +3,7 @@
 import pytest
 
 from tests.authhelp import API
+from tools import scratch_db
 from tests.test_campaign import ring  # noqa: F401
 from tests.test_capture_flow import settings  # noqa: F401
 from tests.test_correlate import analyst, jobs  # noqa: F401
@@ -164,3 +165,133 @@ def test_the_website_list_counts_a_complaint_once(pair, client):
     assert before["records"] > before["complaints"] == sum(before["review"].values()) == before["review"]["to_decide"]
     assert send(client, cid, w["record_id"], "decision", action="mark_benign_false_positive", remarks="SYNTHETIC").status_code == 201
     assert site()["review"] == {"to_decide": before["complaints"] - 1, "to_approve": 1, "done": 0}
+
+# ---------------------------------------------------------------- the Excel files (31 Dec 2026)
+
+def files(client, **params):
+    r = client.get(f"{API}/complaint-files", params=params)
+    assert r.status_code == 200, r.text
+    assert r.headers["cache-control"] == "no-store"
+    return r.json()
+
+
+def test_each_file_says_the_same_numbers_as_the_table_it_opens(ring, client, db):  # noqa: F811
+    got = files(client)
+    assert got["total"] == len(got["files"]) == q(db, "SELECT count(*) FROM app.batch")[0][0] > 0
+    for f in got["files"]:
+        counts = read(client, batch_id=f["id"])["counts"]
+        assert (f["complaints"], f["to_decide"], f["to_approve"], f["done"], f["no_website"]) == tuple(
+            counts[k] for k in ("all", "to_decide", "to_approve", "done", "no_website"))
+        assert f["reading"] == counts["all"] - sum(counts[k] for k in ("to_decide", "to_approve", "done", "no_website"))
+        assert f["high"] == read(client, batch_id=f["id"], high=True)["counts"]["all"]
+    assert got["all"] == {"complaints": read(client)["counts"]["all"], "to_decide": read(client)["counts"]["to_decide"],
+                          "high": read(client, high=True)["counts"]["all"]}
+
+
+def test_work_left_and_the_month_choose_the_files(ring, client, db):  # noqa: F811
+    def add(name, state, age):
+        return q(db, "INSERT INTO app.batch (file_name, file_sha256, file_size, header_list, mapping_profile_id, state, row_count, ok_count, is_synthetic, "
+                     "uploaded_by, uploaded_at) SELECT %s, sha256(%s::bytea), file_size, header_list, mapping_profile_id, %s, 0, 0, is_synthetic, uploaded_by, "
+                     "now() - %s::interval FROM app.batch ORDER BY id LIMIT 1 RETURNING id", name, name, state, age)[0][0]
+    empty_new, empty_old = add("SYNTHETIC_w1.csv", "completed", "1 day"), add("SYNTHETIC_w2.csv", "completed", "8 days")
+    failed_new, failed_old = add("SYNTHETIC_w3.csv", "failed", "6 days"), add("SYNTHETIC_w4.csv", "failed", "70 days")
+    reading_old = add("SYNTHETIC_w5.csv", "queued", "9 days")
+    every, left = files(client), files(client, show="left")
+    ids = {f["id"] for f in left["files"]}
+    assert {empty_new, failed_new, reading_old} <= ids and not {empty_old, failed_old} & ids
+    for f in every["files"]:                                                       # whoever waits for an officer is never left out
+        if f["to_decide"] or f["to_approve"] or f["reading"]:
+            assert f["id"] in ids
+    assert every["counts"] == left["counts"] == {"all": len(every["files"]), "left": len(ids)}
+    assert (every["total"], left["total"]) == (len(every["files"]), len(ids))
+    # The month is the month in India, and every month that has a file is offered, newest first.
+    q(db, "UPDATE app.batch SET uploaded_at = '2026-03-31T19:00:00Z' WHERE id = %s RETURNING id", failed_old)
+    april = files(client, month="2026-04")
+    assert [f["id"] for f in april["files"]] == [failed_old] and april["counts"] == {"all": 1, "left": 0}
+    assert files(client, month="2026-03")["files"] == []
+    assert "2026-04" in april["months"] and april["months"] == sorted(set(april["months"]), reverse=True)
+    assert client.get(f"{API}/complaint-files", params={"month": "2026-13"}).status_code == 422
+    assert client.get(f"{API}/complaint-files", params={"show": "x"}).status_code == 422
+
+
+def test_a_complaint_in_two_files_counts_in_both_and_once_in_all(ring, client, db):  # noqa: F811
+    before = files(client)
+    old = q(db, "SELECT batch_id FROM app.batch_row WHERE complaint_revision_id IS NOT NULL ORDER BY id LIMIT 1")[0][0]
+    new = q(db, "INSERT INTO app.batch (file_name, file_sha256, file_size, header_list, mapping_profile_id, state, row_count, ok_count, "
+                "is_synthetic, uploaded_by) SELECT 'SYNTHETIC_second_100%%.csv', sha256('second'), file_size, header_list, mapping_profile_id, "
+                "state, 1, 1, is_synthetic, uploaded_by FROM app.batch WHERE id = %s RETURNING id", old)[0][0]
+    q(db, "INSERT INTO app.batch_row (batch_id, row_no, row_sha256, cells, state, complaint_revision_id) SELECT %s, 2, row_sha256, cells, 'done', complaint_revision_id "
+          "FROM app.batch_row WHERE batch_id = %s AND complaint_revision_id IS NOT NULL ORDER BY id LIMIT 1 RETURNING id", new, old)
+    after = files(client)
+    assert after["files"][0]["id"] == new and after["files"][0]["complaints"] == 1       # the newest file is first
+    assert next(f for f in after["files"] if f["id"] == old)["complaints"] == next(f for f in before["files"] if f["id"] == old)["complaints"]
+    assert after["all"] == before["all"]
+    # Search by name, where % is a letter like any other; a limit cuts the list but not the total.
+    assert [f["id"] for f in files(client, find="100%")["files"]] == [new]
+    assert files(client, find="%%%")["files"] == []
+    cut = files(client, limit=1)
+    assert (len(cut["files"]), cut["total"]) == (1, after["total"])
+    assert [f["id"] for f in files(client, batch_id=old)["files"]] == [old]
+
+
+def test_an_auditor_reads_the_files_and_an_admin_does_not(ring, client, clock, settings):  # noqa: F811
+    as_role(client, settings, clock, "auditor")
+    assert files(client)["files"]
+    as_role(client, settings, clock, "admin")
+    assert client.get(f"{API}/complaint-files").status_code == 403
+
+
+# ---------------------------------------------------------------- the Filter window (C73)
+
+LEVEL = {"critical": 4, "high": 3, "medium": 2, "low": 1, None: 0}
+
+
+def test_every_filter_and_sort_agrees_with_what_the_rows_show(ring, client, db):  # noqa: F811
+    amounts = [None, 0, 1, 10_000, 10_001, 100_000, 100_001, 1_000_000, 1_000_001]
+    ids = [r[0] for r in q(db, "SELECT latest_revision_id FROM app.complaint ORDER BY id")]
+    with scratch_db.connect("thadam_owner", db) as c:
+        c.execute("ALTER TABLE app.complaint_revision DISABLE TRIGGER USER")
+        for i, rid in enumerate(ids):
+            c.execute("UPDATE app.complaint_revision SET fraud_amount = %s, sub_category = %s, complaint_datetime = %s WHERE id = %s",
+                      (amounts[i % 9], ["Loan", "loan ", "Job"][i % 3], f"2026-12-{10 + i % 5}T20:00:00+00:00", rid))
+        c.execute("ALTER TABLE app.complaint_revision ENABLE TRIGGER USER")
+    rows = read(client, limit=100)["complaints"]
+    assert len(rows) == len(ids)
+    money = lambda c: float(c["amount"] or 0)  # noqa: E731
+    top = lambda c: max((LEVEL[w["level"]] for w in c["websites"]), default=None)  # noqa: E731
+    day = lambda c: int(c["complaint_at"][8:10]) + 1  # noqa: E731   20:00 UTC is the next day in India
+    checks = {
+        ("money", "none"): lambda c: money(c) == 0, ("money", "to_10k"): lambda c: 0 < money(c) <= 10_000,
+        ("money", "to_1l"): lambda c: 10_000 < money(c) <= 100_000, ("money", "to_10l"): lambda c: 100_000 < money(c) <= 1_000_000,
+        ("money", "over_10l"): lambda c: money(c) > 1_000_000,
+        ("risk", "high"): lambda c: (top(c) or 0) >= 3, ("risk", "medium"): lambda c: top(c) == 2, ("risk", "low"): lambda c: top(c) == 1,
+        ("risk", "unknown"): lambda c: top(c) == 0,             # a website is named, but too little was checked
+        ("about", "LOAN"): lambda c: c["sub_category"].strip().lower() == "loan",
+        ("date_from", "2026-12-13"): lambda c: day(c) >= 13, ("date_to", "2026-12-13"): lambda c: day(c) <= 13,
+    }
+    for (key, value), fits in checks.items():
+        got = read(client, limit=100, **{key: value})
+        assert [c["id"] for c in got["complaints"]] == [c["id"] for c in rows if fits(c)], (key, value)
+        assert got["counts"]["all"] == len(got["complaints"])
+    both = read(client, limit=100, about="loan", money="none", show="no_website")["complaints"]
+    assert [c["id"] for c in both] == [c["id"] for c in rows if "oan" in c["sub_category"] and money(c) == 0 and c["status"] == "no_website"]
+    order = lambda **k: [c["id"] for c in read(client, limit=100, **k)["complaints"]]  # noqa: E731
+    blank = lambda c: c["amount"] is None  # noqa: E731   a missing amount is last both ways
+    assert order(sort="amount_desc") == [c["id"] for c in sorted(rows, key=lambda c: (blank(c), -money(c)))]
+    assert order(sort="amount_asc") == [c["id"] for c in sorted(rows, key=lambda c: (blank(c), money(c)))]
+    assert order(sort="risk") == [c["id"] for c in sorted(rows, key=lambda c: -(top(c) or 0))]
+    assert order(sort="oldest") == [c["id"] for c in sorted(rows, key=day)]
+    assert order(sort="newest") == [c["id"] for c in sorted(rows, key=lambda c: -day(c))]
+    pages = [read(client, limit=1, offset=i, sort="amount_desc")["complaints"][0]["id"] for i in range(3)]
+    assert pages == order(sort="amount_desc")[:3]
+    # "Generate all reports" takes the same complaints in the same order.
+    from app import worklist
+    with scratch_db.connect("thadam_owner", db) as c:
+        more = {"about": "loan", "sort": "amount_desc"}
+        revs = [r["latest_revision_id"] for r in read(client, limit=100, **more)["complaints"]]
+        assert worklist.chosen(c, "all", None, None, False, 500, more) == revs
+    kinds = client.get(f"{API}/complaint-types").json()["types"]
+    assert [(k["name"].strip().lower(), k["count"]) for k in kinds] == [
+        ("job", sum(c["sub_category"] == "Job" for c in rows)), ("loan", sum("oan" in c["sub_category"] for c in rows))]
+    for bad in ({"risk": "safe"}, {"money": "1 OR 1=1"}, {"sort": "id; DROP"}, {"date_from": "x"}):
+        assert client.get(f"{API}/complaints", params=bad).status_code == 422

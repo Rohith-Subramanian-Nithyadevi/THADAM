@@ -132,17 +132,19 @@ answer, an error shows, never a zero.
 | Auditor | Is the activity log unbroken? With a check button | This week: decisions, approvals, texts opened, refused requests | Newest evidence files, failed sign-ins, who opened most texts |
 | Admin | Does the system work? | Locked accounts, accounts without code, AI queue, stopped files | Internet mode, link to the blacklists |
 
-### 5.3 Complaints `/complaints`: [ComplaintsPage.tsx](../frontend/src/pages/ComplaintsPage.tsx)
-- Every complaint of every file, newest file first, 25 per page.
-- **Columns:** complaint, what it is about, money lost, website and risk, status, report.
-- **Filters:** words, file, "only high risk that nobody has decided", and tabs with counts: All, To decide, Sent back, Waiting for approval, Needs more
-  checking, Finished, No website.
-- *Upload a file* (officers), *Generate all reports (N)*, and a report button on each row (section 10).
+### 5.3 Complaints `/complaints`: [FileTable.tsx](../frontend/src/pages/FileTable.tsx), [ComplaintTable.tsx](../frontend/src/pages/ComplaintTable.tsx)
+- `/complaints`: one line per Excel file, newest first, after the line *All complaints*; *Work left* / *All files*, search by name, month, 25 at a time, *Upload Excel file* (officers). Title and controls on one line: [TopBar.module.css](../frontend/src/pages/TopBar.module.css) (C74).
+- `/complaints?file=<id>`: the table of one file. `/complaints?file=all`, or a filter without a file: every file, newest first. 25 per page.
+- **Columns:** complaint, Excel file (only for every file), what it is about, money lost, website with the highest risk, status, report.
+- **Search** with its text inside the box, and a **Filter** capsule: [ComplaintFilter.tsx](../frontend/src/pages/ComplaintFilter.tsx), a window with order, risk, money lost, type and dates; filters in use as removable words (C73).
+- **Tabs with counts:** All, To decide, Sent back, Waiting for approval, Needs more
+  checking, Finished, No website (a tab that holds nothing is not shown).
+- *Generate all reports (N)*, and a report button on each row (section 10).
 
 ### 5.4 Upload a file `/intake`: [IntakePage.tsx](../frontend/src/pages/IntakePage.tsx)
 - CSV or XLSX, 50 MB and 200,000 rows at most by default. While real data is not allowed, the page says SYNTHETIC test files only.
 - **Match the columns:** for an unknown layout. Known names are chosen already; the acknowledgement number is required; no field twice.
-- **Recent files** with rows, saved, set aside and status. Refreshes every 5 seconds only while a file is being read.
+- After an upload the files table of Complaints opens with the file marked. The list of files that was here is gone (C71).
 
 ### 5.5 One file `/intake/{id}`: [BatchPage.tsx](../frontend/src/pages/BatchPage.tsx)
 
@@ -201,7 +203,7 @@ decisions are listed as needing someone else. Notices and rule changes are only 
 There are no decision controls here; decisions belong to a complaint. Scores and visits are per address, so there is an address picker.
 
 ### 5.10 Scam details `/identifiers`: [IdentifiersPage.tsx](../frontend/src/pages/IdentifiersPage.tsx)
-Every phone number, UPI ID, account, link and so on, with the number of complaints that name it. Filter by type, by words, or only repeated ones. Opening
+Every phone number, UPI ID, account, link and so on, with the number of complaints that name it. Search by words, show only repeated ones, or press *Filter* and tick one or more kinds in the card (`type=url,phone` in the address). Opening
 one lists every place it was found.
 
 ### 5.11 Linked scams `/campaigns`: [CampaignsPage.tsx](../frontend/src/pages/CampaignsPage.tsx)

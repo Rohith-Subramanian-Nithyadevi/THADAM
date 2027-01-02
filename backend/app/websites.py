@@ -319,7 +319,7 @@ WITH n AS (SELECT s.indicator_id, count(DISTINCT cr.complaint_id) AS complaints,
 ir AS (SELECT i.id, i.type::text AS type, i.value_norm, i.value_display, i.first_seen_at, i.last_seen_at,
                coalesce(n.complaints, 0) AS complaints, coalesce(n.sightings, 0) AS sightings
           FROM app.indicator i LEFT JOIN n ON n.indicator_id = i.id
-         WHERE (%(type)s::text IS NULL OR i.type::text = %(type)s)
+         WHERE (%(types)s::text[] IS NULL OR i.type::text = ANY(%(types)s::text[]))
            AND (%(find)s::text IS NULL OR i.value_norm ILIKE %(find)s OR i.value_display ILIKE %(find)s))
 SELECT *, app.primary_status(id)::text, count(*) OVER () FROM ir
  WHERE NOT %(repeated)s OR complaints > 1
@@ -329,14 +329,14 @@ INDICATOR_ORDER = {"complaints": "complaints DESC, last_seen_at DESC, id", "newe
                    "value": "value_norm, id"}
 
 
-def indicators(conn: psycopg.Connection, *, type: str | None, find: str | None, repeated: bool, sort: str,
+def indicators(conn: psycopg.Connection, *, types: list[str] | None, find: str | None, repeated: bool, sort: str,
                offset: int, limit: int) -> dict:
     conn.execute("SET LOCAL jit = off")
     rows = conn.execute(INDICATORS.replace("{order}", INDICATOR_ORDER[sort]),
-                        {"type": type, "find": find, "repeated": repeated, "offset": offset, "limit": limit}).fetchall()
-    types = conn.execute("SELECT i.type::text, count(*) FROM app.indicator i GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()
+                        {"types": types, "find": find, "repeated": repeated, "offset": offset, "limit": limit}).fetchall()
+    kinds = conn.execute("SELECT i.type::text, count(*) FROM app.indicator i GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()
     return {"total": rows[0][9] if rows else 0, "offset": offset, "limit": limit,
-            "types": [{"type": t, "count": c} for t, c in types],
+            "types": [{"type": t, "count": c} for t, c in kinds],
             "indicators": [{"id": r[0], "type": r[1], "value": r[2], "display": r[3], "first_seen_at": _iso(r[4]),
                             "last_seen_at": _iso(r[5]), "complaints": r[6], "sightings": r[7], "status": r[8]}
                            for r in rows]}

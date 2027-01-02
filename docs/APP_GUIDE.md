@@ -48,7 +48,7 @@ Every account signs in with **password + 6-digit authenticator code** (TOTP). Th
 |---|---|---|---|---|
 | Dashboard (`/`) | ✔ | ✔ | ✔ | ✔ (system only, no complaints) |
 | Complaints (`/complaints`), one complaint | ✔ | ✔ | read only; no complaint text or suspect details | |
-| Upload a file, Files uploaded (`/intake`) | ✔ | ✔ | | |
+| Upload a file (`/intake`) | ✔ | ✔ | | |
 | Approvals (`/approvals`) | | ✔ | | |
 | Websites (`/websites`) | ✔ | ✔ | read only | |
 | Scam details (`/identifiers`) | ✔ | ✔ | read only | |
@@ -130,7 +130,7 @@ Shows whether each part is running right now, with a **Check again** button (no 
 Lab data is hidden, not deleted: choose Lab to see it again. The Activity log shows everything in every mode. A file counts as lab data only after somebody marks it: `docker compose exec api python -m app.labdata <file numbers>` (`--undo` takes the mark off).
 
 ### 4.4 Upload a file (`/intake`) – Analyst, Reviewer
-Opened with **Upload a file** on the Dashboard or on Complaints. Takes the NCRP file (XLSX or CSV, up to 50 MB / 200,000 rows).
+Opened with **Upload a file** on the Dashboard or **Upload Excel file** on Complaints. Takes the NCRP file (XLSX or CSV, up to 50 MB / 200,000 rows).
 
 What happens on upload:
 1. **Same file twice = same batch** (its SHA-256 is compared), so nothing is counted twice.
@@ -139,7 +139,7 @@ What happens on upload:
 4. Each row is checked. Bad rows are put under **Needs correction with a reason**; good rows continue.
 5. Complainant name / mobile / e-mail are replaced by a keyed hash + a mask (e.g. `98******21`). The complaint story (narrative) is cleaned of the complainant's own details, then **encrypted**. **The uploaded file itself is then thrown away.**
 
-On screen: the recent files with *Rows in the file, Accepted, Needs correction* and *Status*. **Open** goes to the file's own page (4.4a).
+After the upload the Complaints page opens with the new file marked in the table. Its line says when the file needs help (match the columns, send it again, could not be read). **File details** above a file's table goes to the file's own page (4.4a).
 
 ### 4.4a One uploaded file (`/intake/<number>`) – Analyst, Reviewer
 Three tabs:
@@ -157,9 +157,12 @@ Four steps on one page, with **Previous / Next** through the list you came from:
 The **Auditor** sees facts and scam details only: no complaint text, suspect details, AI reading or buttons.
 
 ### 4.5 Complaints (`/complaints`) and Approvals (`/approvals`)
-**Complaints** – every complaint of every file, one row each: complaint number and Excel row, what it is about, money lost, the websites with their risk, and the status.
-- Lists with counts: **All, To decide, Sent back, Waiting for approval, Needs more checking, Finished, No website**. Filter by file, by text, or *Only high risk that nobody has decided*. All of it stays in the address.
+**Complaints** – first the Excel files, one line each, newest first; **All complaints** is always the first line. A line shows the date, the file, the number of complaints, how many are left to decide, how many of those are high risk, and the status. Officers start on **Work left**; **All files** also shows the finished ones. Searching by name or choosing a month looks through all files. 25 files at a time, then *Show more files*.
+Press a line to see its complaints in a table: complaint number and Excel row, what it is about, money lost, the website with the highest risk ("+1 more" for the others), status and report. **All complaints** is the same table for every file, with the Excel file named in a column.
+- Lists with counts: **All, To decide, Sent back, Waiting for approval, Needs more checking, Finished, No website**; a list that holds nothing is not shown. Search by complaint number, website or phone.
+- **Filter** opens a window: the order (money lost, risk, date), website risk, money lost, what it is about, and the dates. The filters in use stand under the search; press one to remove it. *Generate all reports* takes only the complaints that are left. All of it stays in the address.
 - "Not enough data" does **not** mean safe.
+- A complaint that is in two files counts in both, and once in *All complaints*.
 
 **Approvals** (Reviewer only) – three lists: **Decisions**, **Notices**, **Rule changes** that wait for a second person. A Reviewer cannot approve what they made themself (also refused by the database).
 
@@ -206,7 +209,7 @@ Everything about one website in one place; **no decision is taken here** (decisi
 - On the case view's Domain tab, a look-alike is shown **side by side** with the genuine name, the differing letters bold and underlined.
 
 ### 4.6c Scam details (`/identifiers`, `/identifiers/<number>`)
-Every phone number, UPI ID, account, e-mail and web address THADAM found, stored once however often it appears. Type chips with counts, find, "only those in more than one complaint". One identifier's page lists every complaint that named it: where (text or which form field), how it was found (text rules / form field / text model / officer), whose it is, the officer's mark, and when; a web address links to its website profile.
+Every phone number, UPI ID, account, e-mail and web address THADAM found, stored once however often it appears. Find, order, a **Filter** button that opens a card with one check box for each kind (with counts, several can be ticked), and "only those in more than one complaint". One identifier's page lists every complaint that named it: where (text or which form field), how it was found (text rules / form field / text model / officer), whose it is, the officer's mark, and when; a web address links to its website profile.
 
 ### 4.7 Linked scams (`/campaigns`)
 *(called "campaigns" in the code and in the exported files)*

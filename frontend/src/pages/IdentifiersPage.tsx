@@ -11,8 +11,11 @@ import { StatusBadge, when } from '../components/CaseBits'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { DataTable, Pager, type Column } from '../ui/DataTable'
+import { Dialog } from '../ui/Dialog'
+import { Icon } from '../ui/Icon'
 import { EmptyState, ErrorState, LoadingState, QueryView } from '../ui/States'
-import { getIds, getSightings, IDS_PAGE, type IdRow, type Sighting } from '../websites'
+import { getIds, getSightings, IDS_PAGE, type IdList, type IdRow, type Sighting } from '../websites'
+import c from './Complaints.module.css'
 import s from './Website.module.css'
 import { PageHead } from '../ui/Info'
 
@@ -23,18 +26,23 @@ const WEB = ['url', 'domain']
 export default function IdentifiersPage() {
   const { t } = useTranslation()
   const { search } = useLocation()
-  const type = search.get('type') ?? ''
+  // Several kinds at once, as type=url,phone. Anything that is not a kind's name is left out.
+  const kinds = [...new Set((search.get('type') ?? '').split(',').filter((k) => /^[a-z_]{1,40}$/.test(k)))].slice(0, 30)
+  const type = kinds.join(',')
   const find = search.get('find') ?? ''
   const repeated = search.get('repeated') === '1'
   const sort = (SORTS as readonly string[]).includes(search.get('sort') ?? '') ? search.get('sort')! : 'complaints'
   const offset = Math.max(0, Number(search.get('offset')) || 0)
   const [typed, setTyped] = useState(find)
+  const [picking, setPicking] = useState(false)
   const q = useQuery({
     queryKey: ['ids', type, find, repeated, sort, offset],
     queryFn: () => unwrap(getIds({ type: type || undefined, find: find || undefined, repeated, sort, offset })),
     placeholderData: (prev) => prev,
   })
   const go = (values: Record<string, string | null>) => setSearch({ ...values, offset: null })
+  const show = (k: string[]) => go({ type: k.join(',') || null })
+  const word = (k: string) => t(`indicator.${k}`, { defaultValue: k })
   const submit = (e: FormEvent) => {
     e.preventDefault()
     go({ find: typed.trim() || null })
@@ -49,7 +57,7 @@ export default function IdentifiersPage() {
         </>
       ),
     },
-    { key: 'type', header: t('ids.col.type'), width: '16%', cell: (i) => t(`indicator.${i.type}`, { defaultValue: i.type }) },
+    { key: 'type', header: t('ids.col.type'), width: '16%', cell: (i) => word(i.type) },
     { key: 'complaints', header: t('ids.col.complaints'), align: 'end', width: '13%', cell: (i) => n(i.complaints) },
     { key: 'status', header: t('ids.col.status'), secondary: true, width: '18%', cell: (i) => <StatusBadge status={i.status} /> },
     { key: 'last', header: t('ids.col.last'), secondary: true, width: '17%', cell: (i) => <span className="nw">{when(i.last_seen_at)}</span> },
@@ -57,7 +65,7 @@ export default function IdentifiersPage() {
   return (
     <div className={s.page}>
       <PageHead title={t('ids.title')} info={[t('ids.what'), t('ids.note')]} />
-      <form className="filters" role="search" onSubmit={submit}>
+      <form className={`filters ${s.idFilters}`} role="search" onSubmit={submit}>
         <div className="wide">
           <label htmlFor="ids-find">{t('ids.find')}</label>
           <input className="field" id="ids-find" type="search" value={typed} maxLength={200} onChange={(e) => setTyped(e.target.value)} />
@@ -71,23 +79,30 @@ export default function IdentifiersPage() {
         <label className={s.check}>
           <input type="checkbox" checked={repeated} onChange={(e) => go({ repeated: e.target.checked ? '1' : null })} /> {t('ids.repeated')}
         </label>
-        <div><Button type="submit">{t('site.find_go')}</Button></div>
-      </form>
-      {q.data && (
-        <div className={`tabs sub ${s.typeChips}`} role="group" aria-label={t('ids.types')}>
-          <button type="button" aria-pressed={!type} onClick={() => go({ type: null })}>{t('ids.all')}</button>
-          {q.data.types.map((x) => (
-            <button key={x.type} type="button" aria-pressed={type === x.type} onClick={() => go({ type: x.type })}>
-              {t(`indicator.${x.type}`, { defaultValue: x.type })} ({n(x.count)})
-            </button>
-          ))}
+        <div className={s.go}>
+          <Button type="submit">{t('site.find_go')}</Button>
+          <Button aria-haspopup="dialog" className={kinds.length ? s.on : undefined} disabled={!q.data} onClick={() => setPicking(true)}>
+            <Icon name="filter" size={16} />{kinds.length ? t('filter.button_n', { n: kinds.length }) : t('filter.button')}
+          </Button>
         </div>
+      </form>
+      {picking && q.data && (
+        <KindCard types={q.data.types} now={kinds} word={word} onClose={() => setPicking(false)} onShow={(k) => { setPicking(false); show(k) }} />
       )}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
       {q.isPending && <LoadingState lines={8} />}
       {q.data && (
         <>
-          <p className="small" role="status">{t('ids.count', { count: q.data.total })}</p>
+          <div className={s.countLine}>
+            <p className="small" role="status">{t('ids.count', { count: q.data.total })}</p>
+            {kinds.length > 0 && (
+              <div className={c.inuse} role="group" aria-label={t('filter.in_use')}>
+                {kinds.map((k) => (
+                  <button key={k} type="button" aria-label={t('filter.remove', { what: word(k) })} onClick={() => show(kinds.filter((x) => x !== k))}>{word(k)}<Icon name="cross" size={12} /></button>
+                ))}
+              </div>
+            )}
+          </div>
           <DataTable quiet caption={t('ids.caption')} columns={columns} rows={q.data.indicators} rowKey={(i) => String(i.id)}
             busy={q.isFetching} empty={type || find || repeated ? <p className="box body pad">{t('ids.empty_filter')}</p> : <EmptyState title={t('ids.empty')} />} />
           <Pager offset={offset} limit={IDS_PAGE} shown={q.data.indicators.length} total={q.data.total}
@@ -95,6 +110,37 @@ export default function IdentifiersPage() {
         </>
       )}
     </div>
+  )
+}
+
+/** The card behind the Filter button: one check box for each kind, with how many there are. No tick means every kind. */
+function KindCard({ types, now, word, onClose, onShow }: {
+  types: IdList['types']; now: string[]; word: (k: string) => string; onClose: () => void; onShow: (k: string[]) => void
+}) {
+  const { t } = useTranslation()
+  const [on, setOn] = useState(now)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    onShow(on)
+  }
+  return (
+    <Dialog title={t('ids.types')} onClose={onClose}>
+      <form onSubmit={submit}>
+        <p className={`small ${s.kindHint}`}>{t('ids.types_hint')}</p>
+        <div className={s.kinds}>
+          {types.map((x) => (
+            <label key={x.type}>
+              <input type="checkbox" checked={on.includes(x.type)} onChange={(e) => setOn(e.target.checked ? [...on, x.type] : on.filter((k) => k !== x.type))} />
+              <span>{word(x.type)}</span> <span className="small">{n(x.count)}</span>
+            </label>
+          ))}
+        </div>
+        <div className={c.end}>
+          <button type="submit" className="act">{t('ids.show')}</button>
+          {on.length > 0 && <button type="button" className="plain" onClick={() => onShow([])}>{t('filter.clear')}</button>}
+        </div>
+      </form>
+    </Dialog>
   )
 }
 

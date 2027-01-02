@@ -1,0 +1,24 @@
+/* The Excel files, one line each. The whole line can be pressed: the link of its name covers it. */
+.box { border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); overflow: hidden; }
+.box[aria-busy='true'] { opacity: .65; }
+.table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.table :is(th, td) { padding: 9px 16px; border: 0; border-top: 1px solid var(--color-line); text-align: left; vertical-align: middle; font-weight: 400; }
+.table thead th { padding-top: 8px; padding-bottom: 8px; border-top: 0; background: var(--color-primary-tint); color: var(--color-text-2); font-size: 14px; font-weight: 600; }
+.table :is(th, td).n { text-align: right; }
+.table tbody tr { position: relative; } .table tbody tr:hover { background: var(--color-surface-2); }
+.table tbody a { font-weight: 600; overflow-wrap: anywhere; } .table tbody a::after { content: ''; position: absolute; inset: 0; }
+.table tbody a:focus-visible { outline: none; } .table tbody a:focus-visible::after { outline: 3px solid var(--color-focus); outline-offset: -3px; }
+.day { white-space: nowrap; color: var(--color-text-2); }
+.zero { color: var(--color-text-2); }
+.every { background: var(--color-surface-2); } .marked { box-shadow: inset 4px 0 0 var(--color-primary); background: var(--color-primary-tint); }
+.none { margin: 0; padding: 16px; border-top: 1px solid var(--color-line); }
+.note { margin-bottom: 10px; }
+.more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0 0; }
+/* A phone is too narrow for six columns: each line becomes a small card with its words next to the numbers. */
+@media (max-width: 700px) {
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table, .table tbody { display: block; } .table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 14px; border-top: 1px solid var(--color-line); }
+  .table tbody tr:first-child { border-top: 0; }
+  .table tbody :is(th, td) { display: block; padding: 0; border: 0; } .table tbody th { flex: 1 1 100%; order: -1; } .table tbody td:empty { display: none; }
+  .table td.n::before { content: attr(data-label) ': '; color: var(--color-text-2); font-size: 14px; }
+}

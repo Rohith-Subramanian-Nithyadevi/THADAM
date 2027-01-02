@@ -1,6 +1,6 @@
 // F05 Intake screens, built from wireframe 02 (approved by the owner on 12 Dec 2026).
-// The file list and column matching live on /intake; since Stage 4 (C56) a file opens on its own page /intake/{id}
-// (BatchPage) and one file's rows are its "Rows and set aside" tab.
+// /intake sends a file and matches its columns; the files received are the cards of Complaints (31 Dec 2026).
+// Since Stage 4 (C56) the details of one file have their own page /intake/{id} (BatchPage); its rows are a tab there.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -16,7 +16,7 @@ const ACK = 'Acknowledgement_No'
 const MIB = 1024 * 1024
 
 type Msg = { tone: 'ok' | 'error'; key: string; params?: Record<string, string> } | null
-type View = { kind: 'list' } | { kind: 'mapping'; id: number; file: File | null }
+type View = { kind: 'form' } | { kind: 'mapping'; id: number; file: File | null }
 
 const num = (n: number) => n.toLocaleString('en-US')
 const when = (iso: string) =>
@@ -32,63 +32,29 @@ function refusal(code: string, limits: Limits | null): Msg {
     params: { mb: mb(limits), rows: num(limits?.max_rows ?? 200000) } }
 }
 
-function Status({ b }: { b: Batch }) {
-  const { t } = useTranslation()
-  const [cls, text] = ((): [string, string] => {
-    switch (b.state) {
-      case 'processing':
-        return ['st-pending', t('intake.st.processing', { done: num(b.row_count - (b.pending_count ?? 0)), total: num(b.row_count) })]
-      case 'mapping_required':
-        return ['st-pending', t(b.layout_known ? 'intake.st.layout_saved' : 'intake.st.mapping_required')]
-      case 'queued':
-      case 'received':
-        return ['st-pending', t(`intake.st.${b.state}`)]
-      case 'completed':
-        return ['st-ok', t('intake.st.completed')]
-      case 'completed_with_errors':
-        return ['st-unknown', t('intake.st.completed_with_errors', { n: num(b.quarantined_count + b.error_count) })]
-      case 'failed':
-        return ['st-down', t('intake.st.failed', { n: String(b.attempts ?? 3) })]
-      default:
-        return ['st-unknown', String(b.state)]
-    }
-  })()
-  return <span className={`badge ${cls}`}>{text}</span>
-}
-
 export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => void }) {
   const { t } = useTranslation()
-  const [view, setView] = useState<View>({ kind: 'list' })
-  const [list, setList] = useState<{ batches: Batch[]; limits: Limits } | null>(null)
+  // /intake?match=12: the card of a file whose columns THADAM does not know yet.
+  const [view, setView] = useState<View>(() => {
+    const match = new URLSearchParams(window.location.search).get('match') ?? ''
+    return /^[0-9]{1,15}$/.test(match) ? { kind: 'mapping', id: Number(match), file: null } : { kind: 'form' }
+  })
+  const [limits, setLimits] = useState<Limits | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [msg, setMsg] = useState<Msg>(null)
-  const [highlight, setHighlight] = useState<number | null>(null)
   const [file, setFile] = useState<File | null>(null)
-  const [inputKey, setInputKey] = useState(0)
   const [busy, setBusy] = useState(false)
 
-  const loadList = useCallback(async () => {
+  const loadLimits = useCallback(async () => {
     const r = await listBatches()
     if (r.kind === 'ok') {
-      setList(r.value)
+      setLimits(r.value.limits)
       setLoadFailed(false)
     } else if (r.kind === 'signed_out') onSessionEnded()
     else setLoadFailed(true)
   }, [onSessionEnded])
 
-  useEffect(() => {
-    if (view.kind === 'list') void loadList()
-  }, [view.kind, loadList])
-
-  // While a file is waiting or being saved, the list refreshes itself; it stops when none is.
-  const anyOpen = !!list?.batches.some((b) => OPEN_STATES.includes(b.state))
-  useEffect(() => {
-    if (view.kind !== 'list' || !anyOpen) return
-    const h = setInterval(() => void loadList(), POLL_MS)
-    return () => clearInterval(h)
-  }, [view.kind, anyOpen, loadList])
-
-  const limits = list?.limits ?? null
+  useEffect(() => void loadLimits(), [loadLimits])
 
   // One place that turns an upload answer into what the officer sees (also used after column matching).
   const afterUpload = useCallback((r: Upload, sent: File) => {
@@ -99,15 +65,9 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
       setMsg(null)
       return setView({ kind: 'mapping', id: r.batch.id, file: sent })
     }
-    setHighlight(r.batch.id)
-    setMsg(r.kind === 'queued'
-      ? { tone: 'ok', key: 'intake.received', params: { rows: num(r.batch.row_count) } }
-      : { tone: 'ok', key: 'intake.duplicate', params: { when: when(r.batch.uploaded_at) } })
-    setFile(null)
-    setInputKey((k) => k + 1)
-    setView({ kind: 'list' })
-    void loadList()
-  }, [limits, loadList, onSessionEnded])
+    // The new file, or the one received before, is marked among the cards.
+    navigate(`${href('complaints')}?${r.kind === 'queued' ? 'new' : 'same'}=${r.batch.id}`)
+  }, [limits, onSessionEnded])
 
   const upload = async (e: FormEvent) => {
     e.preventDefault()
@@ -129,7 +89,8 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
         onSessionEnded={onSessionEnded}
         onBack={(m) => {
           setMsg(m)
-          setView({ kind: 'list' })
+          setView({ kind: 'form' })
+          navigate(href('intake'), { replace: true })
         }}
         onUploaded={afterUpload}
       />
@@ -144,7 +105,7 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
       <form className="box up" onSubmit={(e) => void upload(e)} noValidate>
         <div className="grow">
           <label htmlFor="up-file">{t('intake.file_label')}</label>
-          <input key={inputKey} id="up-file" type="file" accept=".csv,.xlsx"
+          <input id="up-file" type="file" accept=".csv,.xlsx"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </div>
         <button className="act" type="submit" aria-disabled={busy}>{t('intake.upload')}</button>
@@ -159,48 +120,6 @@ export default function IntakePage({ onSessionEnded }: { onSessionEnded: () => v
         : <p className="err msg" role="alert">{t(msg.key, msg.params ?? {})}</p>)}
 
       {loadFailed && <p className="err" role="alert">{t('intake.load_failed')}</p>}
-      <section className="box panel list" aria-labelledby="recent-title">
-        <h2 id="recent-title">{t('intake.recent')}</h2>
-        {list && list.batches.length === 0 && <p className="body">{t('intake.empty')}</p>}
-        {list && list.batches.length > 0 && (
-          <table aria-labelledby="recent-title">
-            <thead>
-              <tr>
-                <th scope="col">{t('intake.col_file')}</th>
-                <th scope="col" className="num">{t('intake.col_rows')}</th>
-                <th scope="col" className="num">{t('intake.col_saved')}</th>
-                <th scope="col" className="num">{t('intake.col_aside')}</th>
-                <th scope="col">{t('intake.col_status')}</th>
-                <th scope="col"><span className="sr-only">{t('intake.col_actions')}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.batches.map((b) => {
-                const final = b.state === 'completed' || b.state === 'completed_with_errors'
-                return (
-                  <tr key={b.id} className={b.id === highlight ? 'sel' : undefined}>
-                    <td>
-                      <span className="mono">{b.file_name}</span>
-                      <div className="small">{b.uploaded_by} · {when(b.uploaded_at)}</div>
-                    </td>
-                    <td className="num">{b.state === 'mapping_required' ? '–' : num(b.row_count)}</td>
-                    <td className="num">{final ? num(b.ok_count) : '–'}</td>
-                    <td className="num">{final ? num(b.quarantined_count) : '–'}</td>
-                    <td><Status b={b} /></td>
-                    <td className="nw">
-                      {b.state === 'mapping_required' && b.layout_known ? null : b.state === 'mapping_required'
-                        ? <button type="button" className="linkish"
-                            onClick={() => setView({ kind: 'mapping', id: b.id, file: null })}>{t('intake.match')}</button>
-                        : <button type="button" className="linkish"
-                            onClick={() => navigate(href('intake_batch', { id: b.id }))}>{t('intake.open')}</button>}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
     </div>
   )
 }
